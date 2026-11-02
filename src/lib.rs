@@ -6,6 +6,7 @@ pub mod action_brain;
 pub mod file_cache;
 pub mod hardware;
 pub mod hexagon;
+pub mod mcp;
 pub mod snapshot;
 pub mod sysinfo_ext;
 pub mod ui;

@@ -16,6 +16,7 @@ use sysinfo::System;
 use ventop_ai::action_brain::*;
 use ventop_ai::hardware::*;
 use ventop_ai::hexagon::*;
+use ventop_ai::mcp::{run_mcp_http_server, run_mcp_stdio};
 use ventop_ai::snapshot::{
     print_json_snapshot, print_oneshot_snapshot, print_schema, stream_json_snapshots, StreamOptions,
 };
@@ -47,6 +48,15 @@ fn print_help() {
     println!("    --idle-baseline-w <W>    Override board idle power baseline in Watts (default: 11.3 W)");
     println!("    --mark-file <PATH>       Inject phase event markers from file into top-level .marker field");
     println!(
+        "    --mcp                    Run headless Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio"
+    );
+    println!(
+        "    --mcp-port <PORT>        Run headless MCP HTTP + SSE streaming server on 0.0.0.0:<PORT>"
+    );
+    println!(
+        "    --mcp-listen <ADDR:PORT> Run headless MCP HTTP + SSE streaming server on <ADDR:PORT>"
+    );
+    println!(
         "    --schema                 Print comprehensive JSON schema & field dictionary and exit"
     );
     println!("    -p, --proc <names>       Track specific processes & thread-to-core placement (comma-separated)");
@@ -62,10 +72,12 @@ fn print_help() {
     println!("    c / m / p / n    Sort processes by CPU / Memory / PID / Name");
     println!("    /                Filter processes by name");
     println!();
-    println!("STREAMING & SCRIPTING EXAMPLES:");
+    println!("STREAMING, MCP & SCRIPTING EXAMPLES:");
     println!("    ./ventop-ai --json | jq .hexagon_npu");
     println!("    ./ventop-ai --stream 200 --proc llama-server,arduino-router");
     println!("    ./ventop-ai --stream 500 --duration 60 --summary --proc llama-server");
+    println!("    ./ventop-ai --mcp");
+    println!("    ./ventop-ai --mcp-port 8765 --stream 500");
     println!("    ./ventop-ai --schema");
     println!("    ./ventop-ai --oneshot --proc llama");
     println!();
@@ -101,6 +113,8 @@ fn main() -> Result<()> {
     let mut include_threads = false;
     let mut calibrate_idle = false;
     let mut explicit_idle_baseline = false;
+    let mut mcp_stdio = false;
+    let mut mcp_listen: Option<String> = None;
 
     let mut i = 1;
     while i < args.len() {
@@ -128,6 +142,36 @@ fn main() -> Result<()> {
             }
             "--summary" => {
                 summary_mode = true;
+            }
+            "--mcp" => {
+                mcp_stdio = true;
+            }
+            "--mcp-port" => {
+                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
+                    i += 1;
+                    match args[i].parse::<u16>() {
+                        Ok(port) => mcp_listen = Some(format!("0.0.0.0:{}", port)),
+                        Err(_) => {
+                            eprintln!("error: invalid value '{}' for '{}'", args[i], args[i - 1]);
+                            eprintln!("For more information, try '--help'");
+                            std::process::exit(2);
+                        }
+                    }
+                } else {
+                    eprintln!("error: option requires an argument: '{}'", args[i]);
+                    eprintln!("For more information, try '--help'");
+                    std::process::exit(2);
+                }
+            }
+            "--mcp-listen" => {
+                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
+                    i += 1;
+                    mcp_listen = Some(args[i].clone());
+                } else {
+                    eprintln!("error: option requires an argument: '{}'", args[i]);
+                    eprintln!("For more information, try '--help'");
+                    std::process::exit(2);
+                }
             }
             "-d" | "--duration" => {
                 if i + 1 < args.len() && !args[i + 1].starts_with('-') {
@@ -271,6 +315,25 @@ fn main() -> Result<()> {
         }
     }
 
+    if mcp_stdio || mcp_listen.is_some() {
+        let ms = stream_ms.unwrap_or_else(|| watch_secs.map(|s| s * 1000).unwrap_or(1000));
+        let opts = StreamOptions {
+            interval_ms: ms,
+            tracked_patterns: tracked_procs,
+            include_threads,
+            duration_secs,
+            summary: summary_mode,
+            mark_file,
+            active_threshold_pct,
+        };
+        if let Some(addr) = mcp_listen {
+            run_mcp_http_server(&addr, &opts)?;
+        } else {
+            run_mcp_stdio(&opts);
+        }
+        return Ok(());
+    }
+
     if json_mode {
         print_json_snapshot(&tracked_procs, include_threads);
         return Ok(());
@@ -312,10 +375,17 @@ fn run_tui() -> Result<()> {
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let mut sys = System::new_all();
-    sys.refresh_cpu_all();
-    sys.refresh_memory();
-    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let proc_refresh = sysinfo::ProcessRefreshKind::new()
+        .with_cpu()
+        .with_memory()
+        .with_user(sysinfo::UpdateKind::OnlyIfNotSet)
+        .with_cmd(sysinfo::UpdateKind::OnlyIfNotSet);
+    let mut sys = System::new_with_specifics(
+        sysinfo::RefreshKind::new()
+            .with_cpu(sysinfo::CpuRefreshKind::new().with_cpu_usage())
+            .with_memory(sysinfo::MemoryRefreshKind::everything())
+            .with_processes(proc_refresh),
+    );
 
     let mut ui_state = UiState::default();
     let tick_rate = Duration::from_millis(1000);
@@ -323,13 +393,22 @@ fn run_tui() -> Result<()> {
 
     let per_core_pct: Vec<f32> = sys.cpus().iter().map(|c| c.cpu_usage()).collect();
     let mut clusters = get_cpu_clusters_with_load(&per_core_pct);
-    let mut cpu_freqs = get_cpu_frequencies();
+    let mut cpu_freqs: Vec<u32> = clusters
+        .iter()
+        .flat_map(|c| c.cores.iter().map(move |_| c.cur_freq_mhz))
+        .collect();
+    if cpu_freqs.is_empty() {
+        cpu_freqs = get_cpu_frequencies();
+    }
     let mut gpu = get_adreno_gpu_metrics();
     let mut power_fan = get_hardware_power_fan();
     let mut hexagon = collect_hexagon_snapshot_with_power(power_fan.board_power_watts);
     let mut action_brain = collect_action_brain_snapshot();
     let mut thermals = get_consolidated_thermals();
-    let mut top_processes = get_top_processes(&sys, 100, ui_state.process_sort);
+    let mut mem_transfers = get_memory_transfer_metrics();
+    let mut storage = get_storage_snapshot();
+    let mut network = get_network_snapshot();
+    let mut top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
 
     loop {
         let uptime = System::uptime();
@@ -346,6 +425,9 @@ fn run_tui() -> Result<()> {
                 &action_brain,
                 &thermals,
                 &power_fan,
+                &mem_transfers,
+                &storage,
+                &network,
                 &top_processes,
                 uptime,
             );
@@ -417,22 +499,22 @@ fn run_tui() -> Result<()> {
                             KeyCode::Char('c') => {
                                 ui_state.process_sort = ProcessSortMode::CpuDesc;
                                 ui_state.scroll_offset = 0;
-                                top_processes = get_top_processes(&sys, 100, ui_state.process_sort);
+                                top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
                             }
                             KeyCode::Char('m') => {
                                 ui_state.process_sort = ProcessSortMode::MemoryDesc;
                                 ui_state.scroll_offset = 0;
-                                top_processes = get_top_processes(&sys, 100, ui_state.process_sort);
+                                top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
                             }
                             KeyCode::Char('p') => {
                                 ui_state.process_sort = ProcessSortMode::PidAsc;
                                 ui_state.scroll_offset = 0;
-                                top_processes = get_top_processes(&sys, 100, ui_state.process_sort);
+                                top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
                             }
                             KeyCode::Char('n') => {
                                 ui_state.process_sort = ProcessSortMode::NameAsc;
                                 ui_state.scroll_offset = 0;
-                                top_processes = get_top_processes(&sys, 100, ui_state.process_sort);
+                                top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
                             }
                             KeyCode::Char('/') => {
                                 ui_state.filter_mode = true;
@@ -445,19 +527,28 @@ fn run_tui() -> Result<()> {
         }
 
         if last_tick.elapsed() >= tick_rate {
-            sys.refresh_cpu_all();
+            sys.refresh_cpu_usage();
             sys.refresh_memory();
-            sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+            sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, proc_refresh);
 
             let per_core_pct: Vec<f32> = sys.cpus().iter().map(|c| c.cpu_usage()).collect();
             clusters = get_cpu_clusters_with_load(&per_core_pct);
-            cpu_freqs = get_cpu_frequencies();
+            cpu_freqs = clusters
+                .iter()
+                .flat_map(|c| c.cores.iter().map(move |_| c.cur_freq_mhz))
+                .collect();
+            if cpu_freqs.is_empty() {
+                cpu_freqs = get_cpu_frequencies();
+            }
             gpu = get_adreno_gpu_metrics();
             power_fan = get_hardware_power_fan();
             hexagon = collect_hexagon_snapshot_with_power(power_fan.board_power_watts);
             action_brain = collect_action_brain_snapshot();
             thermals = get_consolidated_thermals();
-            top_processes = get_top_processes(&sys, 100, ui_state.process_sort);
+            mem_transfers = get_memory_transfer_metrics();
+            storage = get_storage_snapshot();
+            network = get_network_snapshot();
+            top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
 
             last_tick = Instant::now();
         }

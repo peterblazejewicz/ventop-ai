@@ -20,6 +20,14 @@ pub struct PlatformRunFacts {
 
 /// Detect board name
 pub fn get_board_name() -> String {
+    if crate::file_cache::is_default_sysfs_root() {
+        static BOARD_NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        return BOARD_NAME.get_or_init(detect_board_name_uncached).clone();
+    }
+    detect_board_name_uncached()
+}
+
+fn detect_board_name_uncached() -> String {
     let paths = [
         "/proc/device-tree/model",
         "/sys/firmware/devicetree/base/model",
@@ -52,6 +60,14 @@ pub fn get_board_name() -> String {
 
 /// Detect Qualcomm SoC model
 pub fn get_soc_model() -> String {
+    if crate::file_cache::is_default_sysfs_root() {
+        static SOC_MODEL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        return SOC_MODEL.get_or_init(detect_soc_model_uncached).clone();
+    }
+    detect_soc_model_uncached()
+}
+
+fn detect_soc_model_uncached() -> String {
     // 1. Read /sys/bus/soc/devices/soc0/machine & family
     let machine_path = resolve_sysfs_path("/sys/bus/soc/devices/soc0/machine");
     let family_path = resolve_sysfs_path("/sys/bus/soc/devices/soc0/family");

@@ -45,6 +45,46 @@ struct ProcessCpuTracker {
 
 static CPU_TRACKER: Mutex<Option<ProcessCpuTracker>> = Mutex::new(None);
 
+struct FastRpcDiscoveryCache {
+    last_scan: Instant,
+    last_full_sweep: Instant,
+    processes: Vec<FastRpcProcess>,
+    known_non_client_pids: std::collections::HashSet<u32>,
+}
+
+static DISCOVERY_CACHE: Mutex<Option<FastRpcDiscoveryCache>> = Mutex::new(None);
+
+/// Refresh dynamic per-process telemetry (RSS, CPU%, thread core split, and /slots) for an already-discovered process
+fn refresh_fastrpc_process(mut proc: FastRpcProcess) -> Option<FastRpcProcess> {
+    let proc_path = resolve_sysfs_path(format!("/proc/{}", proc.pid));
+    let statm_path = proc_path.join("statm");
+    let statm = fs::read_to_string(&statm_path).ok()?;
+    let parts: Vec<&str> = statm.split_whitespace().collect();
+    if parts.len() >= 2 {
+        if let Ok(pages) = parts[1].parse::<u64>() {
+            proc.rss_mb = (pages * 4096) / (1024 * 1024);
+        }
+    }
+
+    proc.polling_cpu_pct = compute_process_cpu_pct(proc.pid);
+
+    let (_, _, _, _, little_ticks, big_ticks) =
+        get_process_threads_placement_with_predicate(proc.pid, is_big_core);
+    let total_ticks = little_ticks + big_ticks;
+    let (big_ratio, little_ratio) = if total_ticks > 0 {
+        (
+            big_ticks as f32 / total_ticks as f32,
+            little_ticks as f32 / total_ticks as f32,
+        )
+    } else {
+        (1.0, 0.0)
+    };
+    proc.big_cores_cpu_pct = ((proc.polling_cpu_pct * big_ratio) * 10.0).round() / 10.0;
+    proc.little_cores_cpu_pct = ((proc.polling_cpu_pct * little_ratio) * 10.0).round() / 10.0;
+    proc.engine_metrics = proc.port.and_then(query_llama_slots);
+    Some(proc)
+}
+
 /// Compute CPU usage percentage of a process (e.g. llama-server polling thread)
 fn compute_process_cpu_pct(pid: u32) -> f32 {
     let stat_path = resolve_sysfs_path(format!("/proc/{}/stat", pid));
@@ -88,7 +128,44 @@ fn compute_process_cpu_pct(pid: u32) -> f32 {
 /// 1. Command-line inspection (/proc/*/cmdline, world-readable) matching HTP / QNN / llama-server
 /// 2. File descriptor inspection (/proc/*/fd, when elevated) matching /dev/fastrpc-cdsp*
 pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
+    let is_custom_root = std::env::var("VENTOP_SYSFS_ROOT")
+        .map(|v| !v.is_empty())
+        .unwrap_or(false);
+
     let mut found_map: HashMap<u32, FastRpcProcess> = HashMap::new();
+    let mut known_non_client_pids: std::collections::HashSet<u32> =
+        std::collections::HashSet::new();
+    let mut last_full_sweep = Instant::now();
+
+    if !is_custom_root {
+        if let Ok(mut cache_guard) = DISCOVERY_CACHE.lock() {
+            if let Some(ref mut cache) = *cache_guard {
+                if cache.last_scan.elapsed().as_millis() < 1000 {
+                    let refreshed: Vec<FastRpcProcess> = cache
+                        .processes
+                        .iter()
+                        .cloned()
+                        .filter_map(refresh_fastrpc_process)
+                        .collect();
+                    cache.processes = refreshed.clone();
+                    return refreshed;
+                }
+                if cache.last_full_sweep.elapsed().as_secs() < 15 {
+                    known_non_client_pids = cache.known_non_client_pids.clone();
+                    last_full_sweep = cache.last_full_sweep;
+                    for p in cache
+                        .processes
+                        .iter()
+                        .cloned()
+                        .filter_map(refresh_fastrpc_process)
+                    {
+                        found_map.insert(p.pid, p);
+                    }
+                }
+            }
+        }
+    }
+
     let current_pid = std::process::id();
 
     let proc_dir = resolve_sysfs_path("/proc");
@@ -105,7 +182,10 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
             Err(_) => continue,
         };
 
-        if pid == current_pid {
+        if pid == current_pid
+            || found_map.contains_key(&pid)
+            || known_non_client_pids.contains(&pid)
+        {
             continue;
         }
 
@@ -121,6 +201,12 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
             })
             .unwrap_or_default();
 
+        // Kernel worker threads have an empty cmdline and never open FastRPC from userspace
+        if cmdline.is_empty() {
+            known_non_client_pids.insert(pid);
+            continue;
+        }
+
         let comm_path = entry.path().join("comm");
         let name = fs::read_to_string(&comm_path)
             .map(|s| s.trim().to_string())
@@ -135,6 +221,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
             || name_lower.ends_with(".sh")
             || name_lower.ends_with(".s")
         {
+            known_non_client_pids.insert(pid);
             continue;
         }
 
@@ -160,6 +247,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                 || cmdline.to_lowercase().contains(&format!("/{}", d))
         });
         if is_daemon {
+            known_non_client_pids.insert(pid);
             continue;
         }
 
@@ -168,12 +256,19 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
             || name_lower.contains("qnn")
             || name_lower.contains("snpe");
 
+        let has_explicit_htp = cmdline.contains("-dev HTP")
+            || cmdline.contains("--device HTP")
+            || cmdline.contains("HTP0")
+            || cmdline.contains("libggml-hexagon")
+            || name_lower.contains("qnn")
+            || name_lower.contains("snpe");
+        let is_cpu_only_flags = cmdline.contains("--embedding")
+            || cmdline.contains("-ngl 0")
+            || cmdline.contains("--n-gpu-layers 0");
+
         let is_npu_cmdline = is_npu_binary
-            && (cmdline.contains("-dev HTP")
-                || cmdline.contains("HTP0")
-                || cmdline.contains("libggml-hexagon")
-                || cmdline.contains("-m")
-                || cmdline.contains("--model"));
+            && (has_explicit_htp
+                || (!is_cpu_only_flags && (cmdline.contains("-m") || cmdline.contains("--model"))));
 
         // Inspect open file descriptors in /proc/[pid]/fd
         let mut open_fastrpc_nodes = Vec::new();
@@ -209,6 +304,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
         };
 
         if !is_qualified {
+            known_non_client_pids.insert(pid);
             continue;
         }
 
@@ -309,6 +405,18 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
 
     let mut processes: Vec<FastRpcProcess> = found_map.into_values().collect();
     processes.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
+
+    if !is_custom_root {
+        if let Ok(mut cache_guard) = DISCOVERY_CACHE.lock() {
+            *cache_guard = Some(FastRpcDiscoveryCache {
+                last_scan: Instant::now(),
+                last_full_sweep,
+                processes: processes.clone(),
+                known_non_client_pids,
+            });
+        }
+    }
+
     processes
 }
 

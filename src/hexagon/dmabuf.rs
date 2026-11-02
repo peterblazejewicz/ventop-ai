@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::resolve_sysfs_path;
-use std::fs;
-
 /// Parse DMA-BUF string content to sum megabytes allocated to CDSP compute context banks
 pub fn parse_cdsp_dma_buf_from_str(content: &str) -> Option<u64> {
     let mut total_bytes = 0u64;
@@ -51,8 +48,7 @@ pub fn parse_cdsp_dma_buf_from_str(content: &str) -> Option<u64> {
 
 /// Parse /sys/kernel/debug/dma_buf/bufinfo to sum bytes allocated to CDSP compute context banks
 pub fn parse_cdsp_dma_buf_mb() -> Option<u64> {
-    let path = resolve_sysfs_path("/sys/kernel/debug/dma_buf/bufinfo");
-    let content = fs::read_to_string(&path).ok()?;
+    let content = crate::file_cache::read_cached_file("/sys/kernel/debug/dma_buf/bufinfo").ok()?;
     parse_cdsp_dma_buf_from_str(&content)
 }
 

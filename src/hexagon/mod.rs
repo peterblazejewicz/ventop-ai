@@ -83,8 +83,7 @@ fn get_current_board_power_w() -> Option<f64> {
     crate::hardware::get_hardware_power_fan().board_power_watts
 }
 
-/// Dynamically find and check the CDSP remoteproc state
-pub fn get_cdsp_remoteproc_state() -> (bool, String) {
+fn discover_cdsp_state_path() -> Option<String> {
     let remoteproc_dir = resolve_sysfs_path("/sys/class/remoteproc");
     if let Ok(entries) = fs::read_dir(&remoteproc_dir) {
         for entry in entries.flatten() {
@@ -109,11 +108,26 @@ pub fn get_cdsp_remoteproc_state() -> (bool, String) {
 
             if is_cdsp {
                 let state_path = path.join("state");
-                if let Ok(state) = read_cached_file(&state_path.to_string_lossy()) {
-                    let state_trimmed = state.trim().to_string();
-                    return (state_trimmed == "running", state_trimmed);
-                }
+                return Some(state_path.to_string_lossy().to_string());
             }
+        }
+    }
+    None
+}
+
+/// Dynamically find and check the CDSP remoteproc state
+pub fn get_cdsp_remoteproc_state() -> (bool, String) {
+    let state_path = if crate::file_cache::is_default_sysfs_root() {
+        static STATE_PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        STATE_PATH.get_or_init(discover_cdsp_state_path).clone()
+    } else {
+        discover_cdsp_state_path()
+    };
+
+    if let Some(sp) = state_path {
+        if let Ok(state) = read_cached_file(&sp) {
+            let state_trimmed = state.trim().to_string();
+            return (state_trimmed == "running", state_trimmed);
         }
     }
 
@@ -129,9 +143,18 @@ pub fn collect_hexagon_snapshot() -> HexagonNpuSnapshot {
 /// to avoid duplicate `/sys/class/hwmon` scans on the same telemetry tick.
 pub fn collect_hexagon_snapshot_with_power(current_power_w: Option<f64>) -> HexagonNpuSnapshot {
     let (is_running, remoteproc_state) = get_cdsp_remoteproc_state();
-    let dev_cdsp = resolve_sysfs_path("/dev/fastrpc-cdsp");
-    let dev_cdsp_sec = resolve_sysfs_path("/dev/fastrpc-cdsp-secure");
-    let dev_exists = dev_cdsp.exists() || dev_cdsp_sec.exists();
+    let dev_exists = if crate::file_cache::is_default_sysfs_root() {
+        static DEV_EXISTS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *DEV_EXISTS.get_or_init(|| {
+            let dev_cdsp = resolve_sysfs_path("/dev/fastrpc-cdsp");
+            let dev_cdsp_sec = resolve_sysfs_path("/dev/fastrpc-cdsp-secure");
+            dev_cdsp.exists() || dev_cdsp_sec.exists()
+        })
+    } else {
+        let dev_cdsp = resolve_sysfs_path("/dev/fastrpc-cdsp");
+        let dev_cdsp_sec = resolve_sysfs_path("/dev/fastrpc-cdsp-secure");
+        dev_cdsp.exists() || dev_cdsp_sec.exists()
+    };
     let is_available = is_running && dev_exists;
 
     let active_processes = scan_fastrpc_processes();

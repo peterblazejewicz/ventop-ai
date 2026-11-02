@@ -7,7 +7,7 @@
 [![Target](https://img.shields.io/badge/Target-aarch64--unknown--linux--gnu-blue)]()
 [![Overhead](https://img.shields.io/badge/CPU%20Overhead-%3C0.5%25-brightgreen)]()
 [![License](https://img.shields.io/badge/License-MIT%20AND%20BSD--3--Clause-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-56%20passed-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-73%20passed-brightgreen)]()
 [![Rust](https://img.shields.io/badge/Rust-1.80%2B%20%282021%20Edition%29-orange)]()
 
 Low-overhead system monitor and Hexagon NPU telemetry daemon engineered specifically for the **Arduino Ventuno Q** single-board computer (Qualcomm Snapdragon QCS8275 SoC + STM32H5F5 MCU).
@@ -50,6 +50,10 @@ ventop-ai --stream 500 --proc llama-server,arduino-router
 # Profile a timed inference run with phase markers and statistical summary
 ventop-ai --stream 200 --duration 60 --mark-file /tmp/event.mark --summary
 
+# Start headless Model Context Protocol (MCP) server over stdio or HTTP/SSE
+ventop-ai --mcp
+ventop-ai --mcp-port 8765
+
 # Discover comprehensive machine-readable JSON schema and field dictionary
 ventop-ai --schema
 ```
@@ -70,6 +74,9 @@ ventop-ai --schema
 | `--active-threshold-pct`| `<PCT>` | CPU threshold % for tracked process co-activity (default: `50.0`) |
 | `--calibrate-idle` | *None* | Calibrate board idle power baseline at startup from live sensor |
 | `--idle-baseline-w` | `<W>` | Override board idle power baseline in Watts (default: `11.3 W`) |
+| `--mcp` | *None* | Run headless Model Context Protocol (MCP) JSON-RPC 2.0 server over `stdio` |
+| `--mcp-port` | `<PORT>` | Run headless MCP HTTP + SSE server on `<PORT>` (`GET /sse`, `POST /mcp`) |
+| `--mcp-listen` | `<ADDR:PORT>` | Bind headless MCP HTTP + SSE server to specific `<ADDR:PORT>` |
 | `--schema` | *None* | Print comprehensive JSON schema and field dictionary and exit |
 | `-v`, `--version` | *None* | Print version information and exit |
 | `-h`, `--help` | *None* | Print command-line help message and exit |

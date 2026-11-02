@@ -7,10 +7,22 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Instant;
 
 /// Global thread-safe sysfs file handle cache with error eviction and rebind recovery.
 /// Maintains file descriptors across polling ticks to achieve <0.5% CPU overhead.
 static CACHE: Mutex<Option<HashMap<String, File>>> = Mutex::new(None);
+/// Negative lookup cache (ENOENT / EACCES) when running against live `/` root to prevent repeated `openat` storms.
+static NEGATIVE_CACHE: Mutex<Option<HashMap<String, (std::io::ErrorKind, Instant)>>> =
+    Mutex::new(None);
+
+/// Returns true when running against the real system root (`VENTOP_SYSFS_ROOT` is unset or empty).
+pub fn is_default_sysfs_root() -> bool {
+    match std::env::var_os("VENTOP_SYSFS_ROOT") {
+        Some(val) => val.is_empty(),
+        None => true,
+    }
+}
 
 /// Get the root path for sysfs/procfs/devfs resolution.
 /// Reads the environment variable `VENTOP_SYSFS_ROOT`. If set and not empty, uses that path;
@@ -62,6 +74,8 @@ pub fn resolve_path_with_root(root: &Path, path: &Path) -> PathBuf {
 pub fn reset_file_cache() {
     let mut guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     *guard = None;
+    let mut neg_guard = NEGATIVE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    *neg_guard = None;
 }
 
 #[cfg(test)]
@@ -106,22 +120,73 @@ pub fn read_cached_file(path: &str) -> std::io::Result<String> {
                 entry.remove();
                 return read_fresh_and_cache(map, &resolved_str);
             }
-            let mut content = String::new();
-            if file.read_to_string(&mut content).is_err() {
-                entry.remove();
-                return read_fresh_and_cache(map, &resolved_str);
+            match read_into_string_fast(file) {
+                Ok(content) => Ok(content),
+                Err(_) => {
+                    entry.remove();
+                    read_fresh_and_cache(map, &resolved_str)
+                }
             }
-            Ok(content)
         }
         Entry::Vacant(_) => read_fresh_and_cache(map, &resolved_str),
     }
 }
 
+/// Fast single-buffer read avoiding `File::read_to_string`'s internal `statx` and extra EOF `read` syscalls.
+fn read_into_string_fast(file: &mut File) -> std::io::Result<String> {
+    let mut buf = [0u8; 4096];
+    let n = file.read(&mut buf)?;
+    if n < buf.len() {
+        return Ok(String::from_utf8_lossy(&buf[..n]).into_owned());
+    }
+    let mut vec = Vec::with_capacity(8192);
+    vec.extend_from_slice(&buf[..n]);
+    loop {
+        let m = file.read(&mut buf)?;
+        if m == 0 {
+            break;
+        }
+        vec.extend_from_slice(&buf[..m]);
+        if m < buf.len() {
+            break;
+        }
+    }
+    Ok(String::from_utf8_lossy(&vec).into_owned())
+}
+
 /// Helper function to open a file fresh, read its contents, and store the descriptor in cache upon success.
 fn read_fresh_and_cache(map: &mut HashMap<String, File>, path: &str) -> std::io::Result<String> {
-    let mut file = File::open(path)?;
-    let mut content = String::new();
-    file.read_to_string(&mut content)?;
+    let use_neg_cache = is_default_sysfs_root();
+    if use_neg_cache {
+        if let Ok(neg_guard) = NEGATIVE_CACHE.lock() {
+            if let Some(ref neg_map) = *neg_guard {
+                if let Some(&(kind, ts)) = neg_map.get(path) {
+                    if ts.elapsed().as_millis() < 5000 {
+                        return Err(std::io::Error::new(kind, "cached negative lookup"));
+                    }
+                }
+            }
+        }
+    }
+
+    let mut file = match File::open(path) {
+        Ok(f) => f,
+        Err(e) => {
+            if use_neg_cache
+                && matches!(
+                    e.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+                )
+            {
+                if let Ok(mut neg_guard) = NEGATIVE_CACHE.lock() {
+                    let neg_map = neg_guard.get_or_insert_with(HashMap::new);
+                    neg_map.insert(path.to_string(), (e.kind(), Instant::now()));
+                }
+            }
+            return Err(e);
+        }
+    };
+    let content = read_into_string_fast(&mut file)?;
     map.insert(path.to_string(), file);
     Ok(content)
 }

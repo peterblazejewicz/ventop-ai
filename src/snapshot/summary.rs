@@ -95,12 +95,19 @@ pub struct SummaryTracker {
     pub(crate) cpu_total: Vec<f32>,
     pub(crate) cpu_big: Vec<f32>,
     pub(crate) cpu_little: Vec<f32>,
+    pub(crate) gpu_duty: Vec<f32>,
     pub(crate) ram_available_gb: Vec<f64>,
+    pub(crate) disk_read_mb_s: Vec<f64>,
+    pub(crate) disk_write_mb_s: Vec<f64>,
+    pub(crate) disk_util_pct: Vec<f32>,
+    pub(crate) net_rx_mb_s: Vec<f64>,
+    pub(crate) net_tx_mb_s: Vec<f64>,
     pub(crate) temp_gold: Vec<f32>,
     pub(crate) temp_silver: Vec<f32>,
     pub(crate) temp_gpu: Vec<f32>,
     pub(crate) temp_npu: Vec<f32>,
     pub(crate) temp_ram: Vec<f32>,
+    pub(crate) temp_pmic: Vec<f32>,
     pub(crate) npu_active_flags: Vec<bool>,
     pub markers: Vec<MarkerRecord>,
     pub total_samples: usize,
@@ -158,8 +165,33 @@ impl SummaryTracker {
         self.cpu_total.push(s.cpu.total_load_pct);
         self.cpu_big.push(s.cpu.big_cluster_load_pct);
         self.cpu_little.push(s.cpu.little_cluster_load_pct);
+        if let Some(duty) = s.gpu.duty_cycle_pct {
+            self.gpu_duty.push(duty);
+        }
         self.ram_available_gb
             .push(s.memory.available_bytes as f64 / 1_073_741_824.0);
+
+        self.disk_read_mb_s
+            .push(s.storage.read_bytes_per_sec / 1_048_576.0);
+        self.disk_write_mb_s
+            .push(s.storage.write_bytes_per_sec / 1_048_576.0);
+        self.disk_util_pct.push(s.storage.util_pct);
+        if !s.network.interfaces.is_empty() {
+            let total_rx: f64 = s
+                .network
+                .interfaces
+                .iter()
+                .map(|i| i.rx_bytes_per_sec)
+                .sum();
+            let total_tx: f64 = s
+                .network
+                .interfaces
+                .iter()
+                .map(|i| i.tx_bytes_per_sec)
+                .sum();
+            self.net_rx_mb_s.push(total_rx / 1_048_576.0);
+            self.net_tx_mb_s.push(total_tx / 1_048_576.0);
+        }
 
         if let Some(t) = s.thermals.cpu_gold_celsius {
             self.temp_gold.push(t as f32);
@@ -175,6 +207,9 @@ impl SummaryTracker {
         }
         if let Some(t) = s.thermals.ram_celsius {
             self.temp_ram.push(t as f32);
+        }
+        if let Some(t) = s.thermals.pmic_board_celsius {
+            self.temp_pmic.push(t as f32);
         }
 
         let npu_active = !s.hexagon_npu.activity_status.starts_with("Idle")
@@ -291,13 +326,20 @@ impl SummaryTracker {
         print_f32_row(&mut out, "CPU Total Load", &self.cpu_total, "%");
         print_f32_row(&mut out, "  Big Cluster (A78C)", &self.cpu_big, "%");
         print_f32_row(&mut out, "  Little Cluster (A55)", &self.cpu_little, "%");
+        print_f32_row(&mut out, "GPU Active Duty", &self.gpu_duty, "%");
         print_f64_row(&mut out, "RAM Available", &self.ram_available_gb, "GB");
+        print_f64_row(&mut out, "Disk Read", &self.disk_read_mb_s, "MB/s");
+        print_f64_row(&mut out, "Disk Write", &self.disk_write_mb_s, "MB/s");
+        print_f32_row(&mut out, "Disk Active Util", &self.disk_util_pct, "%");
+        print_f64_row(&mut out, "Network RX", &self.net_rx_mb_s, "MB/s");
+        print_f64_row(&mut out, "Network TX", &self.net_tx_mb_s, "MB/s");
         let _ = writeln!(out, "Thermals:");
         print_f32_row(&mut out, "  CPU Gold", &self.temp_gold, "°C");
         print_f32_row(&mut out, "  CPU Silver", &self.temp_silver, "°C");
         print_f32_row(&mut out, "  GPU Adreno", &self.temp_gpu, "°C");
         print_f32_row(&mut out, "  NPU Hexagon", &self.temp_npu, "°C");
         print_f32_row(&mut out, "  RAM LPDDR5", &self.temp_ram, "°C");
+        print_f32_row(&mut out, "  PMIC / Board", &self.temp_pmic, "°C");
 
         if !self.markers.is_empty() {
             let _ = writeln!(out);
@@ -347,7 +389,6 @@ impl SummaryTracker {
                 }
 
                 let active_count = slice.iter().filter(|s| s.phase != NpuPhase::Idle).count();
-                // If trailing interval after an end-marker is 100% idle, omit it to keep report concise
                 if next_label == "STREAM_END" && is_end_marker(&m_curr.label) && active_count == 0 {
                     continue;
                 }
@@ -356,7 +397,6 @@ impl SummaryTracker {
                 let slice_len = slice.len();
                 let tick_res = slice.first().map(|s| s.interval_secs).unwrap_or(0.20);
 
-                // Compute median power in slice
                 let slice_power: Vec<f64> = slice.iter().filter_map(|s| s.power_w).collect();
                 let med_power = calc_f64_stats(slice_power).map(|st| st.median);
 
@@ -366,7 +406,6 @@ impl SummaryTracker {
                     0.0
                 };
 
-                // Compute CPU Big & Little median
                 let slice_big: Vec<f32> = slice.iter().map(|s| s.cpu_big).collect();
                 let med_big = calc_f32_stats(slice_big).map(|st| st.median).unwrap_or(0.0);
 
@@ -384,10 +423,12 @@ impl SummaryTracker {
                     "  \"{}\" → \"{}\" ({:.1}s, {} samples):",
                     m_curr.label, next_label, window_duration, slice_len
                 );
-                let _ = writeln!(out, "    Overall : Power: median {} | NPU Active: {:5.1}% | CPU: Big {:4.1}%, Little {:4.1}%",
-                          power_str, npu_pct, med_big, med_little);
+                let _ = writeln!(
+                    out,
+                    "    Overall : Power: median {} | NPU Active: {:5.1}% | CPU: Big {:4.1}%, Little {:4.1}%",
+                    power_str, npu_pct, med_big, med_little
+                );
 
-                // Partition slice into Prompt, Decode, and Idle sub-phases
                 let prompt_samples: Vec<_> = slice
                     .iter()
                     .filter(|s| s.phase == NpuPhase::PromptProcessing)
@@ -401,7 +442,6 @@ impl SummaryTracker {
 
                 let mut sub_lines: Vec<String> = Vec::new();
 
-                // 1. Prompt Sub-Phase
                 if !prompt_samples.is_empty() {
                     let dur: f64 = prompt_samples.iter().map(|s| s.interval_secs).sum();
                     let dur_pct = if window_duration > 0.0 {
@@ -415,7 +455,6 @@ impl SummaryTracker {
                         .map(|st| format!("{:.2} W", st.median))
                         .unwrap_or_else(|| "N/A".to_string());
 
-                    // TTFT: duration of prompt phase (+ any preceding initial idle)
                     let initial_idle: f64 = slice
                         .iter()
                         .take_while(|s| s.phase == NpuPhase::Idle)
@@ -423,8 +462,6 @@ impl SummaryTracker {
                         .sum();
                     let ttft = dur + initial_idle;
 
-                    // Prompt tokens: in llama-server, n_prompt_tokens_processed latches at full prompt count during and after prefill.
-                    // Search across all active samples (prompt + decode) to get the true completed prompt count.
                     let p_tokens = slice
                         .iter()
                         .filter(|s| {
@@ -439,7 +476,6 @@ impl SummaryTracker {
                     let detail = if is_heur {
                         "[hw heuristics]".to_string()
                     } else if p_tokens > 0 {
-                        // Suppress noisy rate for short phases (< 5 samples)
                         if prompt_samples.len() >= 5 && dur > 0.0 {
                             let tps = p_tokens as f64 / dur;
                             format!(
@@ -459,7 +495,6 @@ impl SummaryTracker {
                     ));
                 }
 
-                // 2. Decode Sub-Phase
                 if !decode_samples.is_empty() {
                     let dur: f64 = decode_samples.iter().map(|s| s.interval_secs).sum();
                     let dur_pct = if window_duration > 0.0 {
@@ -484,15 +519,12 @@ impl SummaryTracker {
                         .min()
                         .unwrap_or(0);
 
-                    // Check if any slot completed a task during or at the immediate boundary of this slice
                     let completed_in_slice = slice
                         .iter()
                         .filter_map(|s| s.completed_task_tokens)
                         .max()
                         .unwrap_or(0);
 
-                    // If generation began within this slice (e.g. prompt is present, or slice started from idle, or min_d <= 10),
-                    // baseline decoded tokens was 0, so delta is simply max_d without boundary subtraction!
                     let started_in_slice = !prompt_samples.is_empty()
                         || start_idx == 0
                         || (start_idx > 0 && self.samples[start_idx - 1].phase == NpuPhase::Idle)
@@ -505,13 +537,11 @@ impl SummaryTracker {
                     };
 
                     let delta_d = raw_delta.max(completed_in_slice);
-
                     let is_heur = decode_samples.iter().all(|s| s.is_heuristic);
 
                     let detail = if is_heur {
                         "[hw heuristics]".to_string()
                     } else if delta_d > 0 {
-                        // Suppress rate for short decode (< 5 samples)
                         if decode_samples.len() >= 5 && dur > 0.0 {
                             let tps = delta_d as f64 / dur;
                             format!("{} tok ({:.1} TPS)", delta_d, tps)
@@ -533,7 +563,6 @@ impl SummaryTracker {
                     sub_lines.push(line);
                 }
 
-                // 3. Idle / Overhead Sub-Phase (only report if >= 0.05s)
                 let idle_dur: f64 = idle_samples.iter().map(|s| s.interval_secs).sum();
                 if idle_dur >= 0.05 && (!prompt_samples.is_empty() || !decode_samples.is_empty()) {
                     let dur_pct = if window_duration > 0.0 {
@@ -551,7 +580,6 @@ impl SummaryTracker {
                     ));
                 }
 
-                // Print tree-formatted sub-lines
                 for (idx, line) in sub_lines.iter().enumerate() {
                     let is_last = idx + 1 == sub_lines.len();
                     let prefix = if is_last {
@@ -612,8 +640,6 @@ mod tests {
             3300, 2818, 3250, 3000, 3150, 2900, 3200, 3100, 3220, 3150,
         ])
         .unwrap();
-        // sorted (10 elements): [2818, 2900, 3000, 3100, 3150, 3150, 3200, 3220, 3250, 3300]
-        // n = 10 -> median = idx 5 (3150), p90 = idx 9 (3300)
         assert_eq!(multi.min, 2818);
         assert_eq!(multi.median, 3150);
         assert_eq!(multi.p90, 3300);
@@ -624,7 +650,6 @@ mod tests {
     fn test_summary_tracker_fan_speed_report_and_omission() {
         let sys = System::new();
 
-        // 1. Tracker with fan_rpm populated across samples (and one None sample)
         let mut tracker = SummaryTracker::default();
         let rpms = [
             Some(3250),
@@ -639,8 +664,6 @@ mod tests {
             Some(3050),
             Some(3250),
         ];
-        // 10 valid RPMs sorted: [2818, 2950, 3050, 3100, 3150, 3150, 3200, 3250, 3250, 3300]
-        // min = 2818, median (idx 5) = 3150, p90 (idx 9) = 3300, max = 3300
         for rpm in rpms {
             let mut s = collect_snapshot_continuous(&sys, &[], false);
             s.power_fan.board_power_watts = Some(14.50);
@@ -661,7 +684,6 @@ mod tests {
             report
         );
 
-        // Verify Fan Speed (RPM) appears immediately after Board Power (W)
         let power_pos = report
             .find("Board Power (W)")
             .expect("Board Power row missing");
@@ -673,7 +695,6 @@ mod tests {
             .expect("CPU Total Load row missing");
         assert!(power_pos < fan_pos && fan_pos < cpu_pos);
 
-        // 2. Tracker where all samples have fan_rpm: None -> Fan Speed (RPM) row must be omitted
         let mut tracker_no_fan = SummaryTracker::default();
         for _ in 0..3 {
             let mut s = collect_snapshot_continuous(&sys, &[], false);
@@ -748,7 +769,6 @@ mod tests {
         assert_eq!(tracker.samples[1].phase, NpuPhase::TokenGeneration);
         assert_eq!(tracker.samples[2].phase, NpuPhase::TokenGeneration);
 
-        // Verify print_report prints without panic
         tracker.print_report(50.0, 0.6);
     }
 }

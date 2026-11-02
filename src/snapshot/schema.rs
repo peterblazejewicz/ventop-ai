@@ -21,6 +21,9 @@ pub fn get_schema_json() -> &'static str {
     "action_brain": { "type": "object", "description": "STM32H5 MCU coprocessor telemetry, UART, and CAN-FD links" },
     "thermals": { "type": "object", "description": "Consolidated 6 thermal zones" },
     "power_fan": { "type": "object", "description": "TI INA232 hardware power and EMC2305 fan metrics" },
+    "storage": { "type": "object", "description": "Built-in eMMC/NVMe storage capacity, rootfs usage, IOPS, throughput, and wear life_time" },
+    "network": { "type": "object", "description": "Ethernet (end0) and WLAN (wlp3s0) link state, Wi-Fi RSSI/quality, and live RX/TX transfer rates" },
+    "ai_diagnostics": { "type": "object", "description": "AI-focused diagnostic abstraction layer: health status, active bottlenecks, NPU state, thermal headroom, and tuning recommendations" },
     "stats": { "type": "object", "description": "System uptime and load averages" },
     "tracked_processes": { "type": ["array", "null"], "description": "Tracked processes with Big vs Little CPU allocation" },
     "events": { "type": "array", "description": "Process lifecycle events during this sample interval" }
@@ -28,6 +31,7 @@ pub fn get_schema_json() -> &'static str {
   "required": [
     "timestamp_unix",
     "timestamp_unix_ms",
+    "run_facts",
     "host",
     "cpu",
     "memory",
@@ -36,6 +40,9 @@ pub fn get_schema_json() -> &'static str {
     "action_brain",
     "thermals",
     "power_fan",
+    "storage",
+    "network",
+    "ai_diagnostics",
     "stats",
     "events"
   ]
@@ -145,6 +152,12 @@ pub fn print_schema() {
     );
     println!(
         "{:<32} {:<12} {}",
+        "memory.transfers",
+        "object?",
+        "Page in/out KB/s, page faults/s, PSI stalls, and Qualcomm ICC DDR bandwidth"
+    );
+    println!(
+        "{:<32} {:<12} {}",
         "gpu.cur_freq_mhz", "u32?", "Adreno 623 GPU devfreq clock in MHz"
     );
     println!(
@@ -158,6 +171,10 @@ pub fn print_schema() {
     println!(
         "{:<32} {:<12} {}",
         "gpu.duty_cycle_pct", "f32?", "Adreno GPU active processing duty cycle percentage"
+    );
+    println!(
+        "{:<32} {:<12} {}",
+        "gpu.vram_used_mb", "u64?", "Adreno GPU DRM GEM/MSM memory allocation in MB"
     );
     println!(
         "{:<32} {:<12} {}",
@@ -274,6 +291,24 @@ pub fn print_schema() {
     println!(
         "{:<32} {:<12} {}",
         "power_fan.fan_rpm", "u32?", "EMC2305 PWM cooling fan speed in RPM"
+    );
+    println!(
+        "{:<32} {:<12} {}",
+        "storage.primary_disk",
+        "object?",
+        "Built-in eMMC (mmcblk0) capacity, rootfs usage, read/write MB/s, IOPS, util%, wear"
+    );
+    println!(
+        "{:<32} {:<12} {}",
+        "network.interfaces[]",
+        "array",
+        "Ethernet (end0) & Wi-Fi (wlp3s0) link speed, RSSI, and RX/TX transfer rates"
+    );
+    println!(
+        "{:<32} {:<12} {}",
+        "ai_diagnostics",
+        "object",
+        "Synthesized AI health status, active bottlenecks, NPU state, and recommendations"
     );
     println!(
         "{:<32} {:<12} {}",

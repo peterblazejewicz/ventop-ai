@@ -5,9 +5,11 @@ use serde::Serialize;
 
 use crate::action_brain::ActionBrainSnapshot;
 use crate::hardware::{
-    AdrenoGpuMetrics, CpuCluster, HardwarePowerFan, PlatformRunFacts, VentunoThermals,
+    AdrenoGpuMetrics, CpuCluster, HardwarePowerFan, MemoryTransferMetrics, NetworkSnapshot,
+    PlatformRunFacts, StorageSnapshot, VentunoThermals,
 };
 use crate::hexagon::HexagonNpuSnapshot;
+use crate::mcp::AiDiagnostics;
 use crate::sysinfo_ext::{ProcessAffinityProfile, ZramInfo};
 
 #[derive(Debug, Clone, Serialize)]
@@ -35,6 +37,9 @@ pub struct VentopSnapshot {
     pub action_brain: ActionBrainSnapshot,
     pub thermals: VentunoThermals,
     pub power_fan: HardwarePowerFan,
+    pub storage: StorageSnapshot,
+    pub network: NetworkSnapshot,
+    pub ai_diagnostics: AiDiagnostics,
     pub stats: StatsSnapshot,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tracked_processes: Option<Vec<ProcessAffinityProfile>>,
@@ -42,7 +47,7 @@ pub struct VentopSnapshot {
     pub events: Vec<ProcessLifecycleEvent>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct HostInfo {
     pub board: String,
     pub soc: String,
@@ -77,6 +82,8 @@ pub struct MemorySnapshot {
     pub swap_used_bytes: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zram: Option<ZramInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transfers: Option<MemoryTransferMetrics>,
 }
 
 #[derive(Serialize)]

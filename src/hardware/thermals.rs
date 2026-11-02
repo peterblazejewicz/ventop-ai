@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_file, read_cached_i32, resolve_sysfs_path};
+use crate::file_cache::{read_cached_i32, resolve_sysfs_path};
 use std::collections::HashMap;
 use std::fs;
 
@@ -17,8 +17,50 @@ pub struct VentunoThermals {
     pub raw_zones: HashMap<String, i32>,
 }
 
+fn discover_thermal_zones() -> Vec<(String, String)> {
+    let mut zones = Vec::new();
+    let thermal_dir = resolve_sysfs_path("/sys/class/thermal");
+    if let Ok(entries) = fs::read_dir(thermal_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.starts_with("thermal_zone") {
+                continue;
+            }
+            let type_path = entry.path().join("type");
+            let temp_path = entry.path().join("temp");
+            if let Ok(t) = fs::read_to_string(&type_path) {
+                let type_str = t.trim().to_string();
+                if !type_str.is_empty() {
+                    zones.push((type_str, temp_path.to_string_lossy().to_string()));
+                }
+            }
+        }
+    }
+    zones
+}
+
 /// Filter and consolidate the 48 hardware thermal zones into 6 key operational metrics
 pub fn get_consolidated_thermals() -> VentunoThermals {
+    if crate::file_cache::is_default_sysfs_root() {
+        static CACHE: std::sync::Mutex<Option<(VentunoThermals, std::time::Instant)>> =
+            std::sync::Mutex::new(None);
+        if let Ok(guard) = CACHE.lock() {
+            if let Some((ref cached, ts)) = *guard {
+                if ts.elapsed().as_millis() < 1000 {
+                    return cached.clone();
+                }
+            }
+        }
+        let fresh = read_consolidated_thermals_inner();
+        if let Ok(mut guard) = CACHE.lock() {
+            *guard = Some((fresh.clone(), std::time::Instant::now()));
+        }
+        return fresh;
+    }
+    read_consolidated_thermals_inner()
+}
+
+fn read_consolidated_thermals_inner() -> VentunoThermals {
     let mut raw_zones = HashMap::new();
     let mut cpu_gold_max: Option<i32> = None;
     let mut cpu_silver_max: Option<i32> = None;
@@ -27,51 +69,41 @@ pub fn get_consolidated_thermals() -> VentunoThermals {
     let mut ram_max: Option<i32> = None;
     let mut pmic_max: Option<i32> = None;
 
-    let thermal_dir = resolve_sysfs_path("/sys/class/thermal");
-    if let Ok(entries) = fs::read_dir(thermal_dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if !name.starts_with("thermal_zone") {
-                continue;
-            }
+    let zones: Vec<(String, String)> = if crate::file_cache::is_default_sysfs_root() {
+        static ZONES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+        ZONES.get_or_init(discover_thermal_zones).clone()
+    } else {
+        discover_thermal_zones()
+    };
 
-            let type_path = entry.path().join("type");
-            let temp_path = entry.path().join("temp");
+    for (type_str, temp_path_str) in zones {
+        let temp_c = if let Some(milli) = read_cached_i32(&temp_path_str) {
+            milli / 1000
+        } else {
+            continue;
+        };
 
-            let type_str = if let Ok(t) = read_cached_file(&type_path.to_string_lossy()) {
-                t.trim().to_string()
-            } else {
-                continue;
-            };
+        raw_zones.insert(type_str.clone(), temp_c);
 
-            let temp_c = if let Some(milli) = read_cached_i32(&temp_path.to_string_lossy()) {
-                milli / 1000
-            } else {
-                continue;
-            };
-
-            raw_zones.insert(type_str.clone(), temp_c);
-
-            // Categorization logic:
-            if type_str.starts_with("cpu-0-") || type_str.starts_with("cpuss-0-") {
-                // Gold / Prime A78C cores
-                cpu_gold_max = Some(cpu_gold_max.map_or(temp_c, |m| m.max(temp_c)));
-            } else if type_str.starts_with("cpu-1-") || type_str.starts_with("cpuss-1-") {
-                // Silver A55 cores
-                cpu_silver_max = Some(cpu_silver_max.map_or(temp_c, |m| m.max(temp_c)));
-            } else if type_str.contains("gpu") {
-                // Adreno GPU
-                gpu_max = Some(gpu_max.map_or(temp_c, |m| m.max(temp_c)));
-            } else if type_str.starts_with("nsp-") {
-                // Hexagon NPU / Neural Signal Processor
-                npu_max = Some(npu_max.map_or(temp_c, |m| m.max(temp_c)));
-            } else if type_str.contains("ddrss") || type_str.contains("sdram") {
-                // LPDDR5 RAM
-                ram_max = Some(ram_max.map_or(temp_c, |m| m.max(temp_c)));
-            } else if type_str.contains("pmm86") || type_str.contains("pmic") {
-                // PMIC / Board
-                pmic_max = Some(pmic_max.map_or(temp_c, |m| m.max(temp_c)));
-            }
+        // Categorization logic:
+        if type_str.starts_with("cpu-0-") || type_str.starts_with("cpuss-0-") {
+            // Gold / Prime A78C cores
+            cpu_gold_max = Some(cpu_gold_max.map_or(temp_c, |m| m.max(temp_c)));
+        } else if type_str.starts_with("cpu-1-") || type_str.starts_with("cpuss-1-") {
+            // Silver A55 cores
+            cpu_silver_max = Some(cpu_silver_max.map_or(temp_c, |m| m.max(temp_c)));
+        } else if type_str.contains("gpu") {
+            // Adreno GPU
+            gpu_max = Some(gpu_max.map_or(temp_c, |m| m.max(temp_c)));
+        } else if type_str.starts_with("nsp-") {
+            // Hexagon NPU / Neural Signal Processor
+            npu_max = Some(npu_max.map_or(temp_c, |m| m.max(temp_c)));
+        } else if type_str.contains("ddrss") || type_str.contains("sdram") {
+            // LPDDR5 RAM
+            ram_max = Some(ram_max.map_or(temp_c, |m| m.max(temp_c)));
+        } else if type_str.contains("pmm86") || type_str.contains("pmic") {
+            // PMIC / Board
+            pmic_max = Some(pmic_max.map_or(temp_c, |m| m.max(temp_c)));
         }
     }
 

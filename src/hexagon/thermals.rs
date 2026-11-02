@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_file, read_cached_i32, read_cached_u32, resolve_sysfs_path};
+use crate::file_cache::{read_cached_i32, read_cached_u32, resolve_sysfs_path};
 use std::fs;
 
 /// Multi-zone on-die silicon thermals for the Hexagon Neural Signal Processor (NSP)
@@ -13,8 +13,7 @@ pub struct NspSiliconThermals {
     pub peak_celsius: Option<i32>,
 }
 
-/// Read CDSP cooling/throttling state dynamically from /sys/class/thermal/cooling_device*
-pub fn get_cdsp_throttle_state() -> Option<u32> {
+fn discover_cdsp_cooling_state_path() -> Option<String> {
     let thermal_dir = resolve_sysfs_path("/sys/class/thermal");
     if let Ok(entries) = fs::read_dir(thermal_dir) {
         for entry in entries.flatten() {
@@ -24,7 +23,7 @@ pub fn get_cdsp_throttle_state() -> Option<u32> {
             }
 
             let type_path = entry.path().join("type");
-            if let Ok(t) = read_cached_file(&type_path.to_string_lossy()) {
+            if let Ok(t) = fs::read_to_string(&type_path) {
                 let trimmed = t.trim().to_lowercase();
                 if trimmed == "cdsp:cdsp_sw"
                     || trimmed == "cdsp_sw"
@@ -32,7 +31,7 @@ pub fn get_cdsp_throttle_state() -> Option<u32> {
                     || trimmed.contains("cdsp")
                 {
                     let state_path = entry.path().join("cur_state");
-                    return read_cached_u32(&state_path.to_string_lossy());
+                    return Some(state_path.to_string_lossy().to_string());
                 }
             }
         }
@@ -40,68 +39,106 @@ pub fn get_cdsp_throttle_state() -> Option<u32> {
     None
 }
 
-/// Read multi-zone silicon temperatures dynamically for the NSP cluster
-pub fn get_nsp_silicon_thermals() -> NspSiliconThermals {
-    let thermal_dir = resolve_sysfs_path("/sys/class/thermal");
-    let mut core_max: Option<i32> = None;
-    let mut matrix_max: Option<i32> = None;
-    let mut vtcm_max: Option<i32> = None;
-    let mut peak: Option<i32> = None;
+/// Read CDSP cooling/throttling state dynamically from /sys/class/thermal/cooling_device*
+pub fn get_cdsp_throttle_state() -> Option<u32> {
+    let state_path = if crate::file_cache::is_default_sysfs_root() {
+        static COOLING_PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        COOLING_PATH
+            .get_or_init(discover_cdsp_cooling_state_path)
+            .clone()
+    } else {
+        discover_cdsp_cooling_state_path()
+    };
+    state_path.and_then(|p| read_cached_u32(&p))
+}
 
+fn discover_nsp_thermal_zones() -> Vec<(String, String)> {
+    let thermal_dir = resolve_sysfs_path("/sys/class/thermal");
+    let mut out = Vec::new();
     if let Ok(entries) = fs::read_dir(&thermal_dir) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
             if !name.starts_with("thermal_zone") {
                 continue;
             }
-
             let type_path = entry.path().join("type");
             let temp_path = entry.path().join("temp");
-
-            let type_str = if let Ok(t) = read_cached_file(&type_path.to_string_lossy()) {
-                t.trim().to_string()
-            } else {
-                continue;
-            };
-
-            let temp_c = if let Some(milli) = read_cached_i32(&temp_path.to_string_lossy()) {
-                milli / 1000
-            } else {
-                continue;
-            };
-
-            let type_lower = type_str.to_lowercase();
-            let is_nsp = type_lower.starts_with("nsp-")
-                || type_lower.contains("cdsp")
-                || type_lower.contains("npu");
-
-            if !is_nsp {
-                continue;
+            if let Ok(t) = fs::read_to_string(&type_path) {
+                let type_str = t.trim().to_string();
+                let type_lower = type_str.to_lowercase();
+                if type_lower.starts_with("nsp-")
+                    || type_lower.contains("cdsp")
+                    || type_lower.contains("npu")
+                {
+                    out.push((type_str, temp_path.to_string_lossy().to_string()));
+                }
             }
+        }
+    }
+    out
+}
 
-            // Track overall peak across all NSP silicon sensors
-            peak = Some(peak.map_or(temp_c, |p| p.max(temp_c)));
-
-            // Sub-domain classification:
-            // 1. Core / Vector engines (HVX / scalar): contains "core" or "vector", or "nsp-0-0", "nsp-0-1"
-            if type_lower.contains("core")
-                || type_lower.contains("vector")
-                || type_str.contains("nsp-0-0")
-                || type_str.contains("nsp-0-1")
-            {
-                core_max = Some(core_max.map_or(temp_c, |m| m.max(temp_c)));
-            } else if type_lower.contains("matrix")
-                || type_lower.contains("hmx")
-                || type_str.contains("nsp-0-2")
-                || type_str.contains("nsp-1-0")
-            {
-                matrix_max = Some(matrix_max.map_or(temp_c, |m| m.max(temp_c)));
-            } else if type_lower.contains("vtcm")
-                || type_lower.contains("sram")
-                || type_str.contains("nsp-1-1")
-            {
-                vtcm_max = Some(vtcm_max.map_or(temp_c, |m| m.max(temp_c)));
+/// Read multi-zone silicon temperatures dynamically for the NSP cluster
+pub fn get_nsp_silicon_thermals() -> NspSiliconThermals {
+    if crate::file_cache::is_default_sysfs_root() {
+        static CACHE: std::sync::Mutex<Option<(NspSiliconThermals, std::time::Instant)>> =
+            std::sync::Mutex::new(None);
+        if let Ok(guard) = CACHE.lock() {
+            if let Some((ref cached, ts)) = *guard {
+                if ts.elapsed().as_millis() < 1000 {
+                    return cached.clone();
+                }
             }
+        }
+        let fresh = read_nsp_silicon_thermals_inner();
+        if let Ok(mut guard) = CACHE.lock() {
+            *guard = Some((fresh.clone(), std::time::Instant::now()));
+        }
+        return fresh;
+    }
+    read_nsp_silicon_thermals_inner()
+}
+
+fn read_nsp_silicon_thermals_inner() -> NspSiliconThermals {
+    let mut core_max: Option<i32> = None;
+    let mut matrix_max: Option<i32> = None;
+    let mut vtcm_max: Option<i32> = None;
+    let mut peak: Option<i32> = None;
+
+    let zones: Vec<(String, String)> = if crate::file_cache::is_default_sysfs_root() {
+        static NSP_ZONES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+        NSP_ZONES.get_or_init(discover_nsp_thermal_zones).clone()
+    } else {
+        discover_nsp_thermal_zones()
+    };
+
+    for (type_str, temp_path_str) in zones {
+        let temp_c = if let Some(milli) = read_cached_i32(&temp_path_str) {
+            milli / 1000
+        } else {
+            continue;
+        };
+
+        let type_lower = type_str.to_lowercase();
+        peak = Some(peak.map_or(temp_c, |p| p.max(temp_c)));
+
+        if type_lower.contains("core")
+            || type_lower.contains("vector")
+            || type_str.contains("nsp-0-0")
+            || type_str.contains("nsp-0-1")
+        {
+            core_max = Some(core_max.map_or(temp_c, |m| m.max(temp_c)));
+        } else if type_lower.contains("matrix")
+            || type_lower.contains("hmx")
+            || type_str.contains("nsp-0-2")
+            || type_str.contains("nsp-1-0")
+        {
+            matrix_max = Some(matrix_max.map_or(temp_c, |m| m.max(temp_c)));
+        } else if type_lower.contains("vtcm")
+            || type_lower.contains("sram")
+            || type_str.contains("nsp-1-1")
+        {
+            vtcm_max = Some(vtcm_max.map_or(temp_c, |m| m.max(temp_c)));
         }
     }
 

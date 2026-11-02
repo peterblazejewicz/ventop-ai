@@ -158,6 +158,26 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
 
 /// Collect full telemetry snapshot of the STM32H5 Action Brain
 pub fn collect_action_brain_snapshot() -> ActionBrainSnapshot {
+    if crate::file_cache::is_default_sysfs_root() {
+        static CACHE: std::sync::Mutex<Option<(ActionBrainSnapshot, std::time::Instant)>> =
+            std::sync::Mutex::new(None);
+        if let Ok(guard) = CACHE.lock() {
+            if let Some((ref cached, ts)) = *guard {
+                if ts.elapsed().as_millis() < 1000 {
+                    return cached.clone();
+                }
+            }
+        }
+        let fresh = collect_action_brain_snapshot_inner();
+        if let Ok(mut guard) = CACHE.lock() {
+            *guard = Some((fresh.clone(), std::time::Instant::now()));
+        }
+        return fresh;
+    }
+    collect_action_brain_snapshot_inner()
+}
+
+fn collect_action_brain_snapshot_inner() -> ActionBrainSnapshot {
     let serial_dev = get_action_brain_serial_device();
     let is_available = serial_dev.is_some();
     let router_active = is_arduino_router_active();

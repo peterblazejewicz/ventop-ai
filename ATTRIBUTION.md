@@ -47,7 +47,8 @@ All legacy Rockchip-specific monitoring code was removed or rewritten for the Qu
 | `src/hexagon/` | **Original Work** | None (New) | 0 (0%) | Qualcomm Hexagon v75 HTP NPU monitoring: submodules for inference evaluation, FastRPC scanning, DMA-BUF VRAM accounting, GLINK IRQ rate, and silicon thermals. |
 | `src/snapshot/` | **Original Work** | None (New) | 0 (0%) | NDJSON telemetry engine: submodules for snapshot types, streaming with delta tick math, statistical summaries, and schema discovery (`--schema`). |
 | `src/file_cache.rs` | **Original Work** | None (Rewritten) | 0 (0%) | File handle cache with error eviction, descriptor rewinding, `resolve_sysfs_path` abstraction, and `EnvGuard` test harness. |
-| `src/hardware/` | **Original Work** | None (Rewritten) | 0 (0%) | Dynamic platform discovery: submodules for CPU topology & cpufreq, Adreno GPU devfreq, INA232/EMC2305 power/fan monitoring, 48-TSENS thermals, and platform facts. |
+| `src/hardware/` | **Original Work** | None (Rewritten) | 0 (0%) | Dynamic platform discovery: submodules for CPU topology & cpufreq, Adreno GPU devfreq & DRM fdinfo, INA232/EMC2305 power/fan monitoring, 48-TSENS thermals, memory transfers/PSI/NoC ICC, eMMC storage I/O, Ethernet/WLAN telemetry, and platform facts. |
+| `src/mcp.rs` | **Original Work** | None (New) | 0 (0%) | Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio (`--mcp`) and HTTP/SSE (`--mcp-port`) exposing hardware telemetry, AI diagnostics, and timed stress profiling. |
 | `src/sysinfo_ext.rs` | **Original Work** | None (Rewritten) | 0 (0%) | Single-pass `/proc/<pid>/stat` and `/proc/<pid>/status` parsing, `CpuTicks` delta calculations, Big vs Little CPU cluster attribution for QCS8275, and process thread tracking. |
 | `src/ui.rs` | **Original with Scaffolding** | `ajokela/rktop` (Derived) | ~80 (~6.5%) | Dual-brain dashboard layout, NPU, MCU, power, and fan panels, vertical table scrolling. Retains ~80 lines of ratatui table widget layout and column formatting scaffolding. |
 | `src/main.rs` | **Original with Scaffolding** | `ajokela/rktop` (Derived) | ~35 (~7.4%) | CLI entry point, NDJSON streaming, phase markers, `--proc`, `--schema`, and duration controls. Retains ~35 lines of crossterm terminal initialization, raw mode, and event loop dispatch. |
@@ -127,7 +128,7 @@ To satisfy this legal requirement when distributing precompiled binaries (`vento
 ### Release Packaging Command
 ```bash
 # Example packaging for aarch64 release from repository root:
-tar -czvf ventop-ai-v0.3.9-aarch64-unknown-linux-gnu.tar.gz \
+tar -czvf ventop-ai-v0.4.0-aarch64-unknown-linux-gnu.tar.gz \
   LICENSE ATTRIBUTION.md \
   -C target/aarch64-unknown-linux-gnu/release ventop-ai
 ```

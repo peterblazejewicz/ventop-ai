@@ -12,9 +12,12 @@ use ratatui::{
 use sysinfo::System;
 
 use crate::action_brain::ActionBrainSnapshot;
-use crate::hardware::{AdrenoGpuMetrics, CpuCluster, HardwarePowerFan, VentunoThermals};
+use crate::hardware::{
+    AdrenoGpuMetrics, CpuCluster, HardwarePowerFan, MemoryTransferMetrics, NetworkSnapshot,
+    StorageSnapshot, VentunoThermals,
+};
 use crate::hexagon::HexagonNpuSnapshot;
-use crate::sysinfo_ext::{ProcessInfo, ProcessSortMode};
+use crate::sysinfo_ext::{get_zram_info, ProcessInfo, ProcessSortMode};
 
 pub struct UiState {
     pub process_sort: ProcessSortMode,
@@ -34,6 +37,7 @@ impl Default for UiState {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn render_ui(
     frame: &mut Frame,
     sys: &System,
@@ -45,18 +49,21 @@ pub fn render_ui(
     action_brain: &ActionBrainSnapshot,
     thermals: &VentunoThermals,
     power_fan: &HardwarePowerFan,
+    mem_transfers: &MemoryTransferMetrics,
+    storage: &StorageSnapshot,
+    network: &NetworkSnapshot,
     top_processes: &[ProcessInfo],
     uptime_secs: u64,
 ) {
     let size = frame.area();
 
-    // Main layout: Header, Top Grid (CPU & Dual Brain), Mid Grid (Memory & Thermals/Power), Process Table
+    // Main layout: Header, Top Grid (CPU & Dual Brain), Mid Grid (Memory/Storage & Power/Thermals/Net), Process Table
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(3),  // Header
             Constraint::Length(12), // Top Grid (CPU + Dual Brain)
-            Constraint::Length(6),  // Mid Grid (Memory + Thermals/Power)
+            Constraint::Length(6),  // Mid Grid (Memory/Storage + Thermals/Power/Network)
             Constraint::Min(8),     // Process table
             Constraint::Length(1),  // Status / key help
         ])
@@ -64,7 +71,16 @@ pub fn render_ui(
 
     render_header(frame, chunks[0], uptime_secs);
     render_top_grid(frame, chunks[1], sys, clusters, gpu, hexagon, action_brain);
-    render_mid_grid(frame, chunks[2], sys, thermals, power_fan);
+    render_mid_grid(
+        frame,
+        chunks[2],
+        sys,
+        thermals,
+        power_fan,
+        mem_transfers,
+        storage,
+        network,
+    );
     render_process_table(frame, chunks[3], top_processes, ui_state);
     render_footer(frame, chunks[4]);
 }
@@ -73,8 +89,10 @@ fn render_header(frame: &mut Frame, area: Rect, uptime_secs: u64) {
     let hours = uptime_secs / 3600;
     let mins = (uptime_secs % 3600) / 60;
     let secs = uptime_secs % 60;
+    let load = System::load_average();
+    let compact = area.width < 122;
 
-    let header_text = vec![Line::from(vec![
+    let mut spans = vec![
         Span::styled(
             " VENTOP-AI ",
             Style::default()
@@ -83,28 +101,56 @@ fn render_header(frame: &mut Frame, area: Rect, uptime_secs: u64) {
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            "  Arduino Ventuno Q ",
+            if compact {
+                " Ventuno Q "
+            } else {
+                "  Arduino Ventuno Q "
+            },
             Style::default()
                 .fg(Color::White)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            "[Qualcomm Snapdragon QCS8275 + STM32H5]",
+            if compact {
+                "[QCS8275 + STM32H5]"
+            } else {
+                "[Qualcomm Snapdragon QCS8275 + STM32H5]"
+            },
             Style::default().fg(Color::Yellow),
         ),
         Span::raw(" | "),
         Span::styled(
-            format!("Uptime: {:02}:{:02}:{:02}", hours, mins, secs),
+            format!(
+                "{}: {:02}:{:02}:{:02}",
+                if compact { "Up" } else { "Uptime" },
+                hours,
+                mins,
+                secs
+            ),
             Style::default().fg(Color::Green),
         ),
         Span::raw(" | "),
         Span::styled(
-            "DUAL-BRAIN EDGE AI PLATFORM",
+            format!("Load: {:.2} {:.2} {:.2}", load.one, load.five, load.fifteen),
+            Style::default().fg(Color::Cyan),
+        ),
+    ];
+
+    if area.width >= 102 {
+        spans.push(Span::raw(" | "));
+        spans.push(Span::styled(
+            if compact {
+                "DUAL-BRAIN"
+            } else {
+                "DUAL-BRAIN EDGE AI"
+            },
             Style::default()
                 .fg(Color::Magenta)
                 .add_modifier(Modifier::BOLD),
-        ),
-    ])];
+        ));
+    }
+
+    let header_text = vec![Line::from(spans)];
 
     let header = Paragraph::new(header_text).block(
         Block::default()
@@ -143,10 +189,12 @@ fn render_cpu_panel(frame: &mut Frame, area: Rect, sys: &System, clusters: &[Cpu
         0.0
     };
 
+    let inner_width = area.width.saturating_sub(2) as usize;
+    let compact = inner_width < 54;
     let mut lines = Vec::new();
 
     // Total CPU bar
-    let bar_width: usize = 20;
+    let bar_width: usize = if inner_width < 44 { 16 } else { 20 };
     let filled = ((total_cpu / 100.0) * bar_width as f32).round() as usize;
     let empty = bar_width.saturating_sub(filled);
     let bar = format!("[{}{}]", "#".repeat(filled), "-".repeat(empty));
@@ -172,38 +220,78 @@ fn render_cpu_panel(frame: &mut Frame, area: Rect, sys: &System, clusters: &[Cpu
     // Cluster frequencies
     for cluster in clusters {
         let (label, col) = match cluster.name {
-            name if name.contains("Gold") => ("Gold (A78C) : ", Color::LightYellow),
-            name if name.contains("Prime") => ("Prime (A78C): ", Color::LightRed),
-            _ => ("Silver (A55): ", Color::LightGreen),
+            name if name.contains("Gold") => (
+                if inner_width < 42 {
+                    "Gold (A78C): "
+                } else {
+                    "Gold (A78C) : "
+                },
+                Color::LightYellow,
+            ),
+            name if name.contains("Prime") => (
+                if inner_width < 42 {
+                    "Prime(A78C): "
+                } else {
+                    "Prime (A78C): "
+                },
+                Color::LightRed,
+            ),
+            _ => (
+                if inner_width < 42 {
+                    "Silv (A55) : "
+                } else {
+                    "Silver (A55): "
+                },
+                Color::LightGreen,
+            ),
+        };
+
+        let load_str = if compact {
+            format!("{:2.0}%", cluster.load_pct)
+        } else {
+            format!("{:2.0}% load", cluster.load_pct)
+        };
+        let sep_str = if inner_width < 42 { "@" } else { " @ " };
+        let freq_str = if inner_width < 42 {
+            format!("{:4}MHz", cluster.cur_freq_mhz)
+        } else {
+            format!("{:4} MHz", cluster.cur_freq_mhz)
+        };
+        let range_str = if inner_width < 46 {
+            format!(" [{}]", cluster.governor)
+        } else if compact {
+            format!(
+                " [{}-{}, {}]",
+                cluster.min_freq_mhz, cluster.max_freq_mhz, cluster.governor
+            )
+        } else {
+            format!(
+                " [{:4}-{:4} MHz, {}]",
+                cluster.min_freq_mhz, cluster.max_freq_mhz, cluster.governor
+            )
         };
 
         lines.push(Line::from(vec![
             Span::styled(label, Style::default().fg(col)),
             Span::styled(
-                format!("{:2.0}% load", cluster.load_pct),
+                load_str,
                 Style::default()
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw(" @ "),
+            Span::raw(sep_str),
             Span::styled(
-                format!("{:4} MHz", cluster.cur_freq_mhz),
+                freq_str,
                 Style::default()
                     .fg(Color::White)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                format!(
-                    " [{:4}-{:4} MHz, {}]",
-                    cluster.min_freq_mhz, cluster.max_freq_mhz, cluster.governor
-                ),
-                Style::default().fg(Color::DarkGray),
-            ),
+            Span::styled(range_str, Style::default().fg(Color::DarkGray)),
         ]));
     }
 
     lines.push(Line::from(Span::styled(
-        "─────────────────────────────────────────────────────────",
+        "─".repeat(inner_width.max(10)),
         Style::default().fg(Color::DarkGray),
     )));
 
@@ -213,20 +301,29 @@ fn render_cpu_panel(frame: &mut Frame, area: Rect, sys: &System, clusters: &[Cpu
             let (prefix, col) = match cluster.name {
                 name if name.contains("Gold") => ("Gold", Color::LightYellow),
                 name if name.contains("Prime") => ("Prime", Color::LightRed),
-                name if name.contains("Silver") => ("Silver", Color::LightGreen),
+                name if name.contains("Silver") => (
+                    if inner_width < 45 { "Silv" } else { "Silver" },
+                    Color::LightGreen,
+                ),
                 _ => ("Cluster", Color::Cyan),
             };
             let core_range =
                 if let (Some(first), Some(last)) = (cluster.cores.first(), cluster.cores.last()) {
                     if first == last {
                         format!("C{}", first)
+                    } else if inner_width < 45 {
+                        format!("{}-{}", first, last)
                     } else {
                         format!("C{}-C{}", first, last)
                     }
                 } else {
                     "C?".to_string()
                 };
-            let label = format!("{:<6} ({:<5}): ", prefix, core_range);
+            let label = if inner_width < 45 {
+                format!("{:<5}({:<3}): ", prefix, core_range)
+            } else {
+                format!("{:<6} ({:<5}): ", prefix, core_range)
+            };
             let mut spans = vec![Span::styled(label, Style::default().fg(col))];
             for &core_idx in &cluster.cores {
                 if let Some(cpu) = cpus.get(core_idx as usize) {
@@ -332,18 +429,28 @@ fn render_dual_brain_panel(
         (hexagon.activity_status.to_string(), col)
     };
 
+    let inner_width = area.width.saturating_sub(2);
+
     lines.push(Line::from(vec![
         Span::styled(
-            "◆ THE AI BRAIN: ",
+            if inner_width < 66 {
+                "◆ AI BRAIN: "
+            } else {
+                "◆ THE AI BRAIN: "
+            },
             Style::default()
                 .fg(Color::Magenta)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            format!(
-                "Qualcomm Hexagon {} ({} TOPS)",
-                hexagon.core_id, hexagon.tops_rating
-            ),
+            if inner_width < 66 {
+                format!("Hexagon {} ({} TOPS)", hexagon.core_id, hexagon.tops_rating)
+            } else {
+                format!(
+                    "Qualcomm Hexagon {} ({} TOPS)",
+                    hexagon.core_id, hexagon.tops_rating
+                )
+            },
             Style::default()
                 .fg(Color::White)
                 .add_modifier(Modifier::BOLD),
@@ -360,21 +467,42 @@ fn render_dual_brain_panel(
 
     // 2. NPU Core Silicon Geometry
     lines.push(Line::from(vec![
-        Span::styled("  Core Geometry: ", Style::default().fg(Color::DarkGray)),
         Span::styled(
-            format!("{}x Threads", hexagon.hw_threads),
+            if inner_width < 72 {
+                "  Geometry: "
+            } else {
+                "  Core Geometry: "
+            },
+            Style::default().fg(Color::DarkGray),
+        ),
+        Span::styled(
+            if inner_width < 60 {
+                format!("{}xThr", hexagon.hw_threads)
+            } else {
+                format!("{}x Threads", hexagon.hw_threads)
+            },
             Style::default().fg(Color::Cyan),
         ),
         Span::styled(" | ", Style::default().fg(Color::DarkGray)),
         Span::styled(
-            format!("{}x HVX (1024b)", hexagon.hvx_units),
+            if inner_width < 60 {
+                format!("{}xHVX(1024b)", hexagon.hvx_units)
+            } else {
+                format!("{}x HVX (1024b)", hexagon.hvx_units)
+            },
             Style::default()
                 .fg(Color::LightMagenta)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(" | ", Style::default().fg(Color::DarkGray)),
         Span::styled(
-            format!("{}x HMX (Matrix)", hexagon.hmx_units),
+            if inner_width < 60 {
+                format!("{}xHMX", hexagon.hmx_units)
+            } else if inner_width < 72 {
+                format!("{}x HMX", hexagon.hmx_units)
+            } else {
+                format!("{}x HMX (Matrix)", hexagon.hmx_units)
+            },
             Style::default()
                 .fg(Color::LightYellow)
                 .add_modifier(Modifier::BOLD),
@@ -442,7 +570,6 @@ fn render_dual_brain_panel(
         .vram_allocated_mb
         .map(|m| format!("{}MB", m))
         .unwrap_or_else(|| "Dynamic".to_string());
-    let inner_width = area.width.saturating_sub(2);
 
     if !hexagon.active_processes.is_empty() {
         if hexagon.active_processes.len() == 1 {
@@ -748,21 +875,33 @@ fn render_dual_brain_panel(
         .cur_freq_mhz
         .map(|f| format!("{} MHz", f))
         .unwrap_or_else(|| "N/A".to_string());
+    let gpu_busy_str = gpu
+        .duty_cycle_pct
+        .map(|d| format!(" | Busy: {:.0}%", d))
+        .unwrap_or_default();
+    let gpu_vram_str = gpu
+        .vram_used_mb
+        .map(|v| format!(" | VRAM: {}MB", v))
+        .unwrap_or_default();
+    let gpu_gov_str = if inner_width >= 70 {
+        gpu.governor
+            .as_deref()
+            .map(|g| format!(" [{}]", g))
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
     lines.push(Line::from(vec![
         Span::styled("  Adreno 623 GPU: ", Style::default().fg(Color::DarkGray)),
         Span::styled(gpu_freq_str, Style::default().fg(Color::White)),
-        Span::styled(
-            gpu.governor
-                .as_deref()
-                .map(|g| format!(" [{}]", g))
-                .unwrap_or_default(),
-            Style::default().fg(Color::DarkGray),
-        ),
+        Span::styled(gpu_busy_str, Style::default().fg(Color::Cyan)),
+        Span::styled(gpu_vram_str, Style::default().fg(Color::LightYellow)),
+        Span::styled(gpu_gov_str, Style::default().fg(Color::DarkGray)),
     ]));
 
     // 7. Divider
     lines.push(Line::from(Span::styled(
-        "─────────────────────────────────────────────────────────",
+        "─".repeat((inner_width as usize).max(10)),
         Style::default().fg(Color::DarkGray),
     )));
 
@@ -778,30 +917,58 @@ fn render_dual_brain_panel(
         Color::DarkGray
     };
 
+    let serial_display = if inner_width < 76 {
+        action_brain
+            .serial_device
+            .strip_prefix("/dev/")
+            .unwrap_or(&action_brain.serial_device)
+    } else {
+        &action_brain.serial_device
+    };
+
     lines.push(Line::from(vec![
         Span::styled(
-            "◆ THE ACTION BRAIN: ",
+            if inner_width < 76 {
+                "◆ ACTION BRAIN: "
+            } else {
+                "◆ THE ACTION BRAIN: "
+            },
             Style::default()
                 .fg(Color::Blue)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            "STM32H5F5 Cortex-M33 @ 250MHz",
+            if inner_width < 76 {
+                "STM32H5 Cortex-M33 @250MHz"
+            } else {
+                "STM32H5F5 Cortex-M33 @ 250MHz"
+            },
             Style::default()
                 .fg(Color::White)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::raw(" | "),
-        Span::styled(&action_brain.serial_device, Style::default().fg(link_color)),
+        Span::styled(serial_display, Style::default().fg(link_color)),
         Span::styled(
-            format!(" ({} baud)", action_brain.baudrate),
+            if inner_width < 64 {
+                String::new()
+            } else {
+                format!(" ({} baud)", action_brain.baudrate)
+            },
             Style::default().fg(Color::DarkGray),
         ),
     ]));
 
     // 9. Action Brain Status & CAN
     let mut can_spans = vec![
-        Span::styled("  RPC router.sock: ", Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            if inner_width < 60 {
+                "  RPC sock: "
+            } else {
+                "  RPC router.sock: "
+            },
+            Style::default().fg(Color::DarkGray),
+        ),
         Span::styled(
             if action_brain.router_socket_active {
                 "CONNECTED"
@@ -810,7 +977,14 @@ fn render_dual_brain_panel(
             },
             Style::default().fg(sock_color).add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" | CAN Buses: ", Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            if inner_width < 66 {
+                " | CAN: "
+            } else {
+                " | CAN Buses: "
+            },
+            Style::default().fg(Color::DarkGray),
+        ),
     ];
 
     if !action_brain.can_interfaces.is_empty() {
@@ -839,31 +1013,173 @@ fn render_dual_brain_panel(
     frame.render_widget(brain_block, area);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_mid_grid(
     frame: &mut Frame,
     area: Rect,
     sys: &System,
     thermals: &VentunoThermals,
     power_fan: &HardwarePowerFan,
+    mem_transfers: &MemoryTransferMetrics,
+    storage: &StorageSnapshot,
+    network: &NetworkSnapshot,
 ) {
     let cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
-            Constraint::Percentage(50), // Memory & ZRAM
-            Constraint::Percentage(50), // Hardware Power & Consolidated Thermals
+            Constraint::Percentage(50), // Memory, Transfers & Built-in Storage
+            Constraint::Percentage(50), // Hardware Power, Thermals & Network
         ])
         .split(area);
 
-    // Memory panel
+    let left_inner = cols[0].width.saturating_sub(2) as usize;
+    let right_inner = cols[1].width.saturating_sub(2) as usize;
+
+    // Memory & Storage panel
     let total_ram_gb = sys.total_memory() as f64 / 1_073_741_824.0;
     let used_ram_gb = sys.used_memory() as f64 / 1_073_741_824.0;
     let avail_ram_gb = sys.available_memory() as f64 / 1_073_741_824.0;
     let ram_pct = (used_ram_gb / total_ram_gb.max(0.1)) * 100.0;
 
-    let bar_width: usize = 20;
+    let bar_width: usize = if left_inner < 52 { 10 } else { 16 };
     let filled = ((ram_pct / 100.0) * bar_width as f64).round() as usize;
     let empty = bar_width.saturating_sub(filled);
     let bar = format!("[{}{}]", "#".repeat(filled), "-".repeat(empty));
+
+    let zram_str = get_zram_info()
+        .map(|z| {
+            format!(
+                " | ZRAM:{:.0}/{:.0}MB",
+                z.compr_data_size as f64 / 1_048_576.0,
+                z.orig_data_size as f64 / 1_048_576.0
+            )
+        })
+        .unwrap_or_default();
+
+    let psi_mem_s = mem_transfers.psi_mem_some_avg10.unwrap_or(0.0);
+    let psi_io_s = mem_transfers.psi_io_some_avg10.unwrap_or(0.0);
+    let icc_str = mem_transfers
+        .icc_mem_noc_peak_kbps
+        .map(|bw| format!(" | ICC:{:.0}MB/s", bw as f64 / 1024.0))
+        .unwrap_or_default();
+
+    let fs_pct = storage.root_used_pct;
+    let fs_col = if fs_pct >= 90.0 {
+        Color::LightRed
+    } else {
+        Color::White
+    };
+    let disk_line = if left_inner < 54 {
+        Line::from(vec![
+            Span::styled("eMMC Disk : ", Style::default().fg(Color::Cyan)),
+            Span::styled(
+                format!(
+                    "{:.1}/{:.1}G ({:.0}%) ",
+                    storage.root_used_bytes as f64 / 1_073_741_824.0,
+                    storage.root_total_bytes as f64 / 1_073_741_824.0,
+                    fs_pct
+                ),
+                Style::default().fg(fs_col),
+            ),
+            Span::styled(
+                format!(
+                    "| R:{:.1} W:{:.1}M/s",
+                    storage.read_bytes_per_sec / 1_048_576.0,
+                    storage.write_bytes_per_sec / 1_048_576.0
+                ),
+                Style::default().fg(Color::DarkGray),
+            ),
+        ])
+    } else if left_inner < 64 {
+        Line::from(vec![
+            Span::styled("eMMC Disk : ", Style::default().fg(Color::Cyan)),
+            Span::styled(
+                format!(
+                    "{} {:.1}/{:.1}G ({:.0}%) ",
+                    storage.primary_device,
+                    storage.root_used_bytes as f64 / 1_073_741_824.0,
+                    storage.root_total_bytes as f64 / 1_073_741_824.0,
+                    fs_pct
+                ),
+                Style::default().fg(fs_col),
+            ),
+            Span::styled(
+                format!(
+                    "| R:{:.1} W:{:.1}M/s",
+                    storage.read_bytes_per_sec / 1_048_576.0,
+                    storage.write_bytes_per_sec / 1_048_576.0
+                ),
+                Style::default().fg(Color::DarkGray),
+            ),
+        ])
+    } else {
+        Line::from(vec![
+            Span::styled("eMMC Disk : ", Style::default().fg(Color::Cyan)),
+            Span::styled(
+                format!(
+                    "{} {:.1}/{:.1}GB ({:.0}%) ",
+                    storage.primary_device,
+                    storage.root_used_bytes as f64 / 1_073_741_824.0,
+                    storage.root_total_bytes as f64 / 1_073_741_824.0,
+                    fs_pct
+                ),
+                Style::default().fg(fs_col),
+            ),
+            Span::styled(
+                format!(
+                    "| R:{:.1} W:{:.1}MB/s (Util:{:.0}%)",
+                    storage.read_bytes_per_sec / 1_048_576.0,
+                    storage.write_bytes_per_sec / 1_048_576.0,
+                    storage.util_pct
+                ),
+                Style::default().fg(Color::DarkGray),
+            ),
+        ])
+    };
+
+    let mem_xfer_str = if left_inner < 54 {
+        format!(
+            "In:{:.0}K Out:{:.0}K Flt:{:.0}/s PSI:{:.1}/{:.1}%{}",
+            mem_transfers.page_in_bytes_per_sec / 1024.0,
+            mem_transfers.page_out_bytes_per_sec / 1024.0,
+            mem_transfers.page_faults_per_sec,
+            psi_mem_s,
+            psi_io_s,
+            icc_str
+        )
+    } else if left_inner < 60 {
+        format!(
+            "In:{:.0}K Out:{:.0}K/s | Flt:{:.0}/s | PSI:{:.1}/{:.1}%{}",
+            mem_transfers.page_in_bytes_per_sec / 1024.0,
+            mem_transfers.page_out_bytes_per_sec / 1024.0,
+            mem_transfers.page_faults_per_sec,
+            psi_mem_s,
+            psi_io_s,
+            icc_str
+        )
+    } else {
+        format!(
+            "In:{:.0}K/s Out:{:.0}K/s | Flt:{:.0}/s | PSI(M/I):{:.1}/{:.1}%{}",
+            mem_transfers.page_in_bytes_per_sec / 1024.0,
+            mem_transfers.page_out_bytes_per_sec / 1024.0,
+            mem_transfers.page_faults_per_sec,
+            psi_mem_s,
+            psi_io_s,
+            icc_str
+        )
+    };
+
+    let ram_val_str = if left_inner < 52 {
+        format!(
+            "{:.2}/{:.2}GB ({:4.1}%) ",
+            used_ram_gb, total_ram_gb, ram_pct
+        )
+    } else {
+        format!(
+            "{:.2} / {:.2} GB ({:4.1}%) ",
+            used_ram_gb, total_ram_gb, ram_pct
+        )
+    };
 
     let mem_lines = vec![
         Line::from(vec![
@@ -873,13 +1189,7 @@ fn render_mid_grid(
                     .fg(Color::Green)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                format!(
-                    "{:.2} / {:.2} GB ({:4.1}%) ",
-                    used_ram_gb, total_ram_gb, ram_pct
-                ),
-                Style::default().fg(Color::White),
-            ),
+            Span::styled(ram_val_str, Style::default().fg(Color::White)),
             Span::styled(bar, Style::default().fg(Color::Green)),
         ]),
         Line::from(vec![
@@ -894,45 +1204,78 @@ fn render_mid_grid(
             Span::styled(
                 if sys.total_swap() > 0 {
                     format!(
-                        "{:.2} / {:.2} GB",
+                        "{:.2}/{:.2}GB{}",
                         sys.used_swap() as f64 / 1_073_741_824.0,
-                        sys.total_swap() as f64 / 1_073_741_824.0
+                        sys.total_swap() as f64 / 1_073_741_824.0,
+                        zram_str
                     )
                 } else {
-                    "None (16GB Physical)".to_string()
+                    format!("None{}", zram_str)
                 },
                 Style::default().fg(Color::DarkGray),
             ),
         ]),
+        Line::from(vec![
+            Span::styled("Mem Xfer  : ", Style::default().fg(Color::LightCyan)),
+            Span::styled(mem_xfer_str, Style::default().fg(Color::White)),
+        ]),
+        disk_line,
     ];
 
     let mem_block = Paragraph::new(mem_lines).block(
         Block::default()
-            .title(" Memory Subsystem ")
+            .title(" Memory, Transfers & Built-in Storage ")
             .borders(Borders::ALL)
             .style(Style::default().fg(Color::Green)),
     );
     frame.render_widget(mem_block, cols[0]);
 
-    // Power & Thermals panel
+    // Power, Thermals & Network panel
     let mut power_lines = Vec::new();
 
     let power_w_str = power_fan
         .board_power_watts
-        .map(|w| format!("{:.2} W", w))
+        .map(|w| {
+            if right_inner < 60 {
+                format!("{:.2}W", w)
+            } else {
+                format!("{:.2} W", w)
+            }
+        })
         .unwrap_or_else(|| "N/A".to_string());
     let volt_v_str = power_fan
         .board_voltage_v
-        .map(|v| format!("{:.2} V", v))
+        .map(|v| format!("{:.2}V", v))
+        .unwrap_or_default();
+    let curr_a_str = power_fan
+        .board_current_a
+        .map(|c| format!("/{:.2}A", c))
         .unwrap_or_default();
     let fan_rpm_str = power_fan
         .fan_rpm
         .map(|r| format!("{} RPM", r))
         .unwrap_or_else(|| "N/A".to_string());
 
+    let rail_str = if right_inner < 60 {
+        format!(" [{}{}]", volt_v_str, curr_a_str)
+    } else {
+        format!(
+            " [{}{} @ {}]",
+            volt_v_str,
+            curr_a_str,
+            power_fan.power_device.as_deref().unwrap_or("INA232")
+        )
+    };
+
     power_lines.push(Line::from(vec![
         Span::styled(
-            "Board Power: ",
+            if right_inner < 54 {
+                "Power : "
+            } else if right_inner < 60 {
+                "Power   : "
+            } else {
+                "Board Power: "
+            },
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
@@ -943,14 +1286,7 @@ fn render_mid_grid(
                 .fg(Color::White)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(
-            format!(
-                " [{} @ {}]",
-                volt_v_str,
-                power_fan.power_device.as_deref().unwrap_or("INA232")
-            ),
-            Style::default().fg(Color::DarkGray),
-        ),
+        Span::styled(rail_str, Style::default().fg(Color::DarkGray)),
         Span::styled(
             " | Fan: ",
             Style::default()
@@ -965,36 +1301,56 @@ fn render_mid_grid(
         ),
     ]));
 
-    // Thermals: CPU Gold, CPU Silver, GPU, NPU, RAM, Board
+    // Thermals: CPU Gold, CPU Silver, GPU, NPU, RAM, PMIC/Board
+    let deg_suffix = if right_inner < 64 { "°" } else { "°C" };
     let t_gold = thermals
         .cpu_gold_celsius
-        .map(|t| format!("{}°C", t))
+        .map(|t| format!("{}{}", t, deg_suffix))
         .unwrap_or_else(|| "-".to_string());
     let t_silver = thermals
         .cpu_silver_celsius
-        .map(|t| format!("{}°C", t))
+        .map(|t| format!("{}{}", t, deg_suffix))
         .unwrap_or_else(|| "-".to_string());
     let t_gpu = thermals
         .gpu_celsius
-        .map(|t| format!("{}°C", t))
+        .map(|t| format!("{}{}", t, deg_suffix))
         .unwrap_or_else(|| "-".to_string());
     let t_npu = thermals
         .npu_nsp_celsius
-        .map(|t| format!("{}°C", t))
+        .map(|t| format!("{}{}", t, deg_suffix))
         .unwrap_or_else(|| "-".to_string());
     let t_ram = thermals
         .ram_celsius
-        .map(|t| format!("{}°C", t))
+        .map(|t| format!("{}{}", t, deg_suffix))
+        .unwrap_or_else(|| "-".to_string());
+    let t_pmic = thermals
+        .pmic_board_celsius
+        .map(|t| format!("{}{}", t, deg_suffix))
         .unwrap_or_else(|| "-".to_string());
 
     power_lines.push(Line::from(vec![
-        Span::styled("Thermals: ", Style::default().fg(Color::LightRed)),
         Span::styled(
-            format!("Gold:{} ", t_gold),
+            if right_inner < 54 {
+                "Therm : "
+            } else {
+                "Thermals: "
+            },
+            Style::default().fg(Color::LightRed),
+        ),
+        Span::styled(
+            if right_inner < 56 {
+                format!("G:{} ", t_gold)
+            } else {
+                format!("Gold:{} ", t_gold)
+            },
             Style::default().fg(Color::White),
         ),
         Span::styled(
-            format!("Silv:{} ", t_silver),
+            if right_inner < 56 {
+                format!("S:{} ", t_silver)
+            } else {
+                format!("Silv:{} ", t_silver)
+            },
             Style::default().fg(Color::White),
         ),
         Span::styled(format!("GPU:{} ", t_gpu), Style::default().fg(Color::White)),
@@ -1004,12 +1360,155 @@ fn render_mid_grid(
                 .fg(Color::Magenta)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(format!("RAM:{}", t_ram), Style::default().fg(Color::White)),
+        Span::styled(
+            if right_inner < 54 {
+                format!("R:{} ", t_ram)
+            } else {
+                format!("RAM:{} ", t_ram)
+            },
+            Style::default().fg(Color::White),
+        ),
+        Span::styled(
+            if right_inner < 54 {
+                format!("PM:{}", t_pmic)
+            } else {
+                format!("PMIC:{}", t_pmic)
+            },
+            Style::default().fg(Color::Cyan),
+        ),
     ]));
+
+    // Ethernet & WLAN lines
+    let eth_iface = network.interfaces.iter().find(|i| i.kind == "ethernet");
+    let wlan_iface = network.interfaces.iter().find(|i| i.kind == "wlan");
+
+    if let Some(eth) = eth_iface {
+        let spd = eth
+            .speed_mbps
+            .map(|s| {
+                if right_inner < 54 {
+                    if s == 2500 {
+                        " 2.5G".to_string()
+                    } else if s >= 1000 && s % 1000 == 0 {
+                        format!(" {}G", s / 1000)
+                    } else {
+                        format!(" {}M", s)
+                    }
+                } else {
+                    format!(" {}Mbps", s)
+                }
+            })
+            .unwrap_or_default();
+        let rate_str = if right_inner < 54 {
+            format!(
+                "| RX:{:.2} TX:{:.2}M/s",
+                eth.rx_bytes_per_sec / 1_048_576.0,
+                eth.tx_bytes_per_sec / 1_048_576.0
+            )
+        } else if right_inner < 62 {
+            format!(
+                "| RX:{:.2} TX:{:.2}MB/s",
+                eth.rx_bytes_per_sec / 1_048_576.0,
+                eth.tx_bytes_per_sec / 1_048_576.0
+            )
+        } else {
+            format!(
+                "| RX:{:.2}MB/s TX:{:.2}MB/s",
+                eth.rx_bytes_per_sec / 1_048_576.0,
+                eth.tx_bytes_per_sec / 1_048_576.0
+            )
+        };
+        power_lines.push(Line::from(vec![
+            Span::styled(
+                if right_inner < 54 {
+                    "ETH   : "
+                } else {
+                    "Ethernet: "
+                },
+                Style::default().fg(Color::LightBlue),
+            ),
+            Span::styled(
+                format!(
+                    "{} ({}{}) ",
+                    eth.name,
+                    if eth.is_up { "up" } else { "down" },
+                    spd
+                ),
+                Style::default().fg(Color::White),
+            ),
+            Span::styled(rate_str, Style::default().fg(Color::Cyan)),
+        ]));
+    } else {
+        power_lines.push(Line::from(vec![
+            Span::styled("Ethernet: ", Style::default().fg(Color::LightBlue)),
+            Span::styled("None", Style::default().fg(Color::DarkGray)),
+        ]));
+    }
+
+    if let Some(wlan) = wlan_iface {
+        let sig = wlan
+            .signal_dbm
+            .map(|d| format!("{}dBm", d))
+            .unwrap_or_default();
+        let qual = wlan
+            .link_quality
+            .map(|q| {
+                if right_inner < 54 {
+                    format!(" Q{}", q)
+                } else if right_inner < 62 {
+                    format!(" {}/70", q)
+                } else {
+                    format!(" Q:{}/70", q)
+                }
+            })
+            .unwrap_or_default();
+        let status_inner = if !wlan.is_up {
+            "down".to_string()
+        } else if right_inner < 62 && !sig.is_empty() {
+            format!("{}{}", sig, qual)
+        } else if sig.is_empty() {
+            format!("up{}", qual)
+        } else {
+            format!("up {}{}", sig, qual)
+        };
+        let rate_str = if right_inner < 62 {
+            format!(
+                "| RX:{:.2} TX:{:.2}M/s",
+                wlan.rx_bytes_per_sec / 1_048_576.0,
+                wlan.tx_bytes_per_sec / 1_048_576.0
+            )
+        } else {
+            format!(
+                "| RX:{:.2}MB/s TX:{:.2}MB/s",
+                wlan.rx_bytes_per_sec / 1_048_576.0,
+                wlan.tx_bytes_per_sec / 1_048_576.0
+            )
+        };
+        power_lines.push(Line::from(vec![
+            Span::styled(
+                if right_inner < 54 {
+                    "WLAN  : "
+                } else {
+                    "WLAN    : "
+                },
+                Style::default().fg(Color::LightGreen),
+            ),
+            Span::styled(
+                format!("{} ({}) ", wlan.name, status_inner),
+                Style::default().fg(Color::White),
+            ),
+            Span::styled(rate_str, Style::default().fg(Color::Cyan)),
+        ]));
+    } else {
+        power_lines.push(Line::from(vec![
+            Span::styled("WLAN    : ", Style::default().fg(Color::LightGreen)),
+            Span::styled("None", Style::default().fg(Color::DarkGray)),
+        ]));
+    }
 
     let power_block = Paragraph::new(power_lines).block(
         Block::default()
-            .title(" Hardware Power & Thermals ")
+            .title(" Power, Thermals & Network (ETH / Wi-Fi) ")
             .borders(Borders::ALL)
             .style(Style::default().fg(Color::Yellow)),
     );

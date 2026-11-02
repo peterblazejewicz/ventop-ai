@@ -42,6 +42,7 @@ pub struct ZramInfo {
 struct ProcStatInfo {
     state: char,
     nice: i32,
+    num_threads: u32,
     cpu_core: u32,
 }
 
@@ -55,6 +56,11 @@ fn parse_proc_stat(pid: u32) -> ProcStatInfo {
             } else {
                 0
             };
+            let num_threads = if fields.len() > 17 {
+                fields[17].parse::<u32>().unwrap_or(1).max(1)
+            } else {
+                1
+            };
             let cpu_core = if fields.len() > 36 {
                 fields[36].parse::<u32>().unwrap_or(0)
             } else {
@@ -63,6 +69,7 @@ fn parse_proc_stat(pid: u32) -> ProcStatInfo {
             return ProcStatInfo {
                 state,
                 nice,
+                num_threads,
                 cpu_core,
             };
         }
@@ -70,39 +77,9 @@ fn parse_proc_stat(pid: u32) -> ProcStatInfo {
     ProcStatInfo {
         state: 'U',
         nice: 0,
+        num_threads: 1,
         cpu_core: 0,
     }
-}
-
-struct ProcStatusInfo {
-    tgid: u32,
-    num_threads: u32,
-}
-
-fn parse_proc_status(pid: u32) -> ProcStatusInfo {
-    let mut tgid = pid;
-    let mut num_threads = 1;
-
-    let status_path = format!("/proc/{}/status", pid);
-    if let Ok(content) = fs::read_to_string(&status_path) {
-        for line in content.lines() {
-            if line.starts_with("Tgid:") {
-                if let Some(tgid_str) = line.split_whitespace().nth(1) {
-                    if let Ok(parsed) = tgid_str.parse::<u32>() {
-                        tgid = parsed;
-                    }
-                }
-            } else if line.starts_with("Threads:") {
-                if let Some(threads_str) = line.split_whitespace().nth(1) {
-                    if let Ok(threads) = threads_str.parse::<u32>() {
-                        num_threads = threads;
-                    }
-                }
-            }
-        }
-    }
-
-    ProcStatusInfo { tgid, num_threads }
 }
 
 /// Get top processes with configurable sorting
@@ -111,10 +88,21 @@ pub fn get_top_processes(
     count: usize,
     sort_mode: ProcessSortMode,
 ) -> Vec<ProcessInfo> {
-    // First pass: collect minimal info and sort
+    // First pass: collect minimal info for userspace main processes and sort
     let mut minimal_processes: Vec<_> = sys
         .processes()
         .iter()
+        .filter(|(_, process)| {
+            // Skip kernel worker threads (kworker, rcu_preempt, migration, sugov, etc.)
+            // and secondary userland threads before sorting or hitting /proc/<pid>
+            if process.thread_kind().is_some() {
+                return false;
+            }
+            if process.memory() == 0 && process.cmd().is_empty() {
+                return false;
+            }
+            true
+        })
         .map(|(pid, process)| {
             (
                 pid.as_u32(),
@@ -147,14 +135,9 @@ pub fn get_top_processes(
         }
     }
 
-    // Second pass: filter secondary threads (tgid != pid) and parse detailed procfs stats for top N
+    // Second pass: parse /proc/[pid]/stat once per top process
     let mut results = Vec::with_capacity(count);
     for (pid_u32, process, cpu, mem) in minimal_processes {
-        let status = parse_proc_status(pid_u32);
-        if status.tgid != pid_u32 {
-            continue; // Skip secondary threads to avoid thread spam
-        }
-
         let name = process.name().to_string_lossy().to_string();
         let user = get_process_user(process);
         let stat = parse_proc_stat(pid_u32);
@@ -168,7 +151,7 @@ pub fn get_top_processes(
             nice: stat.nice,
             cpu_core: stat.cpu_core,
             state: stat.state,
-            num_threads: status.num_threads,
+            num_threads: stat.num_threads,
         });
 
         if results.len() >= count {
@@ -225,10 +208,10 @@ pub fn get_zram_info() -> Option<ZramInfo> {
         let disksize_path = format!("{}/disksize", dir);
 
         if let (Ok(orig), Ok(compr), Ok(used), Ok(limit)) = (
-            fs::read_to_string(&orig_path),
-            fs::read_to_string(&compr_path),
-            fs::read_to_string(&mem_used_path),
-            fs::read_to_string(&disksize_path),
+            crate::file_cache::read_cached_file(&orig_path),
+            crate::file_cache::read_cached_file(&compr_path),
+            crate::file_cache::read_cached_file(&mem_used_path),
+            crate::file_cache::read_cached_file(&disksize_path),
         ) {
             if let (Ok(orig_val), Ok(compr_val), Ok(used_val), Ok(limit_val)) = (
                 orig.trim().parse::<u64>(),
@@ -262,9 +245,8 @@ pub struct CpuStats {
 
 pub fn get_cpu_stats() -> CpuStats {
     let mut stats = CpuStats::default();
-    let stat_path = crate::file_cache::resolve_sysfs_path("/proc/stat");
 
-    if let Ok(content) = fs::read_to_string(&stat_path) {
+    if let Ok(content) = crate::file_cache::read_cached_file("/proc/stat") {
         for line in content.lines() {
             if line.starts_with("cpu ") {
                 let parts: Vec<&str> = line.split_whitespace().collect();

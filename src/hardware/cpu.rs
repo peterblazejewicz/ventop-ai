@@ -42,6 +42,16 @@ pub struct CpuCluster {
 
 /// Parse CPU architecture from /proc/cpuinfo
 pub fn get_cpu_architecture() -> String {
+    if crate::file_cache::is_default_sysfs_root() {
+        static CPU_ARCH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        return CPU_ARCH
+            .get_or_init(detect_cpu_architecture_uncached)
+            .clone();
+    }
+    detect_cpu_architecture_uncached()
+}
+
+fn detect_cpu_architecture_uncached() -> String {
     let cpuinfo_path = resolve_sysfs_path("/proc/cpuinfo");
     if let Ok(content) = fs::read_to_string(&cpuinfo_path) {
         let mut arch = None;
@@ -85,9 +95,7 @@ pub fn get_cpu_architecture() -> String {
     "ARMv8 (A55+A78C)".to_string()
 }
 
-/// Read per-core CPU frequencies in MHz
-pub fn get_cpu_frequencies() -> Vec<u32> {
-    let mut freqs = Vec::new();
+fn discover_num_cores() -> usize {
     let mut num_cores = 8;
     let cpu_base = resolve_sysfs_path("/sys/devices/system/cpu");
     if let Ok(entries) = fs::read_dir(&cpu_base) {
@@ -102,7 +110,19 @@ pub fn get_cpu_frequencies() -> Vec<u32> {
             }
         }
     }
+    num_cores
+}
 
+/// Read per-core CPU frequencies in MHz
+pub fn get_cpu_frequencies() -> Vec<u32> {
+    let num_cores = if crate::file_cache::is_default_sysfs_root() {
+        static NUM_CORES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        *NUM_CORES.get_or_init(discover_num_cores)
+    } else {
+        discover_num_cores()
+    };
+
+    let mut freqs = Vec::with_capacity(num_cores);
     for cpu_id in 0..num_cores {
         let path = format!(
             "/sys/devices/system/cpu/cpu{}/cpufreq/scaling_cur_freq",
@@ -115,8 +135,17 @@ pub fn get_cpu_frequencies() -> Vec<u32> {
     freqs
 }
 
-/// Get CPU cluster topology, frequencies, and computed cluster load %
-pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
+#[derive(Clone)]
+struct PolicyTopology {
+    base_str: String,
+    cores: Vec<u32>,
+    min_khz: u32,
+    max_khz: u32,
+    name: &'static str,
+    arch: &'static str,
+}
+
+fn discover_policy_topologies() -> Vec<PolicyTopology> {
     let cpufreq_dir = resolve_sysfs_path("/sys/devices/system/cpu/cpufreq");
     let mut policy_entries = Vec::new();
 
@@ -129,8 +158,7 @@ pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
         }
     }
 
-    let mut clusters = Vec::new();
-
+    let mut out = Vec::new();
     for policy_path in policy_entries {
         let mut cores = Vec::new();
         for cpus_file in &["affected_cpus", "related_cpus"] {
@@ -143,17 +171,18 @@ pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
             }
         }
 
-        let base_str = policy_path.to_string_lossy();
-        let min_khz = read_cached_u32(&format!("{}/scaling_min_freq", base_str))
-            .or_else(|| read_cached_u32(&format!("{}/cpuinfo_min_freq", base_str)))
+        let read_u32_once = |file: &str| -> Option<u32> {
+            fs::read_to_string(policy_path.join(file))
+                .ok()
+                .and_then(|s| s.trim().parse::<u32>().ok())
+        };
+        let base_str = policy_path.to_string_lossy().to_string();
+        let min_khz = read_u32_once("scaling_min_freq")
+            .or_else(|| read_u32_once("cpuinfo_min_freq"))
             .unwrap_or(0);
-        let max_khz = read_cached_u32(&format!("{}/scaling_max_freq", base_str))
-            .or_else(|| read_cached_u32(&format!("{}/cpuinfo_max_freq", base_str)))
+        let max_khz = read_u32_once("scaling_max_freq")
+            .or_else(|| read_u32_once("cpuinfo_max_freq"))
             .unwrap_or(0);
-        let cur_khz = read_cached_u32(&format!("{}/scaling_cur_freq", base_str)).unwrap_or(min_khz);
-        let governor = read_cached_file(&format!("{}/scaling_governor", base_str))
-            .map(|s| s.trim().to_string())
-            .unwrap_or_else(|_| "unavailable".to_string());
 
         let min_core = cores.first().copied().unwrap_or(0);
         let (name, arch) = if max_khz >= 2_300_000
@@ -171,22 +200,54 @@ pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
             ("CPU Cluster", "ARMv8")
         };
 
-        let load_pct = if !cores.is_empty() && !per_core_pct.is_empty() {
-            let sum: f32 = cores
+        out.push(PolicyTopology {
+            base_str,
+            cores,
+            min_khz,
+            max_khz,
+            name,
+            arch,
+        });
+    }
+    out.sort_by_key(|c| c.cores.first().copied().unwrap_or(0));
+    out
+}
+
+/// Get CPU cluster topology, frequencies, and computed cluster load %
+pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
+    let policies: Vec<PolicyTopology> = if crate::file_cache::is_default_sysfs_root() {
+        static POLICIES: std::sync::OnceLock<Vec<PolicyTopology>> = std::sync::OnceLock::new();
+        POLICIES.get_or_init(discover_policy_topologies).clone()
+    } else {
+        discover_policy_topologies()
+    };
+
+    let mut clusters = Vec::with_capacity(policies.len());
+
+    for pol in policies {
+        let cur_khz =
+            read_cached_u32(&format!("{}/scaling_cur_freq", pol.base_str)).unwrap_or(pol.min_khz);
+        let governor = read_cached_file(&format!("{}/scaling_governor", pol.base_str))
+            .map(|s| s.trim().to_string())
+            .unwrap_or_else(|_| "unavailable".to_string());
+
+        let load_pct = if !pol.cores.is_empty() && !per_core_pct.is_empty() {
+            let sum: f32 = pol
+                .cores
                 .iter()
                 .filter_map(|&c| per_core_pct.get(c as usize))
                 .sum();
-            ((sum / cores.len() as f32) * 10.0).round() / 10.0
+            ((sum / pol.cores.len() as f32) * 10.0).round() / 10.0
         } else {
             0.0
         };
 
         clusters.push(CpuCluster {
-            name,
-            architecture: arch,
-            cores,
-            min_freq_mhz: min_khz / 1000,
-            max_freq_mhz: max_khz / 1000,
+            name: pol.name,
+            architecture: pol.arch,
+            cores: pol.cores,
+            min_freq_mhz: pol.min_khz / 1000,
+            max_freq_mhz: pol.max_khz / 1000,
             cur_freq_mhz: cur_khz / 1000,
             governor,
             load_pct,
@@ -227,7 +288,6 @@ pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
             },
         ]
     } else {
-        clusters.sort_by_key(|c| c.cores.first().copied().unwrap_or(0));
         clusters
     }
 }
@@ -236,20 +296,39 @@ pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
 /// Checks dynamic CPU capacity or cpufreq max frequency if available in sysfs,
 /// falling back to the standard Arduino Ventuno Q / Snapdragon QCS8275 layout (Cores 0-3 Big, Cores 4-7 Little).
 pub fn is_big_core(core: u32) -> bool {
-    let cap_path = format!("/sys/devices/system/cpu/cpu{}/cpu_capacity", core);
-    if let Some(cap) = read_cached_u32(&cap_path) {
-        return cap > 600;
+    if crate::file_cache::is_default_sysfs_root() && (core as usize) < 32 {
+        static BIG_CORES: std::sync::OnceLock<[bool; 32]> = std::sync::OnceLock::new();
+        let arr = BIG_CORES.get_or_init(|| {
+            let mut res = [false; 32];
+            for (idx, val) in res.iter_mut().enumerate() {
+                *val = detect_is_big_core_uncached(idx as u32);
+            }
+            res
+        });
+        return arr[core as usize];
+    }
+    detect_is_big_core_uncached(core)
+}
+
+fn detect_is_big_core_uncached(core: u32) -> bool {
+    let cap_path = resolve_sysfs_path(format!("/sys/devices/system/cpu/cpu{}/cpu_capacity", core));
+    if let Ok(s) = fs::read_to_string(&cap_path) {
+        if let Ok(cap) = s.trim().parse::<u32>() {
+            return cap > 600;
+        }
     }
 
-    let max_freq_path = format!(
+    let max_freq_path = resolve_sysfs_path(format!(
         "/sys/devices/system/cpu/cpu{}/cpufreq/cpuinfo_max_freq",
         core
-    );
-    if let Some(max_khz) = read_cached_u32(&max_freq_path) {
-        if max_khz > 2_000_000 {
-            return true;
-        } else if max_khz > 0 {
-            return false;
+    ));
+    if let Ok(s) = fs::read_to_string(&max_freq_path) {
+        if let Ok(max_khz) = s.trim().parse::<u32>() {
+            if max_khz > 2_000_000 {
+                return true;
+            } else if max_khz > 0 {
+                return false;
+            }
         }
     }
 

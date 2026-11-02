@@ -11,9 +11,11 @@ use crate::action_brain::collect_action_brain_snapshot;
 use crate::hardware::{
     get_adreno_gpu_metrics, get_board_name, get_consolidated_thermals, get_cpu_architecture,
     get_cpu_clusters_with_load, get_cpu_frequencies, get_hardware_power_fan,
-    get_platform_run_facts, get_soc_model,
+    get_memory_transfer_metrics, get_network_snapshot, get_platform_run_facts, get_soc_model,
+    get_storage_snapshot,
 };
 use crate::hexagon::collect_hexagon_snapshot_with_power;
+use crate::mcp::compute_ai_diagnostics;
 use crate::sysinfo_ext::{
     get_cpu_stats, get_tracked_processes_with_predicate_opts, get_zram_info, is_ventuno_big_core,
     CpuStats,
@@ -89,9 +91,13 @@ pub fn collect_snapshot(
     if !tracked_patterns.is_empty() {
         sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
     }
-    sys.refresh_cpu_all();
+    sys.refresh_cpu_usage();
+    let _ = get_cpu_stats();
+    let _ = get_memory_transfer_metrics();
+    let _ = get_storage_snapshot();
+    let _ = get_network_snapshot();
     std::thread::sleep(Duration::from_millis(250));
-    sys.refresh_cpu_all();
+    sys.refresh_cpu_usage();
     sys.refresh_memory();
     if !tracked_patterns.is_empty() {
         sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
@@ -119,14 +125,29 @@ fn build_snapshot_internal(
     let timestamp_unix = duration.as_secs();
     let timestamp_unix_ms = duration.as_millis() as u64;
 
-    let host = HostInfo {
-        board: get_board_name(),
-        soc: get_soc_model(),
-        hostname: System::host_name().unwrap_or_else(|| "ventuno".to_string()),
-        kernel: System::kernel_version().unwrap_or_else(|| "unknown".to_string()),
-        architecture: get_cpu_architecture(),
-        nsp_tops: 40,
-        mcu_coprocessor: "STM32H5F5 Cortex-M33 @ 250MHz".to_string(),
+    let host = if crate::file_cache::is_default_sysfs_root() {
+        static HOST_INFO: std::sync::OnceLock<HostInfo> = std::sync::OnceLock::new();
+        HOST_INFO
+            .get_or_init(|| HostInfo {
+                board: get_board_name(),
+                soc: get_soc_model(),
+                hostname: System::host_name().unwrap_or_else(|| "ventuno".to_string()),
+                kernel: System::kernel_version().unwrap_or_else(|| "unknown".to_string()),
+                architecture: get_cpu_architecture(),
+                nsp_tops: 40,
+                mcu_coprocessor: "STM32H5F5 Cortex-M33 @ 250MHz".to_string(),
+            })
+            .clone()
+    } else {
+        HostInfo {
+            board: get_board_name(),
+            soc: get_soc_model(),
+            hostname: System::host_name().unwrap_or_else(|| "ventuno".to_string()),
+            kernel: System::kernel_version().unwrap_or_else(|| "unknown".to_string()),
+            architecture: get_cpu_architecture(),
+            nsp_tops: 40,
+            mcu_coprocessor: "STM32H5F5 Cortex-M33 @ 250MHz".to_string(),
+        }
     };
 
     let cpus = sys.cpus();
@@ -137,8 +158,23 @@ fn build_snapshot_internal(
     };
 
     let per_core_pct: Vec<f32> = cpus.iter().map(|c| c.cpu_usage()).collect();
-    let per_core_freq_mhz = get_cpu_frequencies();
     let clusters = get_cpu_clusters_with_load(&per_core_pct);
+    let per_core_freq_mhz = if crate::file_cache::is_default_sysfs_root()
+        && clusters.iter().any(|c| c.cur_freq_mhz > 0)
+    {
+        let num_cores = cpus.len().max(8);
+        let mut freqs = vec![0u32; num_cores];
+        for cl in &clusters {
+            for &core_id in &cl.cores {
+                if (core_id as usize) < freqs.len() {
+                    freqs[core_id as usize] = cl.cur_freq_mhz;
+                }
+            }
+        }
+        freqs
+    } else {
+        get_cpu_frequencies()
+    };
 
     let (big_cluster_load_pct, little_cluster_load_pct) = if !per_core_pct.is_empty() {
         let mut big_sum = 0.0f32;
@@ -199,6 +235,7 @@ fn build_snapshot_internal(
         swap_total_bytes: sys.total_swap(),
         swap_used_bytes: sys.used_swap(),
         zram: get_zram_info(),
+        transfers: Some(get_memory_transfer_metrics()),
     };
 
     let gpu = get_adreno_gpu_metrics();
@@ -206,6 +243,19 @@ fn build_snapshot_internal(
     let hexagon_npu = collect_hexagon_snapshot_with_power(power_fan.board_power_watts);
     let action_brain = collect_action_brain_snapshot();
     let thermals = get_consolidated_thermals();
+    let storage = get_storage_snapshot();
+    let network = get_network_snapshot();
+    let ai_diagnostics = compute_ai_diagnostics(
+        &cpu,
+        &memory,
+        &gpu,
+        &hexagon_npu,
+        &action_brain,
+        &thermals,
+        &power_fan,
+        &storage,
+        &network,
+    );
 
     let load_avg = System::load_average();
     let stats = StatsSnapshot {
@@ -241,6 +291,9 @@ fn build_snapshot_internal(
         action_brain,
         thermals,
         power_fan,
+        storage,
+        network,
+        ai_diagnostics,
         stats,
         tracked_processes,
         events: Vec::new(),
@@ -249,7 +302,7 @@ fn build_snapshot_internal(
 
 /// Output a single JSON snapshot to stdout and exit
 pub fn print_json_snapshot(tracked_patterns: &[String], include_threads: bool) {
-    let mut sys = System::new_all();
+    let mut sys = System::new();
     let snapshot = collect_snapshot(&mut sys, tracked_patterns, include_threads);
     if let Ok(json) = serde_json::to_string_pretty(&snapshot) {
         println!("{}", json);
@@ -258,7 +311,7 @@ pub fn print_json_snapshot(tracked_patterns: &[String], include_threads: bool) {
 
 /// Output a single human-readable plaintext snapshot to stdout and exit
 pub fn print_oneshot_snapshot(tracked_patterns: &[String], include_threads: bool) {
-    let mut sys = System::new_all();
+    let mut sys = System::new();
     let s = collect_snapshot(&mut sys, tracked_patterns, include_threads);
 
     println!("================================================================================");
@@ -284,8 +337,8 @@ pub fn print_oneshot_snapshot(tracked_patterns: &[String], include_threads: bool
         );
     }
     println!(
-        "  Total CPU Load: {:.1}% (User: {:.1}%, Sys: {:.1}%, Idle: {:.1}%)",
-        s.cpu.total_load_pct, s.cpu.user_pct, s.cpu.system_pct, s.cpu.idle_pct
+        "  Total CPU Load: {:.1}% (User: {:.1}%, Sys: {:.1}%, IOWait: {:.1}%, Idle: {:.1}%)",
+        s.cpu.total_load_pct, s.cpu.user_pct, s.cpu.system_pct, s.cpu.iowait_pct, s.cpu.idle_pct
     );
     println!();
     println!("--- THE AI BRAIN: Qualcomm Hexagon NPU (40 TOPS) ---");
@@ -372,11 +425,24 @@ pub fn print_oneshot_snapshot(tracked_patterns: &[String], include_threads: bool
             } else {
                 String::new()
             };
-            println!("      Offload: dev={} | layers={:?} | threads={:?} | flash_attn={} | ctx={:?} | port={:?}{}",
-                     p.device, p.n_gpu_layers, p.n_threads, p.flash_attn, p.context_size, p.port, poll_str);
+            println!(
+                "      Offload: dev={} | layers={:?} | threads={:?} | flash_attn={} | ctx={:?} | port={:?}{}",
+                p.device,
+                p.n_gpu_layers,
+                p.n_threads,
+                p.flash_attn,
+                p.context_size,
+                p.port,
+                poll_str
+            );
             if let Some(ref em) = p.engine_metrics {
-                println!("      Engine Metrics: prompt={:.1} TPS | decode={:.1} TPS | cached_tokens={} | slot_state={}",
-                         em.prompt_tokens_per_sec, em.decode_tokens_per_sec, em.prompt_tokens_cached, em.slot_state);
+                println!(
+                    "      Engine Metrics: prompt={:.1} TPS | decode={:.1} TPS | cached_tokens={} | slot_state={}",
+                    em.prompt_tokens_per_sec,
+                    em.decode_tokens_per_sec,
+                    em.prompt_tokens_cached,
+                    em.slot_state
+                );
             }
             if p.devices.len() > 1 {
                 println!("      Open FastRPC Nodes: {}", p.devices.join(", "));
@@ -415,10 +481,22 @@ pub fn print_oneshot_snapshot(tracked_patterns: &[String], include_threads: bool
         .cur_freq_mhz
         .map(|f| format!("{} MHz", f))
         .unwrap_or_else(|| "N/A".to_string());
+    let duty_str = s
+        .gpu
+        .duty_cycle_pct
+        .map(|d| format!("{:.1}%", d))
+        .unwrap_or_else(|| "N/A".to_string());
+    let gpu_vram_str = s
+        .gpu
+        .vram_used_mb
+        .map(|v| format!("{} MB", v))
+        .unwrap_or_else(|| "N/A".to_string());
     println!(
-        "  Clock: {} | Governor: {}",
+        "  Clock: {} | Governor: {} | Busy: {} | VRAM: {}",
         clock_str,
-        s.gpu.governor.as_deref().unwrap_or("N/A")
+        s.gpu.governor.as_deref().unwrap_or("N/A"),
+        duty_str,
+        gpu_vram_str
     );
     println!();
     println!("--- HARDWARE POWER & FAN ---");
@@ -482,15 +560,120 @@ pub fn print_oneshot_snapshot(tracked_patterns: &[String], include_threads: bool
             .unwrap_or_else(|| "-".to_string())
     );
     println!();
-    println!("--- MEMORY ---");
+    println!("--- MEMORY & TRANSFERS ---");
     println!(
         "  RAM Used: {:.2} / {:.2} GB ({:.1}%) | Available: {:.2} GB | Free: {:.2} GB",
         s.memory.used_bytes as f64 / 1_073_741_824.0,
         s.memory.total_bytes as f64 / 1_073_741_824.0,
-        (s.memory.used_bytes as f64 / s.memory.total_bytes as f64) * 100.0,
+        if s.memory.total_bytes > 0 {
+            (s.memory.used_bytes as f64 / s.memory.total_bytes as f64) * 100.0
+        } else {
+            0.0
+        },
         s.memory.available_bytes as f64 / 1_073_741_824.0,
         s.memory.free_bytes as f64 / 1_073_741_824.0
     );
+    if s.memory.swap_total_bytes > 0 {
+        println!(
+            "  Swap Used: {:.1} / {:.1} MB",
+            s.memory.swap_used_bytes as f64 / 1_048_576.0,
+            s.memory.swap_total_bytes as f64 / 1_048_576.0
+        );
+    }
+    if let Some(ref zram) = s.memory.zram {
+        println!(
+            "  ZRAM: {:.1} MB compressed -> {:.1} MB orig (Limit: {:.1} MB)",
+            zram.compr_data_size as f64 / 1_048_576.0,
+            zram.orig_data_size as f64 / 1_048_576.0,
+            zram.limit as f64 / 1_048_576.0
+        );
+    }
+    if let Some(ref tr) = s.memory.transfers {
+        println!(
+            "  Page Transfers: In {:.1} KB/s | Out {:.1} KB/s | Faults: {:.0}/s (Major: {:.1}/s)",
+            tr.page_in_bytes_per_sec / 1024.0,
+            tr.page_out_bytes_per_sec / 1024.0,
+            tr.page_faults_per_sec,
+            tr.major_faults_per_sec
+        );
+        if let (Some(p_cpu), Some(p_mem), Some(p_io)) = (
+            tr.psi_cpu_some_avg10,
+            tr.psi_mem_some_avg10,
+            tr.psi_io_some_avg10,
+        ) {
+            println!(
+                "  PSI (some avg10): CPU {:.2}% | Mem {:.2}% | IO {:.2}%",
+                p_cpu, p_mem, p_io
+            );
+        }
+        if let Some(icc_bw) = tr.icc_mem_noc_peak_kbps {
+            println!(
+                "  Qualcomm Interconnect Peak BW: {:.1} MB/s",
+                icc_bw as f64 / 1024.0
+            );
+        }
+    }
+    println!();
+    println!("--- BUILT-IN STORAGE & I/O ---");
+    println!(
+        "  Drive: {} | Capacity: {:.1} GB | RootFS Used: {:.1} / {:.1} GB ({:.1}%)",
+        s.storage.primary_device,
+        s.storage.device_capacity_bytes as f64 / 1_073_741_824.0,
+        s.storage.root_used_bytes as f64 / 1_073_741_824.0,
+        s.storage.root_total_bytes as f64 / 1_073_741_824.0,
+        s.storage.root_used_pct
+    );
+    println!(
+        "  I/O Rate: Read {:.2} MB/s ({:.0} IOPS) | Write {:.2} MB/s ({:.0} IOPS) | Active Util: {:.1}% | Wear: {}",
+        s.storage.read_bytes_per_sec / 1_048_576.0,
+        s.storage.read_iops,
+        s.storage.write_bytes_per_sec / 1_048_576.0,
+        s.storage.write_iops,
+        s.storage.util_pct,
+        s.storage.emmc_life_time.as_deref().unwrap_or("N/A")
+    );
+    println!();
+    println!("--- NETWORK INTERFACES (Ethernet & WLAN) ---");
+    for iface in &s.network.interfaces {
+        let extra = if iface.kind == "wlan" {
+            format!(
+                " | Quality: {:?}/70 | Signal: {:?} dBm",
+                iface.link_quality.unwrap_or(0),
+                iface.signal_dbm.unwrap_or(0)
+            )
+        } else {
+            format!(
+                " | Speed: {} Mbps",
+                iface
+                    .speed_mbps
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| "N/A".to_string())
+            )
+        };
+        println!(
+            "  {} ({}, {}): RX {:.2} MB/s ({:.1} MB total) | TX {:.2} MB/s ({:.1} MB total){}",
+            iface.name,
+            iface.kind,
+            if iface.is_up { "UP" } else { "DOWN" },
+            iface.rx_bytes_per_sec / 1_048_576.0,
+            iface.rx_bytes as f64 / 1_048_576.0,
+            iface.tx_bytes_per_sec / 1_048_576.0,
+            iface.tx_bytes as f64 / 1_048_576.0,
+            extra
+        );
+    }
+    println!();
+    println!("--- AI DIAGNOSTICS ---");
+    println!("  {}", s.ai_diagnostics.summary);
+    if !s.ai_diagnostics.active_bottlenecks.is_empty() {
+        println!(
+            "  Active Bottlenecks: {}",
+            s.ai_diagnostics.active_bottlenecks.join(", ")
+        );
+    }
+    for rec in &s.ai_diagnostics.recommendations {
+        println!("  Recommendation: {}", rec);
+    }
 
     if let Some(ref procs) = s.tracked_processes {
         println!();
@@ -524,6 +707,7 @@ pub fn print_oneshot_snapshot(tracked_patterns: &[String], include_threads: bool
     println!("================================================================================");
 }
 
+#[derive(Debug, Clone)]
 pub struct StreamOptions {
     pub interval_ms: u64,
     pub tracked_patterns: Vec<String>,
@@ -532,6 +716,20 @@ pub struct StreamOptions {
     pub summary: bool,
     pub mark_file: Option<String>,
     pub active_threshold_pct: f32,
+}
+
+impl Default for StreamOptions {
+    fn default() -> Self {
+        Self {
+            interval_ms: 200,
+            tracked_patterns: Vec::new(),
+            include_threads: false,
+            duration_secs: None,
+            summary: false,
+            mark_file: None,
+            active_threshold_pct: 5.0,
+        }
+    }
 }
 
 /// Stream continuous NDJSON snapshots at fixed-rate intervals
@@ -549,11 +747,12 @@ pub fn stream_json_snapshots(opts: StreamOptions) {
         );
     }
 
-    let mut sys = System::new_all();
+    let mut sys = System::new();
     if !opts.tracked_patterns.is_empty() {
         sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
     }
     sys.refresh_cpu_all();
+    sys.refresh_memory();
 
     let interval = Duration::from_millis(opts.interval_ms.max(20));
     let mut last_tick_time = Instant::now();
@@ -576,7 +775,11 @@ pub fn stream_json_snapshots(opts: StreamOptions) {
         }
 
         let now = Instant::now();
-        let elapsed_since_last = now.duration_since(last_tick_time).as_secs_f64() * 1000.0;
+        let elapsed_since_last = if first_iteration {
+            opts.interval_ms.max(20) as f64
+        } else {
+            now.duration_since(last_tick_time).as_secs_f64() * 1000.0
+        };
         last_tick_time = now;
 
         sys.refresh_cpu_all();
@@ -673,7 +876,6 @@ mod tests {
     #[test]
     fn test_compute_cpu_pct_from_stats_sums_to_100() {
         reset_prev_cpu_stats();
-        // Initial tick (prev = None)
         let t1 = CpuStats {
             user: 10000,
             nice: 500,
@@ -691,10 +893,6 @@ mod tests {
             sum1
         );
 
-        // Consecutive tick (prev = Some(t1))
-        // Deliberate deltas:
-        // user: 600, nice: 0, system: 300, idle: 800, iowait: 50, irq: 40, softirq: 20
-        // total delta = 1810
         let t2 = CpuStats {
             user: 10600,
             nice: 500,
@@ -712,17 +910,11 @@ mod tests {
             sum2
         );
 
-        // Expected mathematical values:
-        // user: (600 + 0) / 1810 * 100 = 33.14917...%
-        // system: (300 + 40 + 20) / 1810 * 100 = 19.88950...% (includes irq + softirq!)
-        // iowait: 50 / 1810 * 100 = 2.76243...%
-        // idle: 800 / 1810 * 100 = 44.19889...%
         assert!((u2 - 33.149).abs() < 0.01);
         assert!((s2 - 19.889).abs() < 0.01);
         assert!((io2 - 2.762).abs() < 0.01);
         assert!((id2 - 44.198).abs() < 0.01);
 
-        // Edge case: zero delta ticks
         let (u0, s0, io0, id0) = compute_cpu_pct_from_stats(&t2, Some(&t2));
         assert_eq!((u0, s0, io0, id0), (0.0, 0.0, 0.0, 100.0));
     }
@@ -738,13 +930,14 @@ mod tests {
         assert!(json.contains("\"little_cluster_load_pct\":"));
         assert!(json.contains("\"run_facts\":"));
         assert!(json.contains("\"events\":"));
+        assert!(json.contains("\"storage\":"));
+        assert!(json.contains("\"network\":"));
+        assert!(json.contains("\"ai_diagnostics\":"));
         assert!(json.contains("\"power_idle_baseline_w\":"));
         assert!(json.contains("\"power_above_idle_w\":"));
-        // Ensure zram is omitted when None
         if snapshot.memory.zram.is_none() {
             assert!(!json.contains("\"zram\":null"));
         }
-        // Ensure duty_cycle_pct is omitted when None
         if snapshot.gpu.duty_cycle_pct.is_none() {
             assert!(!json.contains("\"duty_cycle_pct\":null"));
         }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_file, read_cached_u32, resolve_sysfs_path};
+use crate::file_cache::{read_cached_u32, resolve_sysfs_path};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -52,6 +52,38 @@ struct HwmonDeviceReadings {
     curr_ma: Option<u32>,
 }
 
+fn list_hwmon_input_prefixes(path: &Path) -> Vec<(String, String)> {
+    if crate::file_cache::is_default_sysfs_root() {
+        type HwmonInputMap = std::collections::HashMap<PathBuf, Vec<(String, String)>>;
+        static DIR_CACHE: std::sync::Mutex<Option<HwmonInputMap>> = std::sync::Mutex::new(None);
+        let mut guard = DIR_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        let map = guard.get_or_insert_with(std::collections::HashMap::new);
+        if let Some(cached) = map.get(path) {
+            return cached.clone();
+        }
+        let discovered = scan_hwmon_input_prefixes_uncached(path);
+        map.insert(path.to_path_buf(), discovered.clone());
+        return discovered;
+    }
+    scan_hwmon_input_prefixes_uncached(path)
+}
+
+fn scan_hwmon_input_prefixes_uncached(path: &Path) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    if let Ok(dir_entries) = fs::read_dir(path) {
+        for entry in dir_entries.flatten() {
+            let f_name = entry.file_name().to_string_lossy().to_string();
+            if let Some(prefix) = f_name.strip_suffix("_input") {
+                out.push((
+                    prefix.to_string(),
+                    entry.path().to_string_lossy().to_string(),
+                ));
+            }
+        }
+    }
+    out
+}
+
 /// Scan a single `hwmon*` device directory in one pass for fan and/or power channels.
 fn scan_hwmon_device_dir(path: &Path, scan_fan: bool, scan_power: bool) -> HwmonDeviceReadings {
     let mut readings = HwmonDeviceReadings::default();
@@ -62,49 +94,41 @@ fn scan_hwmon_device_dir(path: &Path, scan_fan: bool, scan_power: bool) -> Hwmon
     let mut found_bus_volt_mv: Option<u32> = None;
     let mut found_shunt_volt_mv: Option<u32> = None;
 
-    if let Ok(dir_entries) = fs::read_dir(path) {
-        for entry in dir_entries.flatten() {
-            let f_name = entry.file_name().to_string_lossy().to_string();
-            let Some(prefix) = f_name.strip_suffix("_input") else {
-                continue;
-            };
-
-            if scan_fan && matches!(parse_hwmon_channel(prefix, "fan"), Some(ch) if ch >= 1) {
-                if let Some(rpm) = read_cached_u32(&entry.path().to_string_lossy()) {
-                    if rpm > MAX_SANE_FAN_RPM {
-                        continue;
-                    }
-                    if rpm > 0 {
-                        let fault_path = path.join(format!("{}_fault", prefix));
-                        if let Some(fault) = read_cached_u32(&fault_path.to_string_lossy()) {
-                            if fault != 0 {
-                                continue;
-                            }
-                        }
-                    }
-                    readings.fan_rpm = Some(readings.fan_rpm.map_or(rpm, |prev| prev.max(rpm)));
+    for (prefix, entry_path_str) in list_hwmon_input_prefixes(path) {
+        if scan_fan && matches!(parse_hwmon_channel(&prefix, "fan"), Some(ch) if ch >= 1) {
+            if let Some(rpm) = read_cached_u32(&entry_path_str) {
+                if rpm > MAX_SANE_FAN_RPM {
+                    continue;
                 }
-            } else if scan_power {
-                if matches!(parse_hwmon_channel(prefix, "power"), Some(ch) if ch >= 1) {
-                    if let Some(uw) = read_cached_u32(&entry.path().to_string_lossy()) {
-                        readings.power_uw = Some(readings.power_uw.map_or(uw, |prev| prev.max(uw)));
-                    }
-                } else if let Some(ch) = parse_hwmon_channel(prefix, "in") {
-                    if let Some(mv) = read_cached_u32(&entry.path().to_string_lossy()) {
-                        if ch == 0 {
-                            // in0_input on INA2xx/INA232 is shunt voltage across the sense resistor;
-                            // only use as a fallback when no bus voltage channel (in[1..]_input) exists.
-                            found_shunt_volt_mv =
-                                Some(found_shunt_volt_mv.map_or(mv, |prev| prev.max(mv)));
-                        } else {
-                            found_bus_volt_mv =
-                                Some(found_bus_volt_mv.map_or(mv, |prev| prev.max(mv)));
+                if rpm > 0 {
+                    let fault_path = path.join(format!("{}_fault", prefix));
+                    if let Some(fault) = read_cached_u32(&fault_path.to_string_lossy()) {
+                        if fault != 0 {
+                            continue;
                         }
                     }
-                } else if matches!(parse_hwmon_channel(prefix, "curr"), Some(ch) if ch >= 1) {
-                    if let Some(ma) = read_cached_u32(&entry.path().to_string_lossy()) {
-                        readings.curr_ma = Some(readings.curr_ma.map_or(ma, |prev| prev.max(ma)));
+                }
+                readings.fan_rpm = Some(readings.fan_rpm.map_or(rpm, |prev| prev.max(rpm)));
+            }
+        } else if scan_power {
+            if matches!(parse_hwmon_channel(&prefix, "power"), Some(ch) if ch >= 1) {
+                if let Some(uw) = read_cached_u32(&entry_path_str) {
+                    readings.power_uw = Some(readings.power_uw.map_or(uw, |prev| prev.max(uw)));
+                }
+            } else if let Some(ch) = parse_hwmon_channel(&prefix, "in") {
+                if let Some(mv) = read_cached_u32(&entry_path_str) {
+                    if ch == 0 {
+                        // in0_input on INA2xx/INA232 is shunt voltage across the sense resistor;
+                        // only use as a fallback when no bus voltage channel (in[1..]_input) exists.
+                        found_shunt_volt_mv =
+                            Some(found_shunt_volt_mv.map_or(mv, |prev| prev.max(mv)));
+                    } else {
+                        found_bus_volt_mv = Some(found_bus_volt_mv.map_or(mv, |prev| prev.max(mv)));
                     }
+                }
+            } else if matches!(parse_hwmon_channel(&prefix, "curr"), Some(ch) if ch >= 1) {
+                if let Some(ma) = read_cached_u32(&entry_path_str) {
+                    readings.curr_ma = Some(readings.curr_ma.map_or(ma, |prev| prev.max(ma)));
                 }
             }
         }
@@ -114,28 +138,71 @@ fn scan_hwmon_device_dir(path: &Path, scan_fan: bool, scan_power: bool) -> Hwmon
     readings
 }
 
+fn discover_hwmon_devices() -> Vec<(PathBuf, String)> {
+    let hwmon_dir = resolve_sysfs_path("/sys/class/hwmon");
+    let mut out = Vec::new();
+    if let Ok(entries) = fs::read_dir(hwmon_dir) {
+        let mut sorted_entries: Vec<_> = entries.flatten().collect();
+        sorted_entries.sort_by_key(|e| e.file_name());
+        for entry in sorted_entries {
+            let path = entry.path();
+            let name_path = path.join("name");
+            let dev_name = fs::read_to_string(&name_path)
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+            out.push((path, dev_name));
+        }
+    }
+    out
+}
+
 /// Read hardware fan speed and live board power draw from /sys/class/hwmon
 pub fn get_hardware_power_fan() -> HardwarePowerFan {
+    if crate::file_cache::is_default_sysfs_root() {
+        static CACHE: std::sync::Mutex<Option<(HardwarePowerFan, std::time::Instant)>> =
+            std::sync::Mutex::new(None);
+        if let Ok(guard) = CACHE.lock() {
+            if let Some((ref cached, ts)) = *guard {
+                if ts.elapsed().as_millis() < 500 {
+                    let mut out = cached.clone();
+                    let baseline = get_idle_baseline_watts();
+                    out.idle_baseline_watts = baseline;
+                    out.power_above_idle_watts = out
+                        .board_power_watts
+                        .map(|w| ((w - baseline).max(0.0) * 100.0).round() / 100.0)
+                        .unwrap_or(0.0);
+                    return out;
+                }
+            }
+        }
+        let fresh = get_hardware_power_fan_uncached();
+        if let Ok(mut guard) = CACHE.lock() {
+            *guard = Some((fresh.clone(), std::time::Instant::now()));
+        }
+        return fresh;
+    }
+    get_hardware_power_fan_uncached()
+}
+
+fn get_hardware_power_fan_uncached() -> HardwarePowerFan {
     let mut result = HardwarePowerFan::default();
-    let hwmon_dir = resolve_sysfs_path("/sys/class/hwmon");
 
     let mut best_power_priority = 0u8;
     let mut best_power_uw = 0u32;
     let mut best_fan_priority = 0u8;
 
-    if let Ok(entries) = fs::read_dir(hwmon_dir) {
-        let mut sorted_entries: Vec<_> = entries.flatten().collect();
-        sorted_entries.sort_by_key(|e| e.file_name());
+    let devices: Vec<(PathBuf, String)> = if crate::file_cache::is_default_sysfs_root() {
+        static HWMON_DEVS: std::sync::OnceLock<Vec<(PathBuf, String)>> = std::sync::OnceLock::new();
+        HWMON_DEVS.get_or_init(discover_hwmon_devices).clone()
+    } else {
+        discover_hwmon_devices()
+    };
 
+    if !devices.is_empty() {
         let mut fallback_fan_dirs: Vec<(PathBuf, String)> = Vec::new();
 
-        for entry in sorted_entries {
-            let path = entry.path();
-            let name_path = path.join("name");
-            let dev_name = read_cached_file(&name_path.to_string_lossy())
-                .unwrap_or_default()
-                .trim()
-                .to_string();
+        for (path, dev_name) in devices {
             let dev_name_lower = dev_name.to_lowercase();
 
             // Explicit fan controller matching:
@@ -248,7 +315,7 @@ pub fn calibrate_idle_baseline(samples: usize, interval: std::time::Duration) ->
         if i > 0 && !interval.is_zero() {
             std::thread::sleep(interval);
         }
-        let pwr = get_hardware_power_fan();
+        let pwr = get_hardware_power_fan_uncached();
         if let Some(w) = pwr.board_power_watts {
             readings.push(w);
         }

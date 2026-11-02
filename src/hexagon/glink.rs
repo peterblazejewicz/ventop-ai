@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::resolve_sysfs_path;
-use std::fs;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -16,8 +14,7 @@ static GLINK_TRACKER: Mutex<Option<GlinkRateTracker>> = Mutex::new(None);
 
 /// Parse total GLINK mailbox interrupt count specifically associated with CDSP from /proc/interrupts
 pub fn read_glink_interrupt_count() -> Option<u64> {
-    let path = resolve_sysfs_path("/proc/interrupts");
-    let content = fs::read_to_string(&path).ok()?;
+    let content = crate::file_cache::read_cached_file("/proc/interrupts").ok()?;
     parse_glink_interrupt_count_from_str(&content)
 }
 
@@ -25,8 +22,11 @@ pub fn read_glink_interrupt_count() -> Option<u64> {
 pub fn parse_glink_interrupt_count_from_str(content: &str) -> Option<u64> {
     for line in content.lines() {
         let line_lower = line.to_lowercase();
+        // Match explicit cdsp/compute glink labels or Qualcomm IPCC_CLIENT_CDSP (6 << 16 = 393216)
         if line_lower.contains("glink")
-            && (line_lower.contains("cdsp") || line_lower.contains("compute"))
+            && (line_lower.contains("cdsp")
+                || line_lower.contains("compute")
+                || line_lower.contains("393216"))
         {
             let parts: Vec<&str> = line.split_whitespace().collect();
             let mut total = 0u64;
