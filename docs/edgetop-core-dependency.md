@@ -95,30 +95,45 @@ parse the MCP JSON (0.2.0 sends compact JSON). mutop-ai's behaviour changes only
 changed: lifecycle events now reach its `--stream` output, and MCP answers are compact JSON.
 A version bump of mutop-ai is your choice.
 
-## 3. ventop-ai 0.5.0
+## 3. ventop-ai 0.5.0 (direct pushes, no pull requests)
 
-Do not merge yet. Still to do on this branch:
-
-- the board run on ventuno-one and ventuno-two (`docs/experiments/2026-12-13-edgetop-core-integration.md`);
-- the `## [0.5.0]` entry in `CHANGELOG.md`, with the measured numbers and the changed behaviour.
-
-Then:
+ventop-ai takes direct pushes to `main`; pull requests are not used. CI runs on pushes to `main` and
+on `v*` tags, and it can be started by hand on any branch (`workflow_dispatch`). So run CI on the
+branch first, and move `main` only when it is green. A `v*` tag also publishes a GitHub Release.
 
 ```powershell
 cd D:\develop\ventop-ai
-git push origin main                         # abcb92a, which the branch also contains
-git push -u origin feat/edgetop-core-0.5.0
-gh pr create --base main --head feat/edgetop-core-0.5.0 --title "ventop-ai 0.5.0 on edgetop-core 0.2.0"
-# after CI is green and the merge:
+git switch feat/edgetop-core-0.5.0
+git status --short                                   # expect no output
+git push origin feat/edgetop-core-0.5.0              # update the branch on GitHub
+
+# 1. CI on the branch, before main moves
+gh workflow run ci.yml --ref feat/edgetop-core-0.5.0
+gh run list --workflow ci.yml --branch feat/edgetop-core-0.5.0 -L 1   # wait a few seconds for the run to appear
+gh run watch --exit-status (gh run list --workflow ci.yml --branch feat/edgetop-core-0.5.0 -L 1 --json databaseId -q '.[0].databaseId')
+#    expect: formatting, clippy, tests, aarch64 build, security audit green; "Publish GitHub Release" skipped
+
+# 2. Fast-forward main to the branch and push it
 git switch main
 git pull --ff-only
+git merge --ff-only feat/edgetop-core-0.5.0          # refuses if main moved; then stop and ask
+git push origin main
+gh run watch --exit-status (gh run list --workflow ci.yml --branch main -L 1 --json databaseId -q '.[0].databaseId')
+
+# 3. Tag the release (this publishes the GitHub Release with the aarch64 package)
+Select-String -Path Cargo.toml -Pattern '^version'   # expect 0.5.0
 git tag -a v0.5.0 -m "ventop-ai 0.5.0"
 git push origin v0.5.0
+gh run watch --exit-status (gh run list --workflow ci.yml --branch v0.5.0 -L 1 --json databaseId -q '.[0].databaseId')
+
+# 4. Remove the branch
+git push origin --delete feat/edgetop-core-0.5.0
+git branch -d feat/edgetop-core-0.5.0                # -d works: main contains it
 ```
 
-The branch also contains the 0.4.1 release commit (`db6d1d1`), which was never tagged or pushed.
-Either tag `v0.4.1` on that commit after the merge, or treat 0.5.0 as the next release after 0.4.0
-and say so in the CHANGELOG. Both are correct; the second is simpler.
+The branch also contains the 0.4.1 release commit (`db6d1d1`), which was never tagged. The
+CHANGELOG lists 0.4.1 and 0.5.0 separately, so 0.5.0 is the next published release after 0.4.0.
+Do not tag `v0.4.1` afterwards: any `v*` tag push starts the release job and publishes a release.
 
 ## Later: each new edgetop-core release
 
