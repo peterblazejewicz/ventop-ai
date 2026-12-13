@@ -35,7 +35,7 @@ Thank you for your interest in contributing to `ventop-ai`!
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
   rustup default stable
   ```
-- **edgetop-core next to this repository**: ventop-ai depends on the shared library by path (`../edgetop-core`), as mutop-ai does; CI checks it out the same way:
+- **edgetop-core next to this repository**: ventop-ai depends on the shared library by path (`../edgetop-core`), as mutop-ai does; CI checks it out at the tag named in `ci.yml` (release order and version updates: `docs/edgetop-core-dependency.md`):
   ```bash
   git clone https://github.com/peterblazejewicz/edgetop-core.git ../edgetop-core
   ```
