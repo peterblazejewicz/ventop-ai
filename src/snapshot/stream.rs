@@ -26,6 +26,9 @@ use super::types::{
     CpuSnapshot, HostInfo, MemorySnapshot, ProcessLifecycleEvent, StatsSnapshot, VentopSnapshot,
 };
 
+/// CPU sampling window of a one-shot snapshot (`--json`, `--oneshot`).
+const ONESHOT_WINDOW: Duration = Duration::from_millis(250);
+
 static PREV_CPU_STATS: Mutex<Option<CpuStats>> = Mutex::new(None);
 static TERMINATING: AtomicBool = AtomicBool::new(false);
 
@@ -92,11 +95,13 @@ pub fn collect_snapshot(
         crate::sysinfo_ext::refresh_tracked_processes(sys);
     }
     sys.refresh_cpu_usage();
-    let _ = get_cpu_stats();
+    // Keep the first /proc/stat sample: user/system/idle % are then measured over the window,
+    // not since boot.
+    *PREV_CPU_STATS.lock().unwrap() = Some(get_cpu_stats());
     let _ = get_memory_transfer_metrics();
     let _ = get_storage_snapshot();
     let _ = get_network_snapshot();
-    std::thread::sleep(Duration::from_millis(250));
+    std::thread::sleep(ONESHOT_WINDOW);
     sys.refresh_cpu_usage();
     sys.refresh_memory();
     if !tracked_patterns.is_empty() {
