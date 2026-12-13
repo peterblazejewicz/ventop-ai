@@ -16,7 +16,7 @@ exclude = [".agents/"]
 [dependencies]
 ratatui = "0.28"
 crossterm = "0.28"
-sysinfo = "0.32"
+sysinfo = { version = "0.32", default-features = false, features = ["system"] }
 anyhow = "1.0"
 nix = { version = "0.31", default-features = false, features = ["user"] }
 libc = "0.2"

@@ -405,14 +405,24 @@ pub fn is_secondary_thread(pid: u32) -> bool {
     false
 }
 
+/// Refresh only the process fields that `--proc` tracking reads (name, exe, argv, CPU, RSS).
+/// Avoids the default refresh kind, which also reads `/proc/<pid>/io` for every process.
+pub fn refresh_tracked_processes(sys: &mut System) {
+    sys.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::All,
+        true,
+        sysinfo::ProcessRefreshKind::new()
+            .with_cpu()
+            .with_memory()
+            .with_exe(sysinfo::UpdateKind::OnlyIfNotSet)
+            .with_cmd(sysinfo::UpdateKind::OnlyIfNotSet),
+    );
+}
+
 pub fn process_matches_patterns(process: &Process, patterns: &[String], current_pid: u32) -> bool {
     let pid_u32 = process.pid().as_u32();
 
     if pid_u32 == current_pid {
-        return false;
-    }
-
-    if is_secondary_thread(pid_u32) {
         return false;
     }
 
@@ -455,7 +465,7 @@ pub fn process_matches_patterns(process: &Process, patterns: &[String], current_
         || name_lower == "zsh"
         || exe_lower == "bash";
 
-    patterns.iter().any(|pat| {
+    let matched = patterns.iter().any(|pat| {
         let pat_lower = pat.to_lowercase();
 
         // Unless the user explicitly asked to track "bash" or "sh", do not match shells
@@ -466,7 +476,10 @@ pub fn process_matches_patterns(process: &Process, patterns: &[String], current_
         name_lower.contains(&pat_lower)
             || exe_lower.contains(&pat_lower)
             || first_cmd.contains(&pat_lower)
-    })
+    });
+
+    // Reading /proc/<pid>/status is the expensive check: do it only for name matches.
+    matched && !is_secondary_thread(pid_u32)
 }
 
 pub fn get_tracked_processes_with_predicate_opts<F>(

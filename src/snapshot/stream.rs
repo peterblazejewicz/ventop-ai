@@ -89,7 +89,7 @@ pub fn collect_snapshot(
     include_threads: bool,
 ) -> VentopSnapshot {
     if !tracked_patterns.is_empty() {
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        crate::sysinfo_ext::refresh_tracked_processes(sys);
     }
     sys.refresh_cpu_usage();
     let _ = get_cpu_stats();
@@ -100,7 +100,7 @@ pub fn collect_snapshot(
     sys.refresh_cpu_usage();
     sys.refresh_memory();
     if !tracked_patterns.is_empty() {
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        crate::sysinfo_ext::refresh_tracked_processes(sys);
     }
 
     build_snapshot_internal(sys, tracked_patterns, include_threads)
@@ -749,7 +749,7 @@ pub fn stream_json_snapshots(opts: StreamOptions) {
 
     let mut sys = System::new();
     if !opts.tracked_patterns.is_empty() {
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        crate::sysinfo_ext::refresh_tracked_processes(&mut sys);
     }
     sys.refresh_cpu_all();
     sys.refresh_memory();
@@ -785,7 +785,7 @@ pub fn stream_json_snapshots(opts: StreamOptions) {
         sys.refresh_cpu_all();
         sys.refresh_memory();
         if !opts.tracked_patterns.is_empty() {
-            sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+            crate::sysinfo_ext::refresh_tracked_processes(&mut sys);
         }
 
         let mut snapshot =
