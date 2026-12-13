@@ -2,6 +2,29 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
+## [0.5.0] - 2026-12-13
+
+ventop-ai now runs on the shared library [edgetop-core](https://github.com/peterblazejewicz/edgetop-core) 0.2.1
+(also used by mutop-ai). To build, clone edgetop-core next to this repository (see `docs/edgetop-core-dependency.md`).
+Checked against 0.4.1 on two Ventuno Q boards: same fields and values (248/248 numeric fields), same cost.
+Log: `docs/experiments/2026-12-13-edgetop-core-integration.md`.
+
+### Changed
+- **Argument parsing, `--json`/`--oneshot`/`--schema`, the NDJSON stream with `--summary` and markers, and the MCP stdio and HTTP/SSE servers come from edgetop-core.** ventop-ai keeps the board probes, the diagnostics, the TUI and its `EdgePlatform` implementation (`src/platform.rs`). The 0.4.1 fixes (procfs read to EOF, SSE on its own threads, compact MCP JSON) moved into the library.
+- **Unknown options** report `error: unexpected argument '--x' found` (was `unrecognized option`); exit code 2 as before.
+- **`--summary` report layout** comes from edgetop-core: `Big/Little Cores Load` rows, `(C)` units, temperature rows in alphabetical order, `Active Hexagon v75 HTP NPU Share`.
+- **`--schema` table** uses edgetop-core's layout (`-` rule, no closing line).
+- **MCP tool descriptions** are edgetop-core's text with the board and accelerator names. Tool names, arguments and results are unchanged; `include_raw_thermals` still defaults to false.
+- **NPU engine metrics** come from edgetop-core's llama-server slot parser, which also keeps the last decode/prompt rates (`latched_*`).
+- **The `ventop://diagnostics/live` resource** leaves out fields that are null.
+
+### Kept from 0.4.1
+- `--json`/`--oneshot` measure CPU % over a 250 ms window; Ctrl-C/SIGTERM ends `--stream` and still prints `--summary`; MCP requests keep the `--proc` patterns; the SSE stream ticks every 1000 ms unless `--stream`/`--watch` is given; `get_ai_diagnostics` sends `soc` and `headline_metrics`; raw thermal zones only with `include_raw_thermals=true`.
+
+### Fixed (found while checking on the boards)
+- **MCP snapshot printed f32 values with every digit** (`63.8` as `63.79999923706055`, about 100 bytes more per snapshot) after the move to the library's payload hook.
+- **`--summary` memory grew 5x faster than in 0.4.1** (+111 kB/min at `--stream 500`, 0.4.1: +20 kB/min): edgetop-core 0.2.0 stored a full copy of each sample, strings included. 0.2.1 leaves the strings out (about half, by size); the rest of the difference is a known follow-up. Without `--summary` nothing is stored.
+
 ## [0.4.1] - 2026-12-13
 
 Measured on two Ventuno Q boards (kernel 6.8.0-1090-qcom), A/B with the boards swapped or interleaved.
