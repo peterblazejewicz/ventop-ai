@@ -2,6 +2,23 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
+## [0.4.1] - 2026-12-13
+
+Measured on two Ventuno Q boards (kernel 6.8.0-1090-qcom), A/B with the boards swapped or interleaved.
+Log: `docs/experiments/2026-12-13-board-overhead-ledger.md`.
+
+### Fixed
+- **GLINK IRQ rate was always 0 (`src/file_cache.rs`)**: the fast reader took a short `read()` as EOF, so `/proc/interrupts` (20.5 KB on the board, about 4 KB per read) was cut before the CDSP GLINK line. procfs files are now read to EOF. `glink_interrupts_per_sec` now shows 55-159/s during NPU token generation and 0 when idle.
+- **`--json` / `--oneshot` CPU user/system/idle % were averages since boot (`src/snapshot/stream.rs`)**: they are now measured over a 250 ms window.
+- **HTTP MCP: one SSE subscriber blocked every other request (`src/mcp.rs`)**: each SSE stream now runs on its own thread with its own `System` (at most 4; a 5th gets `503` with `Retry-After`). A POST during an open stream takes 3.3 ms instead of timing out.
+
+### Changed
+- **`--proc` refreshes only processes that can match (`src/sysinfo_ext.rs`)**: name pre-filter from `/proc/<pid>/{comm,exe,cmdline}`, then a subset refresh. `--stream 1000 --proc`: 57 -> 27 ms CPU per tick, open fds 870 -> 80.
+- **sysinfo without the `multithread` feature (rayon pool removed)** and per-field process refresh: `--stream 200` 8.8-9.5 % -> 3.8-4.0 % of one core; TUI 9.4-9.7 % -> 5.8-6.1 %.
+- **Fewer slow hwmon reads (`src/hardware/power.rs`, `src/hardware/thermals.rs`)**: EMC2305 fan RPM cached for 3 s; thermal zones that take more than 1 ms to read (the 8 PMIC zones) are read at most every 5 s.
+- **GPU fdinfo (`src/hardware/gpu.rs`)**: only the fds that point at `/dev/dri` are read each tick.
+- **MCP tool results are compact JSON**: `get_ai_diagnostics` 36 -> 17 ms, `get_telemetry_snapshot` 5.5 -> 2.5 ms server time.
+
 ## [0.4.0] - 2026-11-02
 
 ### Added
