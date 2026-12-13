@@ -437,7 +437,7 @@ pub fn handle_mcp_request(req: &Value, sys: &mut System, opts: &StreamOptions) -
                             "fan_rpm": snap.power_fan.fan_rpm
                         }
                     });
-                    let text = serde_json::to_string_pretty(&diag).unwrap_or_default();
+                    let text = serde_json::to_string(&diag).unwrap_or_default();
                     Some(json!({
                         "jsonrpc": "2.0",
                         "id": id,
@@ -456,7 +456,7 @@ pub fn handle_mcp_request(req: &Value, sys: &mut System, opts: &StreamOptions) -
                     if !include_raw {
                         snap.thermals.raw_zones.clear();
                     }
-                    let text = serde_json::to_string_pretty(&snap).unwrap_or_default();
+                    let text = serde_json::to_string(&snap).unwrap_or_default();
                     Some(json!({
                         "jsonrpc": "2.0",
                         "id": id,
@@ -554,8 +554,7 @@ pub fn handle_mcp_request(req: &Value, sys: &mut System, opts: &StreamOptions) -
             match uri {
                 "ventop://diagnostics/live" => {
                     let snap = sample_snapshot_for_mcp(sys, opts);
-                    let text =
-                        serde_json::to_string_pretty(&snap.ai_diagnostics).unwrap_or_default();
+                    let text = serde_json::to_string(&snap.ai_diagnostics).unwrap_or_default();
                     Some(json!({
                         "jsonrpc": "2.0",
                         "id": id,
@@ -571,7 +570,7 @@ pub fn handle_mcp_request(req: &Value, sys: &mut System, opts: &StreamOptions) -
                 "ventop://telemetry/snapshot" => {
                     let mut snap = sample_snapshot_for_mcp(sys, opts);
                     snap.thermals.raw_zones.clear();
-                    let text = serde_json::to_string_pretty(&snap).unwrap_or_default();
+                    let text = serde_json::to_string(&snap).unwrap_or_default();
                     Some(json!({
                         "jsonrpc": "2.0",
                         "id": id,
