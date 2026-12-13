@@ -7,7 +7,6 @@ authors = ["Piotr Błażejewicz (Peter Blazejewicz) <peterblazejewicz@users.nore
 license = "MIT AND BSD-3-Clause"
 description = "Dual-Brain system and Hexagon NPU monitor for Arduino Ventuno Q"
 repository = "https://github.com/peterblazejewicz/ventop-ai"
-homepage = "https://github.com/peterblazejewicz/ventop-ai"
 readme = "README.md"
 keywords = ["arduino", "ventuno-q", "qualcomm", "hexagon", "npu", "tui", "embedded"]
 categories = ["command-line-utilities", "embedded"]
