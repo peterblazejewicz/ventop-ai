@@ -26,7 +26,8 @@ struct PrevGpuEngineNs {
 }
 
 struct GpuClientPidCache {
-    pids: Vec<u32>,
+    /// DRM client PIDs with the fd numbers that point at `/dev/dri/*`.
+    clients: Vec<(u32, Vec<String>)>,
     known_non_drm_pids: std::collections::HashSet<u32>,
     last_scan: Instant,
     last_full_sweep: Instant,
@@ -43,6 +44,22 @@ pub fn reset_gpu_tracker() {
     if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
         *guard = None;
     }
+}
+
+/// List the fd numbers in a `/proc/<pid>/fd` directory that point at a DRM node.
+fn list_drm_fds(fd_dir: &std::path::Path) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(fds) = fs::read_dir(fd_dir) {
+        for fd_entry in fds.flatten() {
+            if let Ok(target) = fs::read_link(fd_entry.path()) {
+                let t_str = target.to_string_lossy();
+                if t_str.starts_with("/dev/dri/card") || t_str.starts_with("/dev/dri/renderD") {
+                    out.push(fd_entry.file_name().to_string_lossy().into_owned());
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Parse DRM `fdinfo` content (`drm-engine-gpu: <ns> ns`, `drm-total-memory: <val> KiB|MiB`)
@@ -121,7 +138,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     // 3. Inspect DRM client `/proc/<pid>/fdinfo/*` for `drm-engine-gpu` and `drm-total-memory`
     // Cache candidate DRM client PIDs for 2 seconds and remember non-DRM PIDs for 15 seconds.
     let now = Instant::now();
-    let mut candidate_pids = Vec::new();
+    let mut candidate_pids: Vec<(u32, Vec<String>)> = Vec::new();
     let mut known_non_drm_pids = std::collections::HashSet::new();
     let mut last_full_sweep = now;
     let mut use_cached = false;
@@ -129,14 +146,18 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     if let Ok(guard) = GPU_CLIENT_PID_CACHE.lock() {
         if let Some(ref cache) = *guard {
             if now.duration_since(cache.last_scan).as_millis() < 2000 {
-                candidate_pids = cache.pids.clone();
+                candidate_pids = cache.clients.clone();
                 use_cached = true;
             } else if now.duration_since(cache.last_full_sweep).as_secs() < 15 {
+                // Re-list the DRM fds of known clients (they open and close render fds);
+                // a client with none left (or that exited) drops out until the next sweep.
                 candidate_pids = cache
-                    .pids
+                    .clients
                     .iter()
-                    .copied()
-                    .filter(|&pid| resolve_sysfs_path(format!("/proc/{}", pid)).exists())
+                    .filter_map(|(pid, _)| {
+                        let fds = list_drm_fds(&resolve_sysfs_path(format!("/proc/{}/fd", pid)));
+                        (!fds.is_empty()).then_some((*pid, fds))
+                    })
                     .collect();
                 known_non_drm_pids = cache.known_non_drm_pids.clone();
                 last_full_sweep = cache.last_full_sweep;
@@ -151,7 +172,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
             for entry in entries.flatten() {
                 if let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() {
                     if pid == current_pid
-                        || candidate_pids.contains(&pid)
+                        || candidate_pids.iter().any(|(p, _)| *p == pid)
                         || known_non_drm_pids.contains(&pid)
                     {
                         continue;
@@ -167,23 +188,9 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                             continue;
                         }
                     }
-                    let fd_dir = entry.path().join("fd");
-                    let mut is_drm_client = false;
-                    if let Ok(fds) = fs::read_dir(&fd_dir) {
-                        for fd_entry in fds.flatten() {
-                            if let Ok(target) = fs::read_link(fd_entry.path()) {
-                                let t_str = target.to_string_lossy();
-                                if t_str.starts_with("/dev/dri/card")
-                                    || t_str.starts_with("/dev/dri/renderD")
-                                {
-                                    is_drm_client = true;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if is_drm_client {
-                        candidate_pids.push(pid);
+                    let drm_fds = list_drm_fds(&entry.path().join("fd"));
+                    if !drm_fds.is_empty() {
+                        candidate_pids.push((pid, drm_fds));
                     } else {
                         known_non_drm_pids.insert(pid);
                     }
@@ -192,7 +199,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
         }
         if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
             *guard = Some(GpuClientPidCache {
-                pids: candidate_pids.clone(),
+                clients: candidate_pids.clone(),
                 known_non_drm_pids,
                 last_scan: now,
                 last_full_sweep,
@@ -204,13 +211,14 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     let mut total_vram_bytes = 0u64;
     let mut found_drm = false;
 
-    for pid in candidate_pids {
+    // Read fdinfo of the DRM fds only (gnome-shell holds about 120 fds, 10 of them DRM).
+    for (pid, fds) in candidate_pids {
         let fdinfo_dir = resolve_sysfs_path(format!("/proc/{}/fdinfo", pid));
-        if let Ok(entries) = fs::read_dir(&fdinfo_dir) {
+        {
             let mut max_pid_ns = 0u64;
             let mut max_pid_mem = 0u64;
-            for entry in entries.flatten() {
-                if let Ok(content) = fs::read_to_string(entry.path()) {
+            for fd in &fds {
+                if let Ok(content) = fs::read_to_string(fdinfo_dir.join(fd)) {
                     if let Some((ns, mem)) = parse_drm_fdinfo(&content) {
                         found_drm = true;
                         max_pid_ns = max_pid_ns.max(ns);
