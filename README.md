@@ -8,7 +8,7 @@
 [![Overhead](https://img.shields.io/badge/CPU%20Overhead-%3C0.5%25-brightgreen)]()
 [![License](https://img.shields.io/badge/License-MIT%20AND%20BSD--3--Clause-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-73%20passed-brightgreen)]()
-[![Rust](https://img.shields.io/badge/Rust-1.80%2B%20%282021%20Edition%29-orange)]()
+[![Rust](https://img.shields.io/badge/Rust-1.88%2B%20%282021%20Edition%29-orange)]()
 
 Low-overhead system monitor and Hexagon NPU telemetry daemon engineered specifically for the **Arduino Ventuno Q** single-board computer (Qualcomm Snapdragon QCS8275 SoC + STM32H5F5 MCU).
 
@@ -230,7 +230,7 @@ Automated pipelines and AI agents can invoke `ventop-ai --schema` to inspect the
 
 ## 6. Build, Testing & Cross-Compilation Runbook
 
-`ventop-ai` is built using the standard Rust toolchain (Rust 1.80+). It depends on the shared [edgetop-core](https://github.com/peterblazejewicz/edgetop-core) library by path, so clone it next to this repository first:
+`ventop-ai` is built using the standard Rust toolchain (Rust 1.88+). It depends on the shared [edgetop-core](https://github.com/peterblazejewicz/edgetop-core) library by path, so clone it next to this repository first:
 
 ```bash
 git clone https://github.com/peterblazejewicz/edgetop-core.git ../edgetop-core

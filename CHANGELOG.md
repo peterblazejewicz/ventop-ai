@@ -7,9 +7,22 @@ All notable changes to `ventop-ai` are documented in this file.
 ### Fixed
 - **`--summary` memory (edgetop-core 0.3.0)**: the summary kept a 288-byte copy of every sample (and the
   tracked process name as a new string) for the marker interval report. It now keeps a small record per
-  tick, and only once a marker has arrived. Measured in WSL on x86 (`--stream 20 --summary`, 55 s, about
-  2,750 ticks): RSS growth 1,496 -> 240 kB without markers, 1,484 -> 740 kB with a marker at the start.
-  Reports are unchanged (2,000 random runs compared with the previous code). Not yet measured on the boards.
+  tick, and only once a marker has arrived. Reports are unchanged (2,000 random runs compared with the
+  previous code). 30 min at 500 ms on the Ventuno Q, RSS growth: +64 -> +19 kB/min without markers,
+  +66 -> +34 kB/min with a marker every 5 min (0.4.1: +20 kB/min). What remains is the per-metric values
+  kept for exact percentiles.
+- **`--proc` with `--summary` named a random process when idle**: with several matches at 0 % CPU, the
+  report named whichever came last in a hash map (for `--proc gnome-shell`, gnome-shell or the
+  calendar server, about half each). Tracked processes are now ordered by CPU, then RSS, then pid.
+
+### Performance
+- **`--proc` and the TUI**: sysinfo 0.32 -> 0.37. 0.32 walked all of `/proc` and every thread
+  directory even to refresh 2 processes; 0.37 reads only the listed ones, and neither `--proc` nor the
+  TUI process table reads sysinfo's threads. Ventuno Q, CPU per tick at 1 s with `--proc gnome-shell`:
+  30.3 -> 18.1 ms (with the change below). TUI: 5.8 -> 3.3 % of one core, open fds 885 -> 465.
+  Start-up costs 3-6 ms more CPU. The minimum Rust version is now 1.88.
+- **`--proc` pid scan**: the 5 s re-check of every pid reads only `comm` (an exec changes it) instead
+  of comm, the exe link and cmdline: about 1 ms CPU less per tick.
 
 ## [0.5.0] - 2026-12-13
 

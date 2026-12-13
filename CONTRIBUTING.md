@@ -30,7 +30,7 @@ Thank you for your interest in contributing to `ventop-ai`!
 
 ### Prerequisites
 - **Workstation Environment**: Windows 11 with WSL2 (Ubuntu 24.04 LTS Noble) or native Linux x86_64.
-- **Rust Toolchain**: Rust 1.80+ is required (due to RFC 3389 lint table stabilization and `check-cfg` support). Install via `rustup`:
+- **Rust Toolchain**: Rust 1.88+ is required (sysinfo 0.37 needs it; the RFC 3389 lint table and `check-cfg` need 1.80). Install via `rustup`:
   ```bash
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
   rustup default stable
