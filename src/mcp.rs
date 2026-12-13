@@ -24,6 +24,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use sysinfo::System;
 
@@ -676,6 +677,41 @@ pub fn run_mcp_http_server(bind_addr: &str, opts: &StreamOptions) -> std::io::Re
     Ok(())
 }
 
+/// Number of live SSE streams of the HTTP MCP server.
+static SSE_STREAMS: AtomicUsize = AtomicUsize::new(0);
+/// Most SSE streams served at the same time.
+const MAX_SSE_STREAMS: usize = 4;
+
+/// Send `notifications/telemetry` events to one SSE client until it disconnects.
+fn serve_sse_stream(
+    mut stream: TcpStream,
+    sys: &mut System,
+    opts: &StreamOptions,
+) -> std::io::Result<()> {
+    let header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
+    stream.write_all(header.as_bytes())?;
+    stream.flush()?;
+
+    let interval_ms = opts.interval_ms.max(100);
+    loop {
+        let mut snap = sample_snapshot_for_mcp(sys, opts);
+        snap.interval_ms = Some(interval_ms as f64);
+        snap.thermals.raw_zones.clear();
+        let event_payload = json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/telemetry",
+            "params": snap
+        });
+        let data = serde_json::to_string(&event_payload).unwrap_or_default();
+        let frame = format!("event: telemetry\ndata: {}\n\n", data);
+        if stream.write_all(frame.as_bytes()).is_err() || stream.flush().is_err() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(interval_ms));
+    }
+    Ok(())
+}
+
 fn handle_http_connection(
     mut stream: TcpStream,
     sys: &mut System,
@@ -732,26 +768,27 @@ fn handle_http_connection(
     }
 
     if method == "GET" && (path.starts_with("/sse") || path.starts_with("/mcp/stream")) {
-        let header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
-        stream.write_all(header.as_bytes())?;
-        stream.flush()?;
-
-        let interval_ms = opts.interval_ms.max(100);
-        loop {
-            let mut snap = sample_snapshot_for_mcp(sys, opts);
-            snap.interval_ms = Some(interval_ms as f64);
-            snap.thermals.raw_zones.clear();
-            let event_payload = json!({
-                "jsonrpc": "2.0",
-                "method": "notifications/telemetry",
-                "params": snap
+        // An SSE stream lives as long as its client. Serve it on its own thread (with its own
+        // sysinfo state) so that it does not block the JSON-RPC requests of other clients, and
+        // cap the number of streams so that clients cannot pile up threads on the board.
+        if SSE_STREAMS.fetch_add(1, Ordering::SeqCst) >= MAX_SSE_STREAMS {
+            SSE_STREAMS.fetch_sub(1, Ordering::SeqCst);
+            let busy = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nRetry-After: 5\r\nConnection: close\r\n\r\n";
+            stream.write_all(busy.as_bytes())?;
+            return Ok(());
+        }
+        let opts = opts.clone();
+        let spawned = std::thread::Builder::new()
+            .name("mcp-sse".to_string())
+            .spawn(move || {
+                let mut sys = System::new();
+                sys.refresh_cpu_usage();
+                sys.refresh_memory();
+                let _ = serve_sse_stream(stream, &mut sys, &opts);
+                SSE_STREAMS.fetch_sub(1, Ordering::SeqCst);
             });
-            let data = serde_json::to_string(&event_payload).unwrap_or_default();
-            let frame = format!("event: telemetry\ndata: {}\n\n", data);
-            if stream.write_all(frame.as_bytes()).is_err() || stream.flush().is_err() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(interval_ms));
+        if spawned.is_err() {
+            SSE_STREAMS.fetch_sub(1, Ordering::SeqCst);
         }
         return Ok(());
     }
