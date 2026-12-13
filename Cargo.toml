@@ -2,7 +2,7 @@
 name = "ventop-ai"
 version = "0.5.1"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.88"
 authors = ["Piotr Błażejewicz (Peter Blazejewicz) <peterblazejewicz@users.noreply.github.com>"]
 license = "MIT AND BSD-3-Clause"
 description = "Dual-Brain system and Hexagon NPU monitor for Arduino Ventuno Q"
@@ -16,7 +16,7 @@ exclude = [".agents/"]
 edgetop-core = { version = "0.3.0", path = "../edgetop-core" }
 ratatui = "0.28"
 crossterm = "0.28"
-sysinfo = { version = "0.32", default-features = false, features = ["system"] }
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 anyhow = "1.0"
 nix = { version = "0.31", default-features = false, features = ["user"] }
 libc = "0.2"

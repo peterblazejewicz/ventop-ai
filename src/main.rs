@@ -226,14 +226,16 @@ fn run_tui() -> Result<()> {
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
-    let proc_refresh = sysinfo::ProcessRefreshKind::new()
+    // The process table leaves threads out (get_top_processes), so sysinfo need not read them.
+    let proc_refresh = sysinfo::ProcessRefreshKind::nothing()
+        .without_tasks()
         .with_cpu()
         .with_memory()
         .with_user(sysinfo::UpdateKind::OnlyIfNotSet)
         .with_cmd(sysinfo::UpdateKind::OnlyIfNotSet);
     let mut sys = System::new_with_specifics(
-        sysinfo::RefreshKind::new()
-            .with_cpu(sysinfo::CpuRefreshKind::new().with_cpu_usage())
+        sysinfo::RefreshKind::nothing()
+            .with_cpu(sysinfo::CpuRefreshKind::nothing().with_cpu_usage())
             .with_memory(sysinfo::MemoryRefreshKind::everything())
             .with_processes(proc_refresh),
     );

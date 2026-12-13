@@ -285,7 +285,7 @@ fn get_hardware_power_fan_uncached_opts(include_fan: bool) -> HardwarePowerFan {
             if let Some(rpm) = readings.fan_rpm {
                 let should_replace_fan = effective_fan_prio > best_fan_priority
                     || (effective_fan_prio == best_fan_priority
-                        && result.fan_rpm.map_or(true, |current_rpm| rpm > current_rpm));
+                        && result.fan_rpm.is_none_or(|current_rpm| rpm > current_rpm));
                 if should_replace_fan {
                     best_fan_priority = effective_fan_prio;
                     result.fan_rpm = Some(rpm);
@@ -321,7 +321,7 @@ fn get_hardware_power_fan_uncached_opts(include_fan: bool) -> HardwarePowerFan {
                     let effective_prio = 1;
                     let should_replace_fan = effective_prio > best_fan_priority
                         || (effective_prio == best_fan_priority
-                            && result.fan_rpm.map_or(true, |current_rpm| rpm > current_rpm));
+                            && result.fan_rpm.is_none_or(|current_rpm| rpm > current_rpm));
                     if should_replace_fan {
                         best_fan_priority = effective_prio;
                         result.fan_rpm = Some(rpm);

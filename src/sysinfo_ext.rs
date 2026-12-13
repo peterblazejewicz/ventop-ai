@@ -408,7 +408,9 @@ pub fn is_secondary_thread(pid: u32) -> bool {
 
 /// Fields that `--proc` tracking reads (name, exe, argv, CPU, RSS).
 fn tracked_refresh_kind() -> sysinfo::ProcessRefreshKind {
-    sysinfo::ProcessRefreshKind::new()
+    // Threads are read from /proc/<pid>/task by get_process_threads_placement_with_predicate.
+    sysinfo::ProcessRefreshKind::nothing()
+        .without_tasks()
         .with_cpu()
         .with_memory()
         .with_exe(sysinfo::UpdateKind::OnlyIfNotSet)
@@ -488,9 +490,10 @@ pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
                 continue;
             };
             present.insert(pid);
-            let stale = scan.known.get(&pid).map_or(true, |(_, checked)| {
-                now.duration_since(*checked) >= TRACK_RECHECK
-            });
+            let stale = scan
+                .known
+                .get(&pid)
+                .is_none_or(|(_, checked)| now.duration_since(*checked) >= TRACK_RECHECK);
             if stale {
                 let may = pid != me && pid_may_match(pid, &patterns_lower);
                 scan.known.insert(pid, (may, now));
