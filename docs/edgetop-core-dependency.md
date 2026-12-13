@@ -7,17 +7,17 @@ repositories fit together and in which order to push and release them.
 ## How the dependency works
 
 - Each consumer's `Cargo.toml` has
-  `edgetop-core = { version = "0.2.0", path = "../edgetop-core" }`.
+  `edgetop-core = { version = "0.2.1", path = "../edgetop-core" }`.
   Cargo builds whatever is in the sibling folder `../edgetop-core`, on whatever branch it is on.
-  `version` only checks compatibility: `0.2.0` accepts any `0.2.x`, and rejects `0.1.x` and `0.3.x`.
+  `version` only checks compatibility: `0.2.1` accepts 0.2.1 and later 0.2.x; and rejects `0.1.x` and `0.3.x`.
 - On GitHub there is no sibling folder. Each consumer's `.github/workflows/ci.yml` checks out
-  edgetop-core at a fixed tag (`ref: v0.2.0`) and moves it to `../edgetop-core` before building:
+  edgetop-core at a fixed tag (`ref: v0.2.1` for ventop-ai, `v0.2.0` for mutop-ai) and moves it to `../edgetop-core` before building:
   ventop-ai in 5 jobs, mutop-ai in 3.
 - **So the tag named in CI must exist on GitHub before a consumer's CI can pass.**
 - rktop-ai does not use this repository. It has its own copy in `crates/edgetop-core`, labelled
   0.3.0, which is a different code line (see "Later" below).
 
-## State on 2026-12-13 (nothing pushed)
+## State on 2026-12-13 before the first push (historical)
 
 | Repository | Local branch | On top of `main` | GitHub |
 | --- | --- | --- | --- |
