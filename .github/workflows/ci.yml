@@ -88,9 +88,13 @@ jobs:
       - name: Place edgetop-core sibling (path dependency)
         shell: bash
         run: rm -rf ../edgetop-core && mv _edgetop-core ../edgetop-core
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      # On the runner, not in cargo-deny-action's container: the container mounts only this
+      # repository, so the ../edgetop-core path dependency would be missing.
+      - uses: taiki-e/install-action@v2
         with:
-          command: check
+          tool: cargo-deny
+      - name: cargo deny check
+        run: cargo deny --all-features check
 
   cross-compile:
     name: Target aarch64 Cross-Build & Package
