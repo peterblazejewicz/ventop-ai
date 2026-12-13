@@ -94,7 +94,14 @@ fn scan_hwmon_device_dir(path: &Path, scan_fan: bool, scan_power: bool) -> Hwmon
     let mut found_bus_volt_mv: Option<u32> = None;
     let mut found_shunt_volt_mv: Option<u32> = None;
 
-    for (prefix, entry_path_str) in list_hwmon_input_prefixes(path) {
+    let prefixes = list_hwmon_input_prefixes(path);
+    // Every hwmon read on the board is an I2C transfer (about 3 ms on the INA232): skip the
+    // shunt voltage `in0` when a bus voltage channel `in1..` exists, as only the bus one is used.
+    let has_bus_volt = prefixes
+        .iter()
+        .any(|(p, _)| matches!(parse_hwmon_channel(p, "in"), Some(ch) if ch >= 1));
+
+    for (prefix, entry_path_str) in prefixes {
         if scan_fan && matches!(parse_hwmon_channel(&prefix, "fan"), Some(ch) if ch >= 1) {
             if let Some(rpm) = read_cached_u32(&entry_path_str) {
                 if rpm > MAX_SANE_FAN_RPM {
@@ -116,6 +123,9 @@ fn scan_hwmon_device_dir(path: &Path, scan_fan: bool, scan_power: bool) -> Hwmon
                     readings.power_uw = Some(readings.power_uw.map_or(uw, |prev| prev.max(uw)));
                 }
             } else if let Some(ch) = parse_hwmon_channel(&prefix, "in") {
+                if ch == 0 && has_bus_volt {
+                    continue;
+                }
                 if let Some(mv) = read_cached_u32(&entry_path_str) {
                     if ch == 0 {
                         // in0_input on INA2xx/INA232 is shunt voltage across the sense resistor;
@@ -176,7 +186,33 @@ pub fn get_hardware_power_fan() -> HardwarePowerFan {
                 }
             }
         }
-        let fresh = get_hardware_power_fan_uncached();
+        // Fan RPM changes over seconds and every EMC2305 register read busy-waits on I2C
+        // (about 0.7 ms of CPU each): re-read the fan at most every FAN_TTL_MS.
+        /// (fan RPM, fan device name, time of the read)
+        type FanReading = (Option<u32>, Option<String>, std::time::Instant);
+        static FAN_CACHE: std::sync::Mutex<Option<FanReading>> = std::sync::Mutex::new(None);
+        const FAN_TTL_MS: u128 = 3000;
+        let cached_fan = FAN_CACHE
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+            .filter(|(_, _, ts)| ts.elapsed().as_millis() < FAN_TTL_MS);
+        let mut fresh = get_hardware_power_fan_uncached_opts(cached_fan.is_none());
+        match cached_fan {
+            Some((rpm, dev, _)) => {
+                fresh.fan_rpm = rpm;
+                fresh.fan_device = dev;
+            }
+            None => {
+                if let Ok(mut g) = FAN_CACHE.lock() {
+                    *g = Some((
+                        fresh.fan_rpm,
+                        fresh.fan_device.clone(),
+                        std::time::Instant::now(),
+                    ));
+                }
+            }
+        }
         if let Ok(mut guard) = CACHE.lock() {
             *guard = Some((fresh.clone(), std::time::Instant::now()));
         }
@@ -186,6 +222,10 @@ pub fn get_hardware_power_fan() -> HardwarePowerFan {
 }
 
 fn get_hardware_power_fan_uncached() -> HardwarePowerFan {
+    get_hardware_power_fan_uncached_opts(true)
+}
+
+fn get_hardware_power_fan_uncached_opts(include_fan: bool) -> HardwarePowerFan {
     let mut result = HardwarePowerFan::default();
 
     let mut best_power_priority = 0u8;
@@ -237,7 +277,7 @@ fn get_hardware_power_fan_uncached() -> HardwarePowerFan {
             }
 
             let effective_fan_prio = if fan_priority > 0 { fan_priority } else { 1 };
-            let scan_fan = effective_fan_prio >= best_fan_priority;
+            let scan_fan = include_fan && effective_fan_prio >= best_fan_priority;
             let scan_power = power_priority >= best_power_priority && power_priority > 0;
 
             let readings = scan_hwmon_device_dir(&path, scan_fan, scan_power);
@@ -274,7 +314,7 @@ fn get_hardware_power_fan_uncached() -> HardwarePowerFan {
 
         // Only scan deferred generic hwmon directories if no dedicated fan controller (priority >= 2)
         // was found during the primary pass.
-        if best_fan_priority <= 1 {
+        if include_fan && best_fan_priority <= 1 {
             for (path, dev_name) in fallback_fan_dirs {
                 let readings = scan_hwmon_device_dir(&path, true, false);
                 if let Some(rpm) = readings.fan_rpm {

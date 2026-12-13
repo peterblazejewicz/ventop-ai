@@ -4,6 +4,44 @@
 use crate::file_cache::{read_cached_i32, resolve_sysfs_path};
 use std::collections::HashMap;
 use std::fs;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// A zone read that blocks this long (PMIC ADC zones over SPMI, about 2.5 ms each on the
+/// Ventuno Q, against about 0.1 ms for a TSENS zone) marks the zone as slow.
+const SLOW_ZONE_READ: Duration = Duration::from_millis(1);
+/// Slow zones (board temperatures that change slowly) are re-read at most this often.
+const SLOW_ZONE_TTL: Duration = Duration::from_secs(5);
+
+/// Last value of each slow zone: temp path -> (millidegrees, time of the read).
+static SLOW_ZONES: Mutex<Option<HashMap<String, (i32, Instant)>>> = Mutex::new(None);
+
+/// Read a zone temperature in millidegrees; slow zones are served from a short cache.
+fn read_zone_milli(path: &str) -> Option<i32> {
+    if !crate::file_cache::is_default_sysfs_root() {
+        return read_cached_i32(path);
+    }
+    if let Ok(guard) = SLOW_ZONES.lock() {
+        if let Some(&(milli, ts)) = guard.as_ref().and_then(|m| m.get(path)) {
+            if ts.elapsed() < SLOW_ZONE_TTL {
+                return Some(milli);
+            }
+        }
+    }
+    let started = Instant::now();
+    let milli = read_cached_i32(path)?;
+    let slow = started.elapsed() >= SLOW_ZONE_READ;
+    if let Ok(mut guard) = SLOW_ZONES.lock() {
+        let map = guard.get_or_insert_with(HashMap::new);
+        if slow {
+            map.insert(path.to_string(), (milli, Instant::now()));
+        } else {
+            // A fast read (re)classifies the zone as fast, so a preempted read does not stick.
+            map.remove(path);
+        }
+    }
+    Some(milli)
+}
 
 /// Consolidated thermal categories for Arduino Ventuno Q (condenses 48 TSENS zones)
 #[derive(Debug, Clone, serde::Serialize)]
@@ -77,7 +115,7 @@ fn read_consolidated_thermals_inner() -> VentunoThermals {
     };
 
     for (type_str, temp_path_str) in zones {
-        let temp_c = if let Some(milli) = read_cached_i32(&temp_path_str) {
+        let temp_c = if let Some(milli) = read_zone_milli(&temp_path_str) {
             milli / 1000
         } else {
             continue;
