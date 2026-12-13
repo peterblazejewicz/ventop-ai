@@ -417,9 +417,17 @@ fn tracked_refresh_kind() -> sysinfo::ProcessRefreshKind {
         .with_cmd(sysinfo::UpdateKind::OnlyIfNotSet)
 }
 
-/// Name pre-filter of the `--proc` scan: pid -> (may match, time of the check).
+/// Name pre-filter result for one pid of the `--proc` scan.
+struct KnownPid {
+    may_match: bool,
+    checked: Instant,
+    /// `/proc/<pid>/comm` at the last check, lowercase. An `exec` changes it, so a re-check
+    /// reads only this file and runs the full check only when it differs.
+    comm: String,
+}
+
 struct TrackScan {
-    known: HashMap<u32, (bool, Instant)>,
+    known: HashMap<u32, KnownPid>,
     prev_matched: Vec<sysinfo::Pid>,
 }
 
@@ -430,16 +438,19 @@ const TRACK_RECHECK: Duration = Duration::from_secs(5);
 
 /// Cheap superset of [`process_matches_patterns`]: comm, exe basename or argv[0] basename
 /// contains a pattern. `patterns_lower` are lowercase.
-fn pid_may_match(pid: u32, patterns_lower: &[String]) -> bool {
+fn read_comm_lower(pid: u32) -> String {
+    fs::read_to_string(format!("/proc/{}/comm", pid))
+        .map(|c| c.trim().to_lowercase())
+        .unwrap_or_default()
+}
+
+fn pid_may_match(pid: u32, comm: &str, patterns_lower: &[String]) -> bool {
     let base = |s: &str| -> String {
         std::path::Path::new(s)
             .file_name()
             .map(|f| f.to_string_lossy().to_lowercase())
             .unwrap_or_default()
     };
-    let comm = fs::read_to_string(format!("/proc/{}/comm", pid))
-        .map(|c| c.trim().to_lowercase())
-        .unwrap_or_default();
     let exe = fs::read_link(format!("/proc/{}/exe", pid))
         .map(|p| base(&p.to_string_lossy()))
         .unwrap_or_default();
@@ -490,15 +501,32 @@ pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
                 continue;
             };
             present.insert(pid);
-            let stale = scan
-                .known
-                .get(&pid)
-                .is_none_or(|(_, checked)| now.duration_since(*checked) >= TRACK_RECHECK);
-            if stale {
-                let may = pid != me && pid_may_match(pid, &patterns_lower);
-                scan.known.insert(pid, (may, now));
-            }
-            if scan.known.get(&pid).is_some_and(|(may, _)| *may) {
+            let may_match = match scan.known.get_mut(&pid) {
+                Some(k) if now.duration_since(k.checked) < TRACK_RECHECK => k.may_match,
+                Some(k) => {
+                    let comm = read_comm_lower(pid);
+                    if comm != k.comm {
+                        k.may_match = pid != me && pid_may_match(pid, &comm, &patterns_lower);
+                        k.comm = comm;
+                    }
+                    k.checked = now;
+                    k.may_match
+                }
+                None => {
+                    let comm = read_comm_lower(pid);
+                    let may_match = pid != me && pid_may_match(pid, &comm, &patterns_lower);
+                    scan.known.insert(
+                        pid,
+                        KnownPid {
+                            may_match,
+                            checked: now,
+                            comm,
+                        },
+                    );
+                    may_match
+                }
+            };
+            if may_match {
                 matched.push(sysinfo::Pid::from_u32(pid));
             }
         }
