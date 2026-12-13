@@ -130,10 +130,10 @@ impl EdgePlatform for VentunoPlatform {
         for (zone, value) in [
             ("CPU Gold", t.cpu_gold_celsius),
             ("CPU Silver", t.cpu_silver_celsius),
-            ("GPU", t.gpu_celsius),
-            ("NPU", t.npu_nsp_celsius),
-            ("RAM", t.ram_celsius),
-            ("PMIC", t.pmic_board_celsius),
+            ("GPU Adreno", t.gpu_celsius),
+            ("NPU Hexagon", t.npu_nsp_celsius),
+            ("RAM LPDDR5", t.ram_celsius),
+            ("PMIC / Board", t.pmic_board_celsius),
         ] {
             if let Some(v) = value {
                 temps.push((zone.to_string(), v as f32));
@@ -250,7 +250,12 @@ impl EdgePlatform for VentunoPlatform {
         s: &VentopSnapshot,
         include_raw_thermals: Option<bool>,
     ) -> serde_json::Value {
-        let mut val = serde_json::to_value(s).unwrap_or_default();
+        // Through text, not `to_value`: a `Value` widens f32 to f64 and prints 63.8 as
+        // 63.79999923706055 (about 100 extra bytes per snapshot).
+        let mut val: serde_json::Value = serde_json::to_string(s)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
         if include_raw_thermals != Some(true) {
             if let Some(zones) = val.pointer_mut("/thermals/raw_zones") {
                 *zones = serde_json::json!({});
@@ -380,6 +385,10 @@ mod tests {
             v["thermals"]["raw_zones"],
             json!({}),
             "raw zones only on request"
+        );
+        assert!(
+            !text.contains("9999999"),
+            "f32 fields keep their short form: {text}"
         );
     }
 
