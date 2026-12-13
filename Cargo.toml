@@ -1,6 +1,6 @@
 [package]
 name = "ventop-ai"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2021"
 rust-version = "1.80"
 authors = ["Piotr Błażejewicz (Peter Blazejewicz) <peterblazejewicz@users.noreply.github.com>"]
@@ -13,7 +13,7 @@ categories = ["command-line-utilities", "embedded"]
 exclude = [".agents/"]
 
 [dependencies]
-edgetop-core = { version = "0.2.1", path = "../edgetop-core" }
+edgetop-core = { version = "0.3.0", path = "../edgetop-core" }
 ratatui = "0.28"
 crossterm = "0.28"
 sysinfo = { version = "0.32", default-features = false, features = ["system"] }

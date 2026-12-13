@@ -2,6 +2,15 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
+## [0.5.1] - Unreleased
+
+### Fixed
+- **`--summary` memory (edgetop-core 0.3.0)**: the summary kept a 288-byte copy of every sample (and the
+  tracked process name as a new string) for the marker interval report. It now keeps a small record per
+  tick, and only once a marker has arrived. Measured in WSL on x86 (`--stream 20 --summary`, 55 s, about
+  2,750 ticks): RSS growth 1,496 -> 240 kB without markers, 1,484 -> 740 kB with a marker at the start.
+  Reports are unchanged (2,000 random runs compared with the previous code). Not yet measured on the boards.
+
 ## [0.5.0] - 2026-12-13
 
 ventop-ai now runs on the shared library [edgetop-core](https://github.com/peterblazejewicz/edgetop-core) 0.2.1

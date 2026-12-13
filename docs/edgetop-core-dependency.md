@@ -7,11 +7,11 @@ repositories fit together and in which order to push and release them.
 ## How the dependency works
 
 - ventop-ai's `Cargo.toml` has (mutop-ai: `0.2.0`)
-  `edgetop-core = { version = "0.2.1", path = "../edgetop-core" }`.
+  `edgetop-core = { version = "0.3.0", path = "../edgetop-core" }`.
   Cargo builds whatever is in the sibling folder `../edgetop-core`, on whatever branch it is on.
-  `version` only checks compatibility: `0.2.1` accepts 0.2.1 and later 0.2.x, and rejects `0.1.x` and `0.3.x`.
+  `version` only checks compatibility: `0.3.0` accepts 0.3.0 and later 0.3.x, and rejects `0.2.x` and `0.4.x`.
 - On GitHub there is no sibling folder. Each consumer's `.github/workflows/ci.yml` checks out
-  edgetop-core at a fixed tag (`ref: v0.2.1` for ventop-ai, `v0.2.0` for mutop-ai) and moves it to `../edgetop-core` before building:
+  edgetop-core at a fixed tag (`ref: v0.3.0` for ventop-ai, `v0.2.0` for mutop-ai until it moves) and moves it to `../edgetop-core` before building:
   ventop-ai in 5 jobs, mutop-ai in 3.
 - **So the tag named in CI must exist on GitHub before a consumer's CI can pass.**
 - rktop-ai does not use this repository. It has its own copy in `crates/edgetop-core`, labelled
@@ -147,9 +147,9 @@ Do not tag `v0.4.1` afterwards: any `v*` tag push starts the release job and pub
    `git -C ../edgetop-core switch --detach vX.Y.Z`. Otherwise the binary contains whatever branch
    is checked out there, and `version` does not catch a patch-level difference.
 
-rktop-ai's copy is labelled 0.3.0, a number this repository has not released. Before 0.3.0 is
-released here, compare the two code lines and either merge rktop-ai's changes into it or skip to
-the next free number, so that one version number never means two different libraries.
+rktop-ai's vendored copy (`crates/edgetop-core`) is also labelled 0.3.0, but it is a separate code
+line: edgetop-core 0.3.0 here (compact `--summary` records) is a different library. Before rktop-ai
+moves to this repository, compare the two and relabel its copy.
 
 If the sibling folder and the CI checkout become a burden, two alternatives remove them: a git
 dependency (`edgetop-core = { git = "https://github.com/peterblazejewicz/edgetop-core", tag = "v0.2.0" }`,
