@@ -230,7 +230,11 @@ Automated pipelines and AI agents can invoke `ventop-ai --schema` to inspect the
 
 ## 6. Build, Testing & Cross-Compilation Runbook
 
-`ventop-ai` is built using the standard Rust toolchain (Rust 1.80+).
+`ventop-ai` is built using the standard Rust toolchain (Rust 1.80+). It depends on the shared [edgetop-core](https://github.com/peterblazejewicz/edgetop-core) library by path, so clone it next to this repository first:
+
+```bash
+git clone https://github.com/peterblazejewicz/edgetop-core.git ../edgetop-core
+```
 
 ### Cross-Compilation for Target `aarch64-unknown-linux-gnu`
 From Linux or Windows WSL2 (Ubuntu 24.04 LTS Noble):
@@ -241,7 +245,7 @@ sudo apt-get update
 sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross
 rustup target add aarch64-unknown-linux-gnu
 
-# 2. Run unit, CLI, and synthetic fixture tests (56 tests)
+# 2. Run unit, CLI, and synthetic fixture tests (edgetop-core must be cloned next to this repo)
 cargo test
 
 # 3. Verify static analysis (zero warnings, zero dead-code allows)

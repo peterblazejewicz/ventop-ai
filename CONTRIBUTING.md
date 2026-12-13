@@ -35,6 +35,10 @@ Thank you for your interest in contributing to `ventop-ai`!
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
   rustup default stable
   ```
+- **edgetop-core next to this repository**: ventop-ai depends on the shared library by path (`../edgetop-core`), as mutop-ai does; CI checks it out the same way:
+  ```bash
+  git clone https://github.com/peterblazejewicz/edgetop-core.git ../edgetop-core
+  ```
 - **Cross-Compilation Toolchain**:
   ```bash
   rustup target add aarch64-unknown-linux-gnu
@@ -81,7 +85,7 @@ wsl bash -c "cargo build --target aarch64-unknown-linux-gnu --release"
 
 ### A. Low-Overhead Sysfs Caching (<0.5% CPU Overhead)
 Target hardware has strict CPU budgets for monitoring agents. Repeated polling must never repeatedly open and close file descriptors:
-- Use the `FileCache` mechanism in `src/file_cache.rs` (`read_cached_file`, `read_cached_i32`, `read_cached_u32`) which holds open file handles and uses `seek(SeekFrom::Start(0))`.
+- Use the `FileCache` mechanism of edgetop-core, re-exported as `crate::file_cache` (`read_cached_file`, `read_cached_i32`, `read_cached_u32`) which holds open file handles and uses `seek(SeekFrom::Start(0))`.
 - Avoid dynamic allocations in hot polling loops.
 
 ### B. Hardware Tolerance & Graceful Fallbacks

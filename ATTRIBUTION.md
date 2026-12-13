@@ -45,18 +45,19 @@ All legacy Rockchip-specific monitoring code was removed or rewritten for the Qu
 |---|---|---|---|---|
 | `src/action_brain.rs` | **Original Work** | None (New) | 0 (0%) | STM32H5 CDC-ACM serial detection, `arduino-router` Unix socket state, and 3x CAN-FD interface telemetry. |
 | `src/hexagon/` | **Original Work** | None (New) | 0 (0%) | Qualcomm Hexagon v75 HTP NPU monitoring: submodules for inference evaluation, FastRPC scanning, DMA-BUF VRAM accounting, GLINK IRQ rate, and silicon thermals. |
-| `src/snapshot/` | **Original Work** | None (New) | 0 (0%) | NDJSON telemetry engine: submodules for snapshot types, streaming with delta tick math, statistical summaries, and schema discovery (`--schema`). |
-| `src/file_cache.rs` | **Original Work** | None (Rewritten) | 0 (0%) | File handle cache with error eviction, descriptor rewinding, `resolve_sysfs_path` abstraction, and `EnvGuard` test harness. |
+| `src/snapshot/` | **Original Work** | None (New) | 0 (0%) | Snapshot assembly and types, delta CPU tick math, the `--oneshot` report and the schema field dictionary (`--schema`). |
+| `src/platform.rs` | **Original Work** | None (New) | 0 (0%) | The board as an `edgetop_core::EdgePlatform`: snapshot collection, `--summary` samples, MCP payloads, lifecycle events and idle baseline. |
+| `src/diagnostics.rs` | **Original Work** | None (New) | 0 (0%) | AI diagnostic synthesis: health, bottlenecks, NPU state, thermal headroom and recommendations. |
 | `src/hardware/` | **Original Work** | None (Rewritten) | 0 (0%) | Dynamic platform discovery: submodules for CPU topology & cpufreq, Adreno GPU devfreq & DRM fdinfo, INA232/EMC2305 power/fan monitoring, 48-TSENS thermals, memory transfers/PSI/NoC ICC, eMMC storage I/O, Ethernet/WLAN telemetry, and platform facts. |
-| `src/mcp.rs` | **Original Work** | None (New) | 0 (0%) | Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio (`--mcp`) and HTTP/SSE (`--mcp-port`) exposing hardware telemetry, AI diagnostics, and timed stress profiling. |
 | `src/sysinfo_ext.rs` | **Original Work** | None (Rewritten) | 0 (0%) | Single-pass `/proc/<pid>/stat` and `/proc/<pid>/status` parsing, `CpuTicks` delta calculations, Big vs Little CPU cluster attribution for QCS8275, and process thread tracking. |
 | `src/ui.rs` | **Original with Scaffolding** | `ajokela/rktop` (Derived) | ~80 (~6.5%) | Dual-brain dashboard layout, NPU, MCU, power, and fan panels, vertical table scrolling. Retains ~80 lines of ratatui table widget layout and column formatting scaffolding. |
-| `src/main.rs` | **Original with Scaffolding** | `ajokela/rktop` (Derived) | ~35 (~7.4%) | CLI entry point, NDJSON streaming, phase markers, `--proc`, `--schema`, and duration controls. Retains ~35 lines of crossterm terminal initialization, raw mode, and event loop dispatch. |
+| `src/main.rs` | **Original with Scaffolding** | `ajokela/rktop` (Derived) | ~35 (~7.4%) | CLI entry point: dispatches edgetop-core's modes, runs the stream with a Ctrl-C flag, and the TUI. Retains ~35 lines of crossterm terminal initialization, raw mode, and event loop dispatch. |
 | `src/lib.rs` | **Original Work** | None (New) | 0 (0%) | Module declarations and public API surface for integration and fixture testing. |
+| `edgetop-core` (dependency, path `../edgetop-core`) | **Original Work** (MIT OR Apache-2.0) | None (New) | 0 (0%) | Shared with mutop-ai: CLI parsing, NDJSON stream loop, `--summary`, MCP stdio and HTTP/SSE servers, the sysfs/procfs file cache and llama-server slot parsing. |
 | `build.rs` | **Original Work** | None (New) | 0 (0%) | Git commit hash embedding and rebuild triggers. |
 | `tests/cli_tests.rs` | **Original Work** | None (New) | 0 (0%) | CLI integration test suite verifying `--help`, `--version`, `--schema`, `--json`, and `--oneshot`. |
 | `tests/fixture_tests.rs` | **Original Work** | None (New) | 0 (0%) | Synthetic fixture test suite verifying alternate sysfs layouts, renumbered zones/hwmon, daemon filtering, high power baseline, and delta CPU accounting. |
-| **Total Codebase** | **Composite (MIT AND BSD-3-Clause)** | `ajokela/rktop` + Original | **~115 (~1.5%)** | **Retained prior-art lines reduced from ~760 (12.7%) to ~115 (~1.5% of `src/` across 7,486 lines)**, confined to standard ratatui/crossterm terminal scaffolding. |
+| **Total Codebase** | **Composite (MIT AND BSD-3-Clause)** | `ajokela/rktop` + Original | **~115 (~1.2%)** | **Retained prior-art lines reduced from ~760 (12.7%) to ~115 (~1.2% of `src/` across 9,401 lines, 2026-12-13)**, confined to standard ratatui/crossterm terminal scaffolding. |
 
 ---
 
