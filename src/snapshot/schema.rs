@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
+use edgetop_core::SchemaField;
+
 /// Return static JSON Schema for VentopSnapshot telemetry
 pub fn get_schema_json() -> &'static str {
     r#"{
@@ -49,277 +51,294 @@ pub fn get_schema_json() -> &'static str {
 }"#
 }
 
-/// Print comprehensive JSON schema and field dictionary to stdout
-pub fn print_schema() {
-    println!(
-        "VENTOP-AI TELEMETRY SCHEMA & FIELD DICTIONARY (v{})",
-        env!("CARGO_PKG_VERSION")
-    );
-    println!("================================================================================");
-    println!("{:<32} {:<12} {}", "FIELD", "TYPE", "DESCRIPTION");
-    println!("────────────────────────────────────────────────────────────────────────────────");
-    println!(
-        "{:<32} {:<12} {}",
-        "timestamp_unix", "u64", "Unix epoch timestamp in seconds"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "timestamp_unix_ms", "u64", "Unix epoch timestamp in milliseconds"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "interval_ms", "f64?", "Measured stream tick interval in milliseconds"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "marker", "string?", "Transient phase marker injected from --mark-file into .marker"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "run_facts", "object", "Platform build hash, kernel version, dpkg firmware"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "host", "object", "Board model, SoC, architecture, NPU TOPS rating"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.total_load_pct", "f32", "Combined 8-core CPU utilization percentage"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.big_cluster_load_pct", "f32", "Gold+Prime cluster load (A78C cores 0-3)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.little_cluster_load_pct", "f32", "Silver cluster load (A55 cores 4-7)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.per_core_pct", "array", "Individual CPU core utilization percentages [0..7]"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.per_core_freq_mhz", "array", "Live scaling frequencies per core in MHz"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.clusters[]", "array", "Cluster topology (frequencies, governors, load)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.user_pct", "f64", "Interval CPU user space utilization % (delta; sums to 100%)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.system_pct", "f64", "Interval CPU kernel & interrupt % (delta; sums to 100%)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.iowait_pct", "f64", "Interval CPU I/O wait % (delta; sums to 100%)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "cpu.idle_pct", "f64", "Interval CPU idle % (delta; sums to 100%)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "memory.total_bytes", "u64", "Total physical system RAM in bytes"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "memory.used_bytes", "u64", "Physical RAM allocated excluding page cache"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "memory.available_bytes", "u64", "Available memory from /proc/meminfo MemAvailable"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "memory.free_bytes", "u64", "Completely unallocated physical RAM in bytes"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "memory.swap_total_bytes", "u64", "Total swap space in bytes"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "memory.swap_used_bytes", "u64", "Allocated swap space in bytes"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "memory.zram", "object?", "ZRAM compressed RAM block device statistics"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "memory.transfers",
-        "object?",
-        "Page in/out KB/s, page faults/s, PSI stalls, and Qualcomm ICC DDR bandwidth"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "gpu.cur_freq_mhz", "u32?", "Adreno 623 GPU devfreq clock in MHz"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "gpu.governor", "string?", "Adreno GPU devfreq scaling governor"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "gpu.available_frequencies_mhz", "array", "Supported GPU devfreq clock steps in MHz"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "gpu.duty_cycle_pct", "f32?", "Adreno GPU active processing duty cycle percentage"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "gpu.vram_used_mb", "u64?", "Adreno GPU DRM GEM/MSM memory allocation in MB"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.remoteproc_state",
-        "string",
-        "Qualcomm CDSP remoteproc state (running/offline)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.activity_status",
-        "string",
-        "Inference state (Idle / Offline / Active (Token Generation) / Active (Prompt Processing))"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.activity_source",
-        "string",
-        "'engine_slots' (HTTP /slots) or 'hardware_heuristics'"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.polling_cpu_pct",
-        "f32",
-        "Host CPU % spent in dspqueue polling thread (0.0=idle)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.power_above_idle_w",
-        "f64",
-        "Live power delta above idle baseline in Watts (>= 0.0)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.power_idle_baseline_w",
-        "f64",
-        "Board idle power baseline in Watts (default 11.3 W)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.dma_buf_allocated_mb",
-        "u64?",
-        "Exact DMA-BUF CDSP context allocation in MB (from debugfs)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.vram_allocated_mb",
-        "u64?",
-        "VRAM allocation in MB (DMA-BUF or genuine client RSS)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.vram_is_estimated", "bool", "True if VRAM reflects unprivileged process RSS"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.throttle_level",
-        "u32?",
-        "CDSP thermal cooling throttling level (0..4; null if absent)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.silicon_thermals",
-        "object",
-        "Multi-zone thermals: vector core, HMX matrix, VTCM"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "hexagon_npu.active_processes[]",
-        "array",
-        "Genuine FastRPC CDSP workloads (excluding system daemons)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "action_brain.mcu_model", "string", "Coprocessor model (STM32H5F5 Arm Cortex-M33 @ 250MHz)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "action_brain.serial_device",
-        "string",
-        "STM32H5 CDC-ACM serial link (/dev/ttySTM0 or Not Connected)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "action_brain.router_socket_active",
-        "bool",
-        "arduino-router.service unix socket active listener"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "action_brain.can_interfaces[]", "array", "CAN-FD network link states (can0, can1, can2)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "thermals", "object", "Consolidated 6 thermal zones (Gold, Silver, GPU, NPU)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "power_fan.board_power_watts", "f64?", "TI INA232 hardware board power in Watts"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "power_fan.power_above_idle_watts",
-        "f64",
-        "Board power delta above idle baseline in Watts (>= 0.0)"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "power_fan.board_voltage_v", "f64?", "TI INA232 live bus voltage in Volts"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "power_fan.board_current_a", "f64?", "TI INA232 live bus current in Amperes"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "power_fan.fan_rpm", "u32?", "EMC2305 PWM cooling fan speed in RPM"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "storage.primary_disk",
-        "object?",
-        "Built-in eMMC (mmcblk0) capacity, rootfs usage, read/write MB/s, IOPS, util%, wear"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "network.interfaces[]",
-        "array",
-        "Ethernet (end0) & Wi-Fi (wlp3s0) link speed, RSSI, and RX/TX transfer rates"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "ai_diagnostics",
-        "object",
-        "Synthesized AI health status, active bottlenecks, NPU state, and recommendations"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "tracked_processes[]", "array?", "Processes tracked via --proc with Big vs Little CPU %"
-    );
-    println!(
-        "{:<32} {:<12} {}",
-        "events[]", "array", "Process lifecycle transitions (started/exited PIDs) in tick"
-    );
-    println!("================================================================================");
-}
+/// Field dictionary of the snapshot, printed by `--schema` (`edgetop_core::schema`).
+pub const SCHEMA_FIELDS: &[SchemaField] = &[
+    SchemaField {
+        field: "FIELD",
+        field_type: "TYPE",
+        description: "DESCRIPTION",
+    },
+    SchemaField {
+        field: "timestamp_unix",
+        field_type: "u64",
+        description: "Unix epoch timestamp in seconds",
+    },
+    SchemaField {
+        field: "timestamp_unix_ms",
+        field_type: "u64",
+        description: "Unix epoch timestamp in milliseconds",
+    },
+    SchemaField {
+        field: "interval_ms",
+        field_type: "f64?",
+        description: "Measured stream tick interval in milliseconds",
+    },
+    SchemaField {
+        field: "marker",
+        field_type: "string?",
+        description: "Transient phase marker injected from --mark-file into .marker",
+    },
+    SchemaField {
+        field: "run_facts",
+        field_type: "object",
+        description: "Platform build hash, kernel version, dpkg firmware",
+    },
+    SchemaField {
+        field: "host",
+        field_type: "object",
+        description: "Board model, SoC, architecture, NPU TOPS rating",
+    },
+    SchemaField {
+        field: "cpu.total_load_pct",
+        field_type: "f32",
+        description: "Combined 8-core CPU utilization percentage",
+    },
+    SchemaField {
+        field: "cpu.big_cluster_load_pct",
+        field_type: "f32",
+        description: "Gold+Prime cluster load (A78C cores 0-3)",
+    },
+    SchemaField {
+        field: "cpu.little_cluster_load_pct",
+        field_type: "f32",
+        description: "Silver cluster load (A55 cores 4-7)",
+    },
+    SchemaField {
+        field: "cpu.per_core_pct",
+        field_type: "array",
+        description: "Individual CPU core utilization percentages [0..7]",
+    },
+    SchemaField {
+        field: "cpu.per_core_freq_mhz",
+        field_type: "array",
+        description: "Live scaling frequencies per core in MHz",
+    },
+    SchemaField {
+        field: "cpu.clusters[]",
+        field_type: "array",
+        description: "Cluster topology (frequencies, governors, load)",
+    },
+    SchemaField {
+        field: "cpu.user_pct",
+        field_type: "f64",
+        description: "Interval CPU user space utilization % (delta; sums to 100%)",
+    },
+    SchemaField {
+        field: "cpu.system_pct",
+        field_type: "f64",
+        description: "Interval CPU kernel & interrupt % (delta; sums to 100%)",
+    },
+    SchemaField {
+        field: "cpu.iowait_pct",
+        field_type: "f64",
+        description: "Interval CPU I/O wait % (delta; sums to 100%)",
+    },
+    SchemaField {
+        field: "cpu.idle_pct",
+        field_type: "f64",
+        description: "Interval CPU idle % (delta; sums to 100%)",
+    },
+    SchemaField {
+        field: "memory.total_bytes",
+        field_type: "u64",
+        description: "Total physical system RAM in bytes",
+    },
+    SchemaField {
+        field: "memory.used_bytes",
+        field_type: "u64",
+        description: "Physical RAM allocated excluding page cache",
+    },
+    SchemaField {
+        field: "memory.available_bytes",
+        field_type: "u64",
+        description: "Available memory from /proc/meminfo MemAvailable",
+    },
+    SchemaField {
+        field: "memory.free_bytes",
+        field_type: "u64",
+        description: "Completely unallocated physical RAM in bytes",
+    },
+    SchemaField {
+        field: "memory.swap_total_bytes",
+        field_type: "u64",
+        description: "Total swap space in bytes",
+    },
+    SchemaField {
+        field: "memory.swap_used_bytes",
+        field_type: "u64",
+        description: "Allocated swap space in bytes",
+    },
+    SchemaField {
+        field: "memory.zram",
+        field_type: "object?",
+        description: "ZRAM compressed RAM block device statistics",
+    },
+    SchemaField {
+        field: "memory.transfers",
+        field_type: "object?",
+        description: "Page in/out KB/s, page faults/s, PSI stalls, and Qualcomm ICC DDR bandwidth",
+    },
+    SchemaField {
+        field: "gpu.cur_freq_mhz",
+        field_type: "u32?",
+        description: "Adreno 623 GPU devfreq clock in MHz",
+    },
+    SchemaField {
+        field: "gpu.governor",
+        field_type: "string?",
+        description: "Adreno GPU devfreq scaling governor",
+    },
+    SchemaField {
+        field: "gpu.available_frequencies_mhz",
+        field_type: "array",
+        description: "Supported GPU devfreq clock steps in MHz",
+    },
+    SchemaField {
+        field: "gpu.duty_cycle_pct",
+        field_type: "f32?",
+        description: "Adreno GPU active processing duty cycle percentage",
+    },
+    SchemaField {
+        field: "gpu.vram_used_mb",
+        field_type: "u64?",
+        description: "Adreno GPU DRM GEM/MSM memory allocation in MB",
+    },
+    SchemaField {
+        field: "hexagon_npu.remoteproc_state",
+        field_type: "string",
+        description: "Qualcomm CDSP remoteproc state (running/offline)",
+    },
+    SchemaField {
+        field: "hexagon_npu.activity_status",
+        field_type: "string",
+        description: "Inference state (Idle / Offline / Active (Token Generation) / Active (Prompt Processing))",
+    },
+    SchemaField {
+        field: "hexagon_npu.activity_source",
+        field_type: "string",
+        description: "'engine_slots' (HTTP /slots) or 'hardware_heuristics'",
+    },
+    SchemaField {
+        field: "hexagon_npu.polling_cpu_pct",
+        field_type: "f32",
+        description: "Host CPU % spent in dspqueue polling thread (0.0=idle)",
+    },
+    SchemaField {
+        field: "hexagon_npu.power_above_idle_w",
+        field_type: "f64",
+        description: "Live power delta above idle baseline in Watts (>= 0.0)",
+    },
+    SchemaField {
+        field: "hexagon_npu.power_idle_baseline_w",
+        field_type: "f64",
+        description: "Board idle power baseline in Watts (default 11.3 W)",
+    },
+    SchemaField {
+        field: "hexagon_npu.dma_buf_allocated_mb",
+        field_type: "u64?",
+        description: "Exact DMA-BUF CDSP context allocation in MB (from debugfs)",
+    },
+    SchemaField {
+        field: "hexagon_npu.vram_allocated_mb",
+        field_type: "u64?",
+        description: "VRAM allocation in MB (DMA-BUF or genuine client RSS)",
+    },
+    SchemaField {
+        field: "hexagon_npu.vram_is_estimated",
+        field_type: "bool",
+        description: "True if VRAM reflects unprivileged process RSS",
+    },
+    SchemaField {
+        field: "hexagon_npu.throttle_level",
+        field_type: "u32?",
+        description: "CDSP thermal cooling throttling level (0..4; null if absent)",
+    },
+    SchemaField {
+        field: "hexagon_npu.silicon_thermals",
+        field_type: "object",
+        description: "Multi-zone thermals: vector core, HMX matrix, VTCM",
+    },
+    SchemaField {
+        field: "hexagon_npu.active_processes[]",
+        field_type: "array",
+        description: "Genuine FastRPC CDSP workloads (excluding system daemons)",
+    },
+    SchemaField {
+        field: "action_brain.mcu_model",
+        field_type: "string",
+        description: "Coprocessor model (STM32H5F5 Arm Cortex-M33 @ 250MHz)",
+    },
+    SchemaField {
+        field: "action_brain.serial_device",
+        field_type: "string",
+        description: "STM32H5 CDC-ACM serial link (/dev/ttySTM0 or Not Connected)",
+    },
+    SchemaField {
+        field: "action_brain.router_socket_active",
+        field_type: "bool",
+        description: "arduino-router.service unix socket active listener",
+    },
+    SchemaField {
+        field: "action_brain.can_interfaces[]",
+        field_type: "array",
+        description: "CAN-FD network link states (can0, can1, can2)",
+    },
+    SchemaField {
+        field: "thermals",
+        field_type: "object",
+        description: "Consolidated 6 thermal zones (Gold, Silver, GPU, NPU)",
+    },
+    SchemaField {
+        field: "power_fan.board_power_watts",
+        field_type: "f64?",
+        description: "TI INA232 hardware board power in Watts",
+    },
+    SchemaField {
+        field: "power_fan.power_above_idle_watts",
+        field_type: "f64",
+        description: "Board power delta above idle baseline in Watts (>= 0.0)",
+    },
+    SchemaField {
+        field: "power_fan.board_voltage_v",
+        field_type: "f64?",
+        description: "TI INA232 live bus voltage in Volts",
+    },
+    SchemaField {
+        field: "power_fan.board_current_a",
+        field_type: "f64?",
+        description: "TI INA232 live bus current in Amperes",
+    },
+    SchemaField {
+        field: "power_fan.fan_rpm",
+        field_type: "u32?",
+        description: "EMC2305 PWM cooling fan speed in RPM",
+    },
+    SchemaField {
+        field: "storage.primary_disk",
+        field_type: "object?",
+        description: "Built-in eMMC (mmcblk0) capacity, rootfs usage, read/write MB/s, IOPS, util%, wear",
+    },
+    SchemaField {
+        field: "network.interfaces[]",
+        field_type: "array",
+        description: "Ethernet (end0) & Wi-Fi (wlp3s0) link speed, RSSI, and RX/TX transfer rates",
+    },
+    SchemaField {
+        field: "ai_diagnostics",
+        field_type: "object",
+        description: "Synthesized AI health status, active bottlenecks, NPU state, and recommendations",
+    },
+    SchemaField {
+        field: "tracked_processes[]",
+        field_type: "array?",
+        description: "Processes tracked via --proc with Big vs Little CPU %",
+    },
+    SchemaField {
+        field: "events[]",
+        field_type: "array",
+        description: "Process lifecycle transitions (started/exited PIDs) in tick",
+    },
+];
 
 #[cfg(test)]
 mod tests {
@@ -327,8 +346,14 @@ mod tests {
 
     #[test]
     fn test_schema_completeness_dictionary() {
-        // Test that print_schema() runs without error
-        print_schema();
+        assert_eq!(SCHEMA_FIELDS.len(), 57);
+        for top in [
+            "cpu.total_load_pct",
+            "hexagon_npu.active_processes[]",
+            "events[]",
+        ] {
+            assert!(SCHEMA_FIELDS.iter().any(|f| f.field == top), "{top}");
+        }
     }
 
     #[test]

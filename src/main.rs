@@ -10,16 +10,18 @@ use crossterm::{
 };
 use ratatui::{backend::CrosstermBackend, Terminal};
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use sysinfo::System;
+
+use edgetop_core::cli::{parse_args, run_cli_mode, CliAction, CliOptions};
+use edgetop_core::stream::{run_stream, StreamOptions};
+use edgetop_core::EdgePlatform;
 
 use ventop_ai::action_brain::*;
 use ventop_ai::hardware::*;
 use ventop_ai::hexagon::*;
-use ventop_ai::mcp::{run_mcp_http_server, run_mcp_stdio};
-use ventop_ai::snapshot::{
-    print_json_snapshot, print_oneshot_snapshot, print_schema, stream_json_snapshots, StreamOptions,
-};
+use ventop_ai::platform::{VentunoPlatform, METADATA};
 use ventop_ai::sysinfo_ext::{get_top_processes, ProcessSortMode};
 use ventop_ai::ui::{render_ui, UiState};
 
@@ -88,6 +90,14 @@ fn print_help() {
     println!("    * Event markers (--mark-file) are injected directly into the snapshot's top-level .marker field, while process starts/exits appear in .events[].");
 }
 
+/// Set by SIGINT/SIGTERM: the stream loop stops and `--summary` is still printed.
+static TERMINATING: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+extern "C" fn sig_handler(_: libc::c_int) {
+    TERMINATING.store(true, Ordering::SeqCst);
+}
+
 fn main() -> Result<()> {
     // Install panic hook to restore terminal
     let default_hook = std::panic::take_hook();
@@ -101,271 +111,112 @@ fn main() -> Result<()> {
     }));
 
     let args: Vec<String> = std::env::args().collect();
-    let mut tracked_procs: Vec<String> = Vec::new();
-    let mut stream_ms: Option<u64> = None;
-    let mut watch_secs: Option<u64> = None;
-    let mut duration_secs: Option<u64> = None;
-    let mut summary_mode = false;
-    let mut active_threshold_pct: f32 = 50.0;
-    let mut mark_file: Option<String> = None;
-    let mut json_mode = false;
-    let mut oneshot_mode = false;
-    let mut include_threads = false;
-    let mut calibrate_idle = false;
-    let mut explicit_idle_baseline = false;
-    let mut mcp_stdio = false;
-    let mut mcp_listen: Option<String> = None;
-
-    let mut i = 1;
-    while i < args.len() {
-        match args[i].as_str() {
-            "-h" | "--help" => {
-                print_help();
-                return Ok(());
-            }
-            "-v" | "--version" => {
-                println!("ventop-ai {}", env!("CARGO_PKG_VERSION"));
-                return Ok(());
-            }
-            "--schema" => {
-                print_schema();
-                return Ok(());
-            }
-            "-j" | "--json" => {
-                json_mode = true;
-            }
-            "-1" | "--oneshot" | "--snapshot" => {
-                oneshot_mode = true;
-            }
-            "-t" | "--threads" => {
-                include_threads = true;
-            }
-            "--summary" => {
-                summary_mode = true;
-            }
-            "--mcp" => {
-                mcp_stdio = true;
-            }
-            "--mcp-port" => {
-                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    match args[i].parse::<u16>() {
-                        Ok(port) => mcp_listen = Some(format!("0.0.0.0:{}", port)),
-                        Err(_) => {
-                            eprintln!("error: invalid value '{}' for '{}'", args[i], args[i - 1]);
-                            eprintln!("For more information, try '--help'");
-                            std::process::exit(2);
-                        }
-                    }
-                } else {
-                    eprintln!("error: option requires an argument: '{}'", args[i]);
-                    eprintln!("For more information, try '--help'");
-                    std::process::exit(2);
-                }
-            }
-            "--mcp-listen" => {
-                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    mcp_listen = Some(args[i].clone());
-                } else {
-                    eprintln!("error: option requires an argument: '{}'", args[i]);
-                    eprintln!("For more information, try '--help'");
-                    std::process::exit(2);
-                }
-            }
-            "-d" | "--duration" => {
-                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    match args[i].parse::<u64>() {
-                        Ok(d) => duration_secs = Some(d),
-                        Err(_) => {
-                            eprintln!("error: invalid value '{}' for '{}'", args[i], args[i - 1]);
-                            eprintln!("For more information, try '--help'");
-                            std::process::exit(2);
-                        }
-                    }
-                } else {
-                    eprintln!("error: option requires an argument: '{}'", args[i]);
-                    eprintln!("For more information, try '--help'");
-                    std::process::exit(2);
-                }
-            }
-            "--active-threshold-pct" => {
-                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    match args[i].parse::<f32>() {
-                        Ok(val) => active_threshold_pct = val,
-                        Err(_) => {
-                            eprintln!("error: invalid value '{}' for '{}'", args[i], args[i - 1]);
-                            eprintln!("For more information, try '--help'");
-                            std::process::exit(2);
-                        }
-                    }
-                } else {
-                    eprintln!("error: option requires an argument: '{}'", args[i]);
-                    eprintln!("For more information, try '--help'");
-                    std::process::exit(2);
-                }
-            }
-            "--calibrate-idle" => {
-                calibrate_idle = true;
-            }
-            "--idle-baseline-w" => {
-                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    match args[i].parse::<f64>() {
-                        Ok(w) => {
-                            set_idle_baseline_watts(w);
-                            explicit_idle_baseline = true;
-                        }
-                        Err(_) => {
-                            eprintln!("error: invalid value '{}' for '{}'", args[i], args[i - 1]);
-                            eprintln!("For more information, try '--help'");
-                            std::process::exit(2);
-                        }
-                    }
-                } else {
-                    eprintln!("error: option requires an argument: '{}'", args[i]);
-                    eprintln!("For more information, try '--help'");
-                    std::process::exit(2);
-                }
-            }
-            "--mark-file" => {
-                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    mark_file = Some(args[i].clone());
-                } else {
-                    eprintln!("error: option requires an argument: '{}'", args[i]);
-                    eprintln!("For more information, try '--help'");
-                    std::process::exit(2);
-                }
-            }
-            "-s" | "--stream" => {
-                let ms = if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    match args[i].parse::<u64>() {
-                        Ok(val) => val,
-                        Err(_) => {
-                            eprintln!("error: invalid value '{}' for '{}'", args[i], args[i - 1]);
-                            eprintln!("For more information, try '--help'");
-                            std::process::exit(2);
-                        }
-                    }
-                } else {
-                    200
-                };
-                stream_ms = Some(ms);
-            }
-            "-w" | "--watch" => {
-                let secs = if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    match args[i].parse::<u64>() {
-                        Ok(val) => val,
-                        Err(_) => {
-                            eprintln!("error: invalid value '{}' for '{}'", args[i], args[i - 1]);
-                            eprintln!("For more information, try '--help'");
-                            std::process::exit(2);
-                        }
-                    }
-                } else {
-                    1
-                };
-                watch_secs = Some(secs);
-            }
-            "-p" | "--proc" => {
-                if i + 1 < args.len() && !args[i + 1].starts_with('-') {
-                    i += 1;
-                    for name in args[i].split(',') {
-                        let trimmed = name.trim().to_string();
-                        if !trimmed.is_empty() {
-                            tracked_procs.push(trimmed);
-                        }
-                    }
-                } else {
-                    eprintln!("error: option requires an argument: '{}'", args[i]);
-                    eprintln!("For more information, try '--help'");
-                    std::process::exit(2);
-                }
-            }
-            arg if arg.starts_with('-') => {
-                eprintln!("error: unrecognized option '{}'", arg);
-                eprintln!("For more information, try '--help'");
-                std::process::exit(2);
-            }
-            unknown => {
-                eprintln!("error: unexpected argument '{}'", unknown);
-                eprintln!("For more information, try '--help'");
-                std::process::exit(2);
-            }
+    let action = match parse_args(args.iter(), &METADATA) {
+        Ok(action) => action,
+        Err(err) => {
+            eprintln!("{}", err);
+            eprintln!("For more information, try '--help'");
+            std::process::exit(2);
         }
-        i += 1;
-    }
+    };
+    // The HTTP MCP SSE stream ticks every second unless --stream/--watch sets an interval.
+    let explicit_interval = args
+        .iter()
+        .skip(1)
+        .any(|a| matches!(a.as_str(), "-s" | "--stream" | "-w" | "--watch"));
 
-    if calibrate_idle && !explicit_idle_baseline {
-        match calibrate_idle_baseline(3, Duration::from_millis(200)) {
-            Some(w) => {
-                eprintln!("[ventop-ai] Calibrated idle power baseline: {:.2} W", w);
+    match action {
+        CliAction::PrintHelp => {
+            print_help();
+            Ok(())
+        }
+        CliAction::Stream(opts) => run_stream_mode(opts),
+        CliAction::RunTui(opts) => {
+            let mut platform = VentunoPlatform::new(Vec::new(), false);
+            if opts.calibrate_idle {
+                platform.calibrate_idle_baseline();
+            } else if let Some(w) = opts.idle_baseline_w {
+                platform.set_idle_baseline_w(w);
             }
-            None => {
-                eprintln!(
-                    "[ventop-ai] Hardware power monitor unavailable; using default baseline ({:.1} W)",
-                    get_idle_baseline_watts()
-                );
+            run_tui()
+        }
+        CliAction::Json(ref opts) | CliAction::Oneshot(ref opts) => {
+            let mut platform =
+                VentunoPlatform::new(opts.tracked_processes.clone(), opts.include_threads)
+                    .with_oneshot_window();
+            run_cli_mode(&mut platform, action)?;
+            Ok(())
+        }
+        CliAction::McpHttp(addr, mut opts) => {
+            if !explicit_interval {
+                opts.interval_ms = 1000;
             }
+            let mut platform =
+                VentunoPlatform::new(opts.tracked_processes.clone(), opts.include_threads);
+            run_cli_mode(&mut platform, CliAction::McpHttp(addr, opts))?;
+            Ok(())
+        }
+        other => {
+            let opts = match &other {
+                CliAction::McpStdio(o) => (o.tracked_processes.clone(), o.include_threads),
+                _ => (Vec::new(), false),
+            };
+            let mut platform = VentunoPlatform::new(opts.0, opts.1);
+            run_cli_mode(&mut platform, other)?;
+            Ok(())
         }
     }
+}
 
-    if mcp_stdio || mcp_listen.is_some() {
-        let ms = stream_ms.unwrap_or_else(|| watch_secs.map(|s| s * 1000).unwrap_or(1000));
-        let opts = StreamOptions {
-            interval_ms: ms,
-            tracked_patterns: tracked_procs,
-            include_threads,
-            duration_secs,
-            summary: summary_mode,
-            mark_file,
-            active_threshold_pct,
-        };
-        if let Some(addr) = mcp_listen {
-            run_mcp_http_server(&addr, &opts)?;
-        } else {
-            run_mcp_stdio(&opts);
-        }
-        return Ok(());
+/// NDJSON stream (`--stream`, `--watch`, `--summary`, `--duration`, `--mark-file`).
+///
+/// Runs edgetop-core's stream loop with a SIGINT/SIGTERM flag, so Ctrl-C ends the run and the
+/// `--summary` report is still printed.
+fn run_stream_mode(opts: CliOptions) -> Result<()> {
+    TERMINATING.store(false, Ordering::SeqCst);
+    #[cfg(unix)]
+    // SAFETY: Registering a C-ABI signal handler for SIGINT and SIGTERM.
+    // The signal handler `sig_handler` only performs an atomic store (SeqCst)
+    // to static `TERMINATING`, which is strictly async-signal-safe.
+    unsafe {
+        libc::signal(libc::SIGINT, sig_handler as *const () as libc::sighandler_t);
+        libc::signal(
+            libc::SIGTERM,
+            sig_handler as *const () as libc::sighandler_t,
+        );
     }
 
-    if json_mode {
-        print_json_snapshot(&tracked_procs, include_threads);
-        return Ok(());
+    let mut platform = VentunoPlatform::new(opts.tracked_processes.clone(), opts.include_threads);
+    if opts.calibrate_idle {
+        platform.calibrate_idle_baseline();
+    } else if let Some(w) = opts.idle_baseline_w {
+        platform.set_idle_baseline_w(w);
     }
-
-    if oneshot_mode {
-        print_oneshot_snapshot(&tracked_procs, include_threads);
-        return Ok(());
+    let stream_opts = StreamOptions {
+        interval_ms: opts.interval_ms,
+        tracked_patterns: opts.tracked_processes.clone(),
+        include_threads: opts.include_threads,
+        duration_secs: opts.duration_secs,
+        summary: opts.summary,
+        mark_file: opts.mark_file.clone(),
+        active_threshold_pct: opts.active_threshold_pct,
+    };
+    let start = Instant::now();
+    let stdout = io::stdout();
+    let accumulator = run_stream(&mut platform, &stream_opts, stdout.lock(), || {
+        TERMINATING.load(Ordering::SeqCst)
+    });
+    if opts.summary {
+        print!(
+            "{}",
+            accumulator.format_report(
+                platform.metadata(),
+                opts.active_threshold_pct,
+                start.elapsed().as_secs_f64(),
+            )
+        );
     }
-
-    if stream_ms.is_some()
-        || watch_secs.is_some()
-        || summary_mode
-        || duration_secs.is_some()
-        || mark_file.is_some()
-    {
-        let ms = stream_ms.unwrap_or_else(|| watch_secs.map(|s| s * 1000).unwrap_or(200));
-        let opts = StreamOptions {
-            interval_ms: ms,
-            tracked_patterns: tracked_procs,
-            include_threads,
-            duration_secs,
-            summary: summary_mode,
-            mark_file,
-            active_threshold_pct,
-        };
-        stream_json_snapshots(opts);
-        return Ok(());
-    }
-
-    // Launch interactive TUI
-    run_tui()
+    Ok(())
 }
 
 fn run_tui() -> Result<()> {

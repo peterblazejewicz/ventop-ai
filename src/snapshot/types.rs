@@ -4,12 +4,12 @@
 use serde::Serialize;
 
 use crate::action_brain::ActionBrainSnapshot;
+use crate::diagnostics::AiDiagnostics;
 use crate::hardware::{
     AdrenoGpuMetrics, CpuCluster, HardwarePowerFan, MemoryTransferMetrics, NetworkSnapshot,
     PlatformRunFacts, StorageSnapshot, VentunoThermals,
 };
 use crate::hexagon::HexagonNpuSnapshot;
-use crate::mcp::AiDiagnostics;
 use crate::sysinfo_ext::{ProcessAffinityProfile, ZramInfo};
 
 #[derive(Debug, Clone, Serialize)]
@@ -92,55 +92,6 @@ pub struct StatsSnapshot {
     pub load_avg_1m: f64,
     pub load_avg_5m: f64,
     pub load_avg_15m: f64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct StatSummary<T> {
-    pub min: T,
-    pub median: T,
-    pub p90: T,
-    pub max: T,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NpuPhase {
-    Idle,
-    PromptProcessing,
-    TokenGeneration,
-    OtherActive,
-}
-
-impl NpuPhase {
-    pub fn from_activity_status(status: &str) -> Self {
-        if status.contains("Prompt") {
-            NpuPhase::PromptProcessing
-        } else if status.contains("Token Generation") || status.contains("Generating") {
-            NpuPhase::TokenGeneration
-        } else if status.starts_with("Idle") {
-            NpuPhase::Idle
-        } else {
-            NpuPhase::OtherActive
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct SampleTelemetry {
-    pub interval_secs: f64,
-    pub power_w: Option<f64>,
-    pub phase: NpuPhase,
-    pub is_heuristic: bool,
-    pub prompt_tokens_processed: u32,
-    pub tokens_decoded: u32,
-    pub completed_task_tokens: Option<u32>,
-    pub cpu_big: f32,
-    pub cpu_little: f32,
-}
-
-#[derive(Debug, Clone)]
-pub struct MarkerRecord {
-    pub label: String,
-    pub sample_idx: usize,
 }
 
 pub type ProcessSnapshot = ProcessAffinityProfile;

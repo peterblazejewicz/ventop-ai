@@ -18,7 +18,7 @@ use ventop_ai::hexagon::{
     read_glink_interrupt_count, scan_fastrpc_processes,
 };
 use ventop_ai::snapshot::{
-    collect_snapshot_continuous, compute_cpu_pct_from_stats, reset_prev_cpu_stats, SummaryTracker,
+    collect_snapshot_continuous, compute_cpu_pct_from_stats, reset_prev_cpu_stats,
 };
 use ventop_ai::sysinfo_ext::CpuStats;
 
@@ -516,12 +516,12 @@ fn test_suite4_high_board_power_without_npu_client() {
     assert_eq!(hex.activity_status, "Idle");
     assert_eq!(hex.power_above_idle_w, 7.2);
 
-    // Verify SummaryTracker records 0 active NPU samples despite high power
-    let mut tracker = SummaryTracker::default();
+    // The --summary sample counts no NPU activity despite high power
     let sys = sysinfo::System::new();
     let snap = collect_snapshot_continuous(&sys, &[], false);
-    tracker.record_sample(&snap, 50.0);
-    assert_eq!(tracker.npu_active_samples, 0);
+    let platform = ventop_ai::platform::VentunoPlatform::new(Vec::new(), false);
+    let sample = edgetop_core::EdgePlatform::extract_summary_sample(&platform, &snap, 50.0);
+    assert!(!sample.accelerator_active);
 
     // CLI assertion: output JSON reports "Idle" status
     #[cfg(not(target_arch = "aarch64"))]

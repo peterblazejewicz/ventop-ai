@@ -3,11 +3,12 @@
 // Portions Copyright (c) 2026 Piotr Błażejewicz and contributors (MIT)
 
 pub mod action_brain;
+pub mod diagnostics;
 /// Cached sysfs/procfs reads: shared with the other edge monitors.
 pub use edgetop_core::file_cache;
 pub mod hardware;
 pub mod hexagon;
-pub mod mcp;
+pub mod platform;
 pub mod snapshot;
 pub mod sysinfo_ext;
 pub mod ui;
