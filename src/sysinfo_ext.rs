@@ -584,6 +584,18 @@ pub fn process_matches_patterns(process: &Process, patterns: &[String], current_
     matched && !is_secondary_thread(pid_u32)
 }
 
+/// Order of tracked processes: highest CPU first, then largest RSS, then lowest pid.
+///
+/// The tie-breaks matter on an idle board, where every match is at 0 % CPU: without them the
+/// order (and the process the `--summary` report names) followed `HashMap` iteration order,
+/// which changes from run to run.
+pub fn busiest_first(a: &ProcessAffinityProfile, b: &ProcessAffinityProfile) -> std::cmp::Ordering {
+    b.cpu_pct
+        .total_cmp(&a.cpu_pct)
+        .then(b.rss_bytes.cmp(&a.rss_bytes))
+        .then(a.pid.cmp(&b.pid))
+}
+
 pub fn get_tracked_processes_with_predicate_opts<F>(
     sys: &System,
     patterns: &[String],
@@ -665,11 +677,7 @@ where
         }
     }
 
-    profiles.sort_by(|a, b| {
-        b.cpu_pct
-            .partial_cmp(&a.cpu_pct)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    profiles.sort_by(busiest_first);
     profiles
 }
 
@@ -720,6 +728,53 @@ mod tests {
         assert!(!is_ventuno_big_core(5));
         assert!(!is_ventuno_big_core(6));
         assert!(!is_ventuno_big_core(7));
+    }
+
+    fn profile(pid: u32, name: &str, cpu_pct: f32, rss_mb: u64) -> ProcessAffinityProfile {
+        ProcessAffinityProfile {
+            pid,
+            name: name.to_string(),
+            cmdline: String::new(),
+            cpu_pct,
+            big_cores_cpu_pct: 0.0,
+            little_cores_cpu_pct: 0.0,
+            rss_bytes: rss_mb * 1024 * 1024,
+            rss_mb,
+            thread_count: 1,
+            little_cores_count: 0,
+            big_cores_count: 0,
+            core_distribution: HashMap::new(),
+            threads: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn test_busiest_first_breaks_ties_by_rss_then_pid() {
+        let names = |mut v: Vec<ProcessAffinityProfile>| {
+            v.sort_by(busiest_first);
+            v.into_iter().map(|p| p.name).collect::<Vec<_>>()
+        };
+        // Idle: both at 0 %, in either input order the larger process comes first.
+        let shell = profile(2535, "gnome-shell", 0.0, 264);
+        let cal = profile(2897, "gnome-shell-cal", 0.0, 20);
+        assert_eq!(
+            names(vec![cal.clone(), shell.clone()]),
+            ["gnome-shell", "gnome-shell-cal"]
+        );
+        assert_eq!(
+            names(vec![shell.clone(), cal.clone()]),
+            ["gnome-shell", "gnome-shell-cal"]
+        );
+        // CPU decides first.
+        let busy_cal = profile(2897, "gnome-shell-cal", 0.5, 20);
+        assert_eq!(
+            names(vec![shell.clone(), busy_cal]),
+            ["gnome-shell-cal", "gnome-shell"]
+        );
+        // Same CPU and RSS: lower pid first.
+        let a = profile(10, "a", 1.0, 5);
+        let b = profile(9, "b", 1.0, 5);
+        assert_eq!(names(vec![a, b]), ["b", "a"]);
     }
 
     #[test]

@@ -140,10 +140,11 @@ impl EdgePlatform for VentunoPlatform {
             }
         }
 
-        let busiest = s
-            .tracked_processes
-            .as_ref()
-            .and_then(|procs| procs.iter().max_by(|a, b| a.cpu_pct.total_cmp(&b.cpu_pct)));
+        let busiest = s.tracked_processes.as_ref().and_then(|procs| {
+            procs
+                .iter()
+                .min_by(|a, b| crate::sysinfo_ext::busiest_first(a, b))
+        });
         let net_rx: f64 = s
             .network
             .interfaces
