@@ -14,6 +14,7 @@ categories = ["command-line-utilities", "embedded"]
 exclude = [".agents/"]
 
 [dependencies]
+edgetop-core = { path = "../edgetop-core" }
 ratatui = "0.28"
 crossterm = "0.28"
 sysinfo = { version = "0.32", default-features = false, features = ["system"] }

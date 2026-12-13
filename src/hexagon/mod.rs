@@ -4,7 +4,8 @@
 pub mod dmabuf;
 pub mod fastrpc;
 pub mod glink;
-pub mod inference;
+/// llama-server slot and argument parsing: shared with the other edge monitors.
+pub use edgetop_core::inference;
 pub mod thermals;
 
 pub use dmabuf::{parse_cdsp_dma_buf_from_str, parse_cdsp_dma_buf_mb};
