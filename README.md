@@ -5,9 +5,9 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Arduino%20Ventuno%20Q-00878F?logo=arduino)](https://www.arduino.cc/)
 [![Target](https://img.shields.io/badge/Target-aarch64--unknown--linux--gnu-blue)]()
-[![Overhead](https://img.shields.io/badge/CPU%20Overhead-%3C0.5%25-brightgreen)]()
+[![Overhead](https://img.shields.io/badge/CPU%20Overhead-%3C0.5%25%20of%208%20cores-brightgreen)](#6-measured-overhead-across-versions)
 [![License](https://img.shields.io/badge/License-MIT%20AND%20BSD--3--Clause-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-73%20passed-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-62%20passed-brightgreen)]()
 [![Rust](https://img.shields.io/badge/Rust-1.88%2B%20%282021%20Edition%29-orange)]()
 
 Low-overhead system monitor and Hexagon NPU telemetry daemon engineered specifically for the **Arduino Ventuno Q** single-board computer (Qualcomm Snapdragon QCS8275 SoC + STM32H5F5 MCU).
@@ -25,7 +25,7 @@ Provides an interactive terminal dashboard (TUI) for system operators and struct
 > [!TIP]
 > **Privileged vs. Unprivileged Execution**:
 > `ventop-ai` runs unprivileged for CPU, GPU devfreq, power, fans, thermals, CAN, and serial monitoring. 
-> To enable exact kernel **DMA-BUF VRAM accounting** (`/sys/kernel/debug/...`) and inspect processes owned by other users, run with `sudo` (e.g. `sudo ventop-ai`), or see [Section 7](#7-permissions--on-target-setup) for non-root configuration.
+> To enable exact kernel **DMA-BUF VRAM accounting** (`/sys/kernel/debug/...`) and inspect processes owned by other users, run with `sudo` (e.g. `sudo ventop-ai`), or see [Section 8](#8-permissions--on-target-setup) for non-root configuration.
 
 ```bash
 # Launch interactive terminal UI (TUI) dashboard (add `sudo` for full kernel DMA-BUF VRAM)
@@ -228,7 +228,54 @@ Automated pipelines and AI agents can invoke `ventop-ai --schema` to inspect the
 
 ---
 
-## 6. Build, Testing & Cross-Compilation Runbook
+## 6. Measured Overhead Across Versions
+
+CPU time that ventop-ai itself uses on an Arduino Ventuno Q (QCS8275, 4 big Cortex-A78C + 4 little
+Cortex-A55 cores, kernel 6.8.0-1090-qcom, idle GNOME desktop). Every version was measured in one
+session on 2026-12-13 (16:48-16:56 CEST) with the same harness, [`docs/experiments/tools/bench.py --quick`](docs/experiments/tools/bench.py),
+on both boards, one ventop-ai process at a time, the boards in opposite version order.
+Values are `ventuno-one / ventuno-two`. 0.5.1 is the release candidate (`8a38053`).
+
+| Mode | 0.4.0 | 0.4.1 | 0.5.0 | 0.5.1 |
+|---|---:|---:|---:|---:|
+| `--stream 1000`: CPU ms per tick | 41.2 / 34.9 | 12.6 / 12.8 | 12.3 / 12.2 | 12.7 / 13.1 |
+| `--stream 200`: % of one core | 6.4 / 9.5 | 2.6 / 2.5 | 2.5 / 2.6 | 2.6 / 2.6 |
+| `--stream 1000 --proc gnome-shell`: CPU ms per tick | 144 / 140 | 29.5 / 30.8 | 30.2 / 29.9 | 18.0 / 18.0 |
+| `--stream 1000 --proc gnome-shell`: open fds | 881 | 80-81 | 80-81 | 80-81 |
+| TUI (160x48): % of one core | 10.0 / 10.2 | 5.5 / 5.4 | 5.3 / 5.5 | 3.2 / 3.2 |
+| TUI: open fds | 894-898 | 887 | 885-893 | 461-462 |
+| `--json` one-shot: CPU ms, median of 10 | 112 / 113 | 131 / 115 | 113 / 148 | 114 / 115 |
+| MCP `get_telemetry_snapshot`: text bytes | 7,554 | 5,343-5,348 | 5,327-5,340 | 5,371-5,379 |
+
+- **Share of the board**: at 0.5.1, `--stream 1000` uses 1.3 % of one core, which is 0.16 % of the 8 cores;
+  `--stream 200` 0.32 %, `--proc` at 1 s 0.23 %, the TUI 0.40 %.
+- **`--json` one-shot** takes about 390 ms wall time in every version: it measures CPU load over a 250 ms
+  window (since 0.4.1; 0.4.0 reported averages since boot).
+- **MCP latency depends on the core** the scheduler picks, so it is measured pinned (`taskset`):
+
+| MCP, server time (median) | 0.4.0 | 0.4.1 | 0.5.0 | 0.5.1 |
+|---|---:|---:|---:|---:|
+| `get_ai_diagnostics`, big core 0 | 34.3 ms | 15.8-16.2 ms | 14.1-15.0 ms | 13.0-14.1 ms |
+| `get_ai_diagnostics`, little core 5 | 82-84 ms | 46-48 ms | 42.9-48.7 ms | 47.1-49.2 ms |
+| `get_telemetry_snapshot`, big core 0 | 4.0-4.1 ms | 2.4-2.6 ms | 2.7 ms | 2.7-2.8 ms |
+
+  0.4.0 and 0.4.1 were pinned in the 2026-12-13 night session, 0.5.0 and 0.5.1 in the afternoon session
+  (ventuno-one, 2 rounds each).
+
+- **`--summary` memory** (RSS growth at `--stream 500`, no markers, 30 min): 0.4.1 +20 kB/min, 0.5.0
+  +64 kB/min, 0.5.1 +19 kB/min. The summary keeps every value for exact percentiles, so it grows by
+  about 160 bytes per tick for as long as it runs. Without `--summary` nothing is kept.
+- **Older numbers**: the 0.4.0 CHANGELOG gave 1.95 % of one core for 1 Hz streaming; with this harness
+  0.4.0 measures 3.5-4.1 % (`--stream 1000`, 35-41 ms per tick).
+
+What changed, version by version: [CHANGELOG.md](CHANGELOG.md). Step-by-step logs:
+`docs/experiments/2026-12-13-board-overhead-ledger.md` (0.4.0 -> 0.4.1),
+`docs/experiments/2026-12-13-edgetop-core-integration.md` (0.5.0),
+`docs/experiments/2026-12-13-soak-and-proc.md` (0.5.1 and this table).
+
+---
+
+## 7. Build, Testing & Cross-Compilation Runbook
 
 `ventop-ai` is built using the standard Rust toolchain (Rust 1.88+). It depends on the shared [edgetop-core](https://github.com/peterblazejewicz/edgetop-core) library by path, so clone it next to this repository first:
 
@@ -256,7 +303,7 @@ cargo build --target aarch64-unknown-linux-gnu --release
 ```
 
 Resulting binary:
-- `target/aarch64-unknown-linux-gnu/release/ventop-ai` (~1.2 MB stripped)
+- `target/aarch64-unknown-linux-gnu/release/ventop-ai` (about 1.6 MB, stripped; the release archive is about 0.8 MB)
 
 ### Running Tests from Windows PowerShell
 ```powershell
@@ -286,7 +333,7 @@ To validate execution across diverse kernel versions and device-tree configurati
 
 ---
 
-## 7. Permissions & On-Target Setup
+## 8. Permissions & On-Target Setup
 
 `ventop-ai` runs unprivileged by default, falling back gracefully to alternate discovery paths when elevated interfaces are restricted.
 
@@ -330,13 +377,13 @@ Alternatively, run `sudo ventop-ai` when performing dedicated VRAM benchmarking 
 
 ---
 
-## 8. Contributing
+## 9. Contributing
 
 Contributions are welcome! Please review [CONTRIBUTING.md](CONTRIBUTING.md) for details on our `inbound = outbound` MIT licensing policy, coding standards (such as zero-allocation sysfs file descriptor caching via `FileCache`), and PR checklists.
 
 ---
 
-## 9. License, Prior Art & Acknowledgments
+## 10. License, Prior Art & Acknowledgments
 
 `ventop-ai` is open-source software released under a composite `MIT AND BSD-3-Clause` license structure (MIT License for original work, BSD 3-Clause for ported prior-art portions).
 

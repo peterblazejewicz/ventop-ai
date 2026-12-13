@@ -2,7 +2,7 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
-## [0.5.1] - Unreleased
+## [0.5.1] - 2026-12-13
 
 ### Fixed
 - **`--summary` memory (edgetop-core 0.3.0)**: the summary kept a 288-byte copy of every sample (and the
@@ -23,6 +23,11 @@ All notable changes to `ventop-ai` are documented in this file.
   Start-up costs 3-6 ms more CPU. The minimum Rust version is now 1.88.
 - **`--proc` pid scan**: the 5 s re-check of every pid reads only `comm` (an exec changes it) instead
   of comm, the exe link and cmdline: about 1 ms CPU less per tick.
+
+### Documentation
+- **README section 6, "Measured Overhead Across Versions"**: 0.4.0, 0.4.1, 0.5.0 and 0.5.1 measured in
+  one session on both boards with the same harness (stream, `--proc`, TUI, one-shot, MCP pinned per core
+  type, `--summary` memory). The tests badge said 73; there are 62. The binary is about 1.6 MB, not 1.2 MB.
 
 ## [0.5.0] - 2026-12-13
 
