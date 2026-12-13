@@ -21,6 +21,9 @@ Log: `docs/experiments/2026-12-13-edgetop-core-integration.md`.
 ### Kept from 0.4.1
 - `--json`/`--oneshot` measure CPU % over a 250 ms window; Ctrl-C/SIGTERM ends `--stream` and still prints `--summary`; MCP requests keep the `--proc` patterns; the SSE stream ticks every 1000 ms unless `--stream`/`--watch` is given; `get_ai_diagnostics` sends `soc` and `headline_metrics`; raw thermal zones only with `include_raw_thermals=true`.
 
+### Security
+- **serde_json 1.0.154 -> 1.0.157** (RUSTSEC-2026-0649, -0650, -0659) and serde 1.0.229 -> 1.0.230 in `Cargo.lock`; `cargo deny check` is clean.
+
 ### Fixed (found while checking on the boards)
 - **MCP snapshot printed f32 values with every digit** (`63.8` as `63.79999923706055`, about 100 bytes more per snapshot) after the move to the library's payload hook.
 - **`--summary` memory grew 5x faster than in 0.4.1** (+111 kB/min at `--stream 500`, 0.4.1: +20 kB/min): edgetop-core 0.2.0 stored a full copy of each sample, strings included. 0.2.1 leaves the strings out (about half, by size); the rest of the difference is a known follow-up. Without `--summary` nothing is stored.
