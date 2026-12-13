@@ -307,7 +307,7 @@ fn sample_snapshot_for_mcp(sys: &mut System, opts: &StreamOptions) -> VentopSnap
     sys.refresh_cpu_usage();
     sys.refresh_memory();
     if !opts.tracked_patterns.is_empty() {
-        crate::sysinfo_ext::refresh_tracked_processes(sys);
+        crate::sysinfo_ext::refresh_tracked_processes(sys, &opts.tracked_patterns);
     }
     collect_snapshot_continuous(sys, &opts.tracked_patterns, opts.include_threads)
 }

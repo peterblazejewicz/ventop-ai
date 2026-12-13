@@ -92,7 +92,7 @@ pub fn collect_snapshot(
     include_threads: bool,
 ) -> VentopSnapshot {
     if !tracked_patterns.is_empty() {
-        crate::sysinfo_ext::refresh_tracked_processes(sys);
+        crate::sysinfo_ext::refresh_tracked_processes(sys, tracked_patterns);
     }
     sys.refresh_cpu_usage();
     // Keep the first /proc/stat sample: user/system/idle % are then measured over the window,
@@ -105,7 +105,7 @@ pub fn collect_snapshot(
     sys.refresh_cpu_usage();
     sys.refresh_memory();
     if !tracked_patterns.is_empty() {
-        crate::sysinfo_ext::refresh_tracked_processes(sys);
+        crate::sysinfo_ext::refresh_tracked_processes(sys, tracked_patterns);
     }
 
     build_snapshot_internal(sys, tracked_patterns, include_threads)
@@ -754,7 +754,7 @@ pub fn stream_json_snapshots(opts: StreamOptions) {
 
     let mut sys = System::new();
     if !opts.tracked_patterns.is_empty() {
-        crate::sysinfo_ext::refresh_tracked_processes(&mut sys);
+        crate::sysinfo_ext::refresh_tracked_processes(&mut sys, &opts.tracked_patterns);
     }
     sys.refresh_cpu_all();
     sys.refresh_memory();
@@ -790,7 +790,7 @@ pub fn stream_json_snapshots(opts: StreamOptions) {
         sys.refresh_cpu_all();
         sys.refresh_memory();
         if !opts.tracked_patterns.is_empty() {
-            crate::sysinfo_ext::refresh_tracked_processes(&mut sys);
+            crate::sysinfo_ext::refresh_tracked_processes(&mut sys, &opts.tracked_patterns);
         }
 
         let mut snapshot =

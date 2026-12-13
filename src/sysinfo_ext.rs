@@ -5,6 +5,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use sysinfo::{Process, System};
 
 // Global cache for UID to username mappings
@@ -405,17 +406,115 @@ pub fn is_secondary_thread(pid: u32) -> bool {
     false
 }
 
-/// Refresh only the process fields that `--proc` tracking reads (name, exe, argv, CPU, RSS).
-/// Avoids the default refresh kind, which also reads `/proc/<pid>/io` for every process.
-pub fn refresh_tracked_processes(sys: &mut System) {
+/// Fields that `--proc` tracking reads (name, exe, argv, CPU, RSS).
+fn tracked_refresh_kind() -> sysinfo::ProcessRefreshKind {
+    sysinfo::ProcessRefreshKind::new()
+        .with_cpu()
+        .with_memory()
+        .with_exe(sysinfo::UpdateKind::OnlyIfNotSet)
+        .with_cmd(sysinfo::UpdateKind::OnlyIfNotSet)
+}
+
+/// Name pre-filter of the `--proc` scan: pid -> (may match, time of the check).
+struct TrackScan {
+    known: HashMap<u32, (bool, Instant)>,
+    prev_matched: Vec<sysinfo::Pid>,
+}
+
+static TRACK_SCAN: Mutex<Option<TrackScan>> = Mutex::new(None);
+
+/// A pid is name-checked again after this long, so that an `exec` into a tracked binary is seen.
+const TRACK_RECHECK: Duration = Duration::from_secs(5);
+
+/// Cheap superset of [`process_matches_patterns`]: comm, exe basename or argv[0] basename
+/// contains a pattern. `patterns_lower` are lowercase.
+fn pid_may_match(pid: u32, patterns_lower: &[String]) -> bool {
+    let base = |s: &str| -> String {
+        std::path::Path::new(s)
+            .file_name()
+            .map(|f| f.to_string_lossy().to_lowercase())
+            .unwrap_or_default()
+    };
+    let comm = fs::read_to_string(format!("/proc/{}/comm", pid))
+        .map(|c| c.trim().to_lowercase())
+        .unwrap_or_default();
+    let exe = fs::read_link(format!("/proc/{}/exe", pid))
+        .map(|p| base(&p.to_string_lossy()))
+        .unwrap_or_default();
+    let argv0 = fs::read(format!("/proc/{}/cmdline", pid))
+        .ok()
+        .and_then(|b| {
+            b.split(|&c| c == 0)
+                .next()
+                .map(|a| base(&String::from_utf8_lossy(a)))
+        })
+        .unwrap_or_default();
+    patterns_lower.iter().any(|pat| {
+        (!comm.is_empty() && comm.contains(pat.as_str()))
+            || (!exe.is_empty() && exe.contains(pat.as_str()))
+            || (!argv0.is_empty() && argv0.contains(pat.as_str()))
+    })
+}
+
+/// Refresh the processes that `--proc` can track.
+///
+/// A full sysinfo refresh reads every process and every thread (385 processes and 818 tasks on
+/// an idle Ventuno Q desktop) on each tick. Here the pids are listed from `/proc`, name-checked
+/// once (and again after [`TRACK_RECHECK`]), and only the candidates (plus last tick's, so that
+/// exits are seen) are refreshed. [`process_matches_patterns`] still makes the final decision.
+pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
+    if !crate::file_cache::is_default_sysfs_root() || patterns.is_empty() {
+        sys.refresh_processes_specifics(
+            sysinfo::ProcessesToUpdate::All,
+            true,
+            tracked_refresh_kind(),
+        );
+        return;
+    }
+    let patterns_lower: Vec<String> = patterns.iter().map(|p| p.to_lowercase()).collect();
+    let me = std::process::id();
+    let now = Instant::now();
+    let mut guard = TRACK_SCAN.lock().unwrap_or_else(|e| e.into_inner());
+    let scan = guard.get_or_insert_with(|| TrackScan {
+        known: HashMap::new(),
+        prev_matched: Vec::new(),
+    });
+
+    let mut present = std::collections::HashSet::new();
+    let mut matched = Vec::new();
+    if let Ok(entries) = fs::read_dir("/proc") {
+        for entry in entries.flatten() {
+            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
+                continue;
+            };
+            present.insert(pid);
+            let stale = scan.known.get(&pid).map_or(true, |(_, checked)| {
+                now.duration_since(*checked) >= TRACK_RECHECK
+            });
+            if stale {
+                let may = pid != me && pid_may_match(pid, &patterns_lower);
+                scan.known.insert(pid, (may, now));
+            }
+            if scan.known.get(&pid).is_some_and(|(may, _)| *may) {
+                matched.push(sysinfo::Pid::from_u32(pid));
+            }
+        }
+    }
+    scan.known.retain(|pid, _| present.contains(pid));
+
+    let mut to_update = matched.clone();
+    for pid in &scan.prev_matched {
+        if !to_update.contains(pid) {
+            to_update.push(*pid);
+        }
+    }
+    scan.prev_matched = matched;
+    drop(guard);
+
     sys.refresh_processes_specifics(
-        sysinfo::ProcessesToUpdate::All,
+        sysinfo::ProcessesToUpdate::Some(&to_update),
         true,
-        sysinfo::ProcessRefreshKind::new()
-            .with_cpu()
-            .with_memory()
-            .with_exe(sysinfo::UpdateKind::OnlyIfNotSet)
-            .with_cmd(sysinfo::UpdateKind::OnlyIfNotSet),
+        tracked_refresh_kind(),
     );
 }
 
