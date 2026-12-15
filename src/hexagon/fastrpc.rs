@@ -14,9 +14,9 @@ use crate::proc_scan::{
 };
 use crate::sysinfo_ext::get_process_threads_placement_with_predicate_opts;
 use std::collections::HashMap;
+use std::fs;
 #[cfg(unix)]
 use std::fs::File;
-use std::fs;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -104,7 +104,8 @@ fn compute_process_cpu_pct(pid: u32) -> f32 {
                 let rest = &content[after_comm + 1..];
                 let mut fields = rest.split_whitespace();
                 if let (Some(utime_s), Some(stime_s)) = (fields.nth(11), fields.next()) {
-                    if let (Ok(utime), Ok(stime)) = (utime_s.parse::<u64>(), stime_s.parse::<u64>()) {
+                    if let (Ok(utime), Ok(stime)) = (utime_s.parse::<u64>(), stime_s.parse::<u64>())
+                    {
                         let total_ticks = utime + stime;
                         let now = Instant::now();
 
@@ -291,12 +292,8 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
     if is_default_root {
         let sweep = get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client);
         for cand in sweep.fastrpc_candidates {
-            let proc = build_fastrpc_process(
-                cand.pid,
-                cand.name,
-                cand.cmdline,
-                cand.open_fastrpc_nodes,
-            );
+            let proc =
+                build_fastrpc_process(cand.pid, cand.name, cand.cmdline, cand.open_fastrpc_nodes);
             found_map.insert(cand.pid, proc);
         }
         if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
@@ -500,7 +497,12 @@ fn inspect_single_fastrpc_pid(
         return None;
     }
 
-    Some(build_fastrpc_process(pid, name, cmdline, open_fastrpc_nodes))
+    Some(build_fastrpc_process(
+        pid,
+        name,
+        cmdline,
+        open_fastrpc_nodes,
+    ))
 }
 
 #[cfg(test)]

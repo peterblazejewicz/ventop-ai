@@ -52,13 +52,19 @@ fn parse_stat_summary(stat_bytes: &[u8]) -> Option<(char, i32, u32, u32)> {
     let rest = std::str::from_utf8(&stat_bytes[rparen + 1..]).ok()?;
     let mut fields = rest.split_whitespace();
     let state = fields.next()?.chars().next().unwrap_or('U');
-    let nice = fields.nth(15).and_then(|s| s.parse::<i32>().ok()).unwrap_or(0);
+    let nice = fields
+        .nth(15)
+        .and_then(|s| s.parse::<i32>().ok())
+        .unwrap_or(0);
     let num_threads = fields
         .next()
         .and_then(|s| s.parse::<u32>().ok())
         .unwrap_or(1)
         .max(1);
-    let cpu_core = fields.nth(18).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    let cpu_core = fields
+        .nth(18)
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(0);
     Some((state, nice, num_threads, cpu_core))
 }
 
@@ -67,16 +73,14 @@ fn parse_proc_stat(pid: u32) -> ProcStatInfo {
     const STAT_BUF_LEN: usize = 1024;
     let mut buf = [0u8; STAT_BUF_LEN];
     let fallback;
-    let bytes_opt = match crate::proc_scan::read_small_file_stack(
-        std::path::Path::new(&stat_path),
-        &mut buf,
-    ) {
-        Some(b) if b.len() < STAT_BUF_LEN => Some(b),
-        _ => {
-            fallback = fs::read(&stat_path).ok();
-            fallback.as_deref()
-        }
-    };
+    let bytes_opt =
+        match crate::proc_scan::read_small_file_stack(std::path::Path::new(&stat_path), &mut buf) {
+            Some(b) if b.len() < STAT_BUF_LEN => Some(b),
+            _ => {
+                fallback = fs::read(&stat_path).ok();
+                fallback.as_deref()
+            }
+        };
     if let Some(bytes) = bytes_opt {
         if let Some((state, nice, num_threads, cpu_core)) = parse_stat_summary(bytes) {
             return ProcStatInfo {
@@ -325,9 +329,7 @@ fn parse_task_stat_bytes<'a>(
         let raw_name = &stat_bytes[lparen + 1..rparen];
         let decoded = match std::str::from_utf8(raw_name) {
             Ok(s) => std::borrow::Cow::Borrowed(s.trim()),
-            Err(_) => std::borrow::Cow::Owned(
-                String::from_utf8_lossy(raw_name).trim().to_string(),
-            ),
+            Err(_) => std::borrow::Cow::Owned(String::from_utf8_lossy(raw_name).trim().to_string()),
         };
         Some(decoded)
     } else {
@@ -336,9 +338,18 @@ fn parse_task_stat_bytes<'a>(
 
     let rest = std::str::from_utf8(&stat_bytes[rparen + 1..]).ok()?;
     let mut fields = rest.split_whitespace();
-    let utime = fields.nth(11).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
-    let stime = fields.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
-    let cpu_core = fields.nth(23).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    let utime = fields
+        .nth(11)
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+    let stime = fields
+        .next()
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+    let cpu_core = fields
+        .nth(23)
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(0);
     Some((name, utime.saturating_add(stime), cpu_core))
 }
 
@@ -565,11 +576,9 @@ fn read_comm_lower_at_buf<'a>(
     }
     rel[..pid_bytes.len()].copy_from_slice(pid_bytes);
     rel[pid_bytes.len()..pid_bytes.len() + 5].copy_from_slice(b"/comm");
-    let Some(bytes) = crate::proc_scan::read_file_at_stack(
-        proc_dir_fd,
-        &rel[..pid_bytes.len() + 5],
-        buf,
-    ) else {
+    let Some(bytes) =
+        crate::proc_scan::read_file_at_stack(proc_dir_fd, &rel[..pid_bytes.len() + 5], buf)
+    else {
         return std::borrow::Cow::Borrowed("");
     };
     let n = bytes.len();
@@ -669,7 +678,11 @@ pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
                     let comm = match proc_dir_file {
                         Some(ref df) => {
                             use std::os::unix::io::AsRawFd;
-                            read_comm_lower_at_buf(df.as_raw_fd(), pid_str.as_bytes(), &mut comm_buf)
+                            read_comm_lower_at_buf(
+                                df.as_raw_fd(),
+                                pid_str.as_bytes(),
+                                &mut comm_buf,
+                            )
                         }
                         None => std::borrow::Cow::Borrowed(""),
                     };
@@ -690,15 +703,18 @@ pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
                     let comm = match proc_dir_file {
                         Some(ref df) => {
                             use std::os::unix::io::AsRawFd;
-                            read_comm_lower_at_buf(df.as_raw_fd(), pid_str.as_bytes(), &mut comm_buf)
+                            read_comm_lower_at_buf(
+                                df.as_raw_fd(),
+                                pid_str.as_bytes(),
+                                &mut comm_buf,
+                            )
                         }
                         None => std::borrow::Cow::Borrowed(""),
                     };
                     #[cfg(not(unix))]
                     let comm = std::borrow::Cow::Owned(read_comm_lower(pid));
 
-                    let may_match =
-                        pid != me && pid_may_match(pid, comm.as_ref(), &patterns_lower);
+                    let may_match = pid != me && pid_may_match(pid, comm.as_ref(), &patterns_lower);
                     scan.known.insert(
                         pid,
                         KnownPid {
@@ -1038,7 +1054,10 @@ mod tests {
             assert_eq!(ticks, exp_utime + exp_stime);
             assert_eq!(core, exp_core);
             assert!(name.is_some());
-            assert_eq!(parse_task_stat_bytes(bytes, false), Some((None, ticks, core)));
+            assert_eq!(
+                parse_task_stat_bytes(bytes, false),
+                Some((None, ticks, core))
+            );
         }
 
         // Non-UTF8 comm bytes, leading/trailing spaces, and u64::MAX saturation

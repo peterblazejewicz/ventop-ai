@@ -149,7 +149,9 @@ fn accumulate_thermal_reading(
     pmic_max: &mut Option<i32>,
 ) {
     match category {
-        ThermalCategory::CpuGold => *cpu_gold_max = Some(cpu_gold_max.map_or(temp_c, |m| m.max(temp_c))),
+        ThermalCategory::CpuGold => {
+            *cpu_gold_max = Some(cpu_gold_max.map_or(temp_c, |m| m.max(temp_c)))
+        }
         ThermalCategory::CpuSilver => {
             *cpu_silver_max = Some(cpu_silver_max.map_or(temp_c, |m| m.max(temp_c)))
         }

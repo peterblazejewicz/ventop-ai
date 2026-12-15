@@ -306,7 +306,10 @@ pub fn is_big_core(core: u32) -> bool {
         let arr = BIG_CORES.get_or_init(|| {
             let mut res = [false; 32];
             for (idx, val) in res.iter_mut().enumerate() {
-                if idx >= 8 && !std::path::Path::new(&format!("/sys/devices/system/cpu/cpu{}", idx)).exists() {
+                if idx >= 8
+                    && !std::path::Path::new(&format!("/sys/devices/system/cpu/cpu{}", idx))
+                        .exists()
+                {
                     break;
                 }
                 *val = detect_is_big_core_uncached(idx as u32);

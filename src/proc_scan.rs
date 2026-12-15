@@ -15,7 +15,11 @@ use std::time::{Duration, Instant};
 /// Read a procfs/sysfs file relative to an open directory descriptor into a stack buffer,
 /// looping to EOF (retrying `EINTR`). Returns `None` if unreadable or if the file exceeds `buf.len()`.
 #[cfg(unix)]
-pub fn read_file_at_stack<'a>(dir_fd: i32, name_bytes: &[u8], buf: &'a mut [u8]) -> Option<&'a [u8]> {
+pub fn read_file_at_stack<'a>(
+    dir_fd: i32,
+    name_bytes: &[u8],
+    buf: &'a mut [u8],
+) -> Option<&'a [u8]> {
     use std::ffi::CStr;
     if name_bytes.is_empty() || name_bytes.len() >= 128 || name_bytes.contains(&0) {
         return None;
@@ -25,13 +29,7 @@ pub fn read_file_at_stack<'a>(dir_fd: i32, name_bytes: &[u8], buf: &'a mut [u8])
     let c_name = CStr::from_bytes_with_nul(&name_buf[..=name_bytes.len()]).ok()?;
 
     // SAFETY: `dir_fd` is an open directory fd and `c_name` is a NUL-terminated relative path.
-    let fd = unsafe {
-        libc::openat(
-            dir_fd,
-            c_name.as_ptr(),
-            libc::O_RDONLY | libc::O_CLOEXEC,
-        )
-    };
+    let fd = unsafe { libc::openat(dir_fd, c_name.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
     if fd < 0 {
         return None;
     }
@@ -197,10 +195,7 @@ pub fn reset_unified_proc_sweep() {
 ///
 /// Within `UNIFIED_SWEEP_COALESCE_TTL`, concurrent/same-tick callers (`gpu` and `hexagon::fastrpc`)
 /// reuse the same sweep without walking `/proc` twice.
-pub fn get_or_run_unified_sweep<F>(
-    force_refresh: bool,
-    parse_drm_fdinfo: F,
-) -> UnifiedProcSweep
+pub fn get_or_run_unified_sweep<F>(force_refresh: bool, parse_drm_fdinfo: F) -> UnifiedProcSweep
 where
     F: Fn(&str) -> Option<(Option<u64>, u64, u64)>,
 {
@@ -304,7 +299,9 @@ where
                 for entry in entries.flatten() {
                     let fname = entry.file_name();
                     let fname_bytes = fname.as_bytes();
-                    if let Some(target_bytes) = readlink_at_stack(dir_fd, fname_bytes, &mut link_buf) {
+                    if let Some(target_bytes) =
+                        readlink_at_stack(dir_fd, fname_bytes, &mut link_buf)
+                    {
                         if target_bytes.starts_with(b"/dev/dri/card")
                             || target_bytes.starts_with(b"/dev/dri/renderD")
                         {

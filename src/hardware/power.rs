@@ -200,14 +200,14 @@ fn discover_static_hwmon_plan() -> StaticHwmonPlan {
         } else {
             0
         };
-        let power_priority =
-            if dev_name_lower.contains("ina232") || dev_name_lower.contains("ina2") {
-                2
-            } else if dev_name_lower.contains("ina") || dev_name_lower.contains("power") {
-                1
-            } else {
-                0
-            };
+        let power_priority = if dev_name_lower.contains("ina232") || dev_name_lower.contains("ina2")
+        {
+            2
+        } else if dev_name_lower.contains("ina") || dev_name_lower.contains("power") {
+            1
+        } else {
+            0
+        };
 
         if fan_priority == 0 && power_priority == 0 {
             continue;
@@ -366,16 +366,13 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
                 (state.rpm, state.device.clone())
             } else if let Some((cand_idx, ch_idx)) = state.active_channel {
                 // Fast-path only when there is a single fan device at the winning priority (e.g. Ventuno Q's single EMC2305)
-                let single_top_dev = plan
-                    .fan_candidates
-                    .get(cand_idx)
-                    .is_some_and(|c| {
-                        plan.fan_candidates
-                            .iter()
-                            .filter(|o| o.priority >= c.priority)
-                            .count()
-                            == 1
-                    });
+                let single_top_dev = plan.fan_candidates.get(cand_idx).is_some_and(|c| {
+                    plan.fan_candidates
+                        .iter()
+                        .filter(|o| o.priority >= c.priority)
+                        .count()
+                        == 1
+                });
                 if single_top_dev
                     && now.duration_since(state.last_full_scan).as_secs() < FULL_FAN_RESCAN_SECS
                 {
@@ -982,14 +979,12 @@ mod tests {
         std::fs::write(hwmon0.join("fan3_input"), "3100\n").unwrap();
         crate::file_cache::reset_file_cache();
 
-        assert!(
-            read_fan_channel(
-                &plan.fan_candidates[0].channels[0].0,
-                &plan.fan_candidates[0].channels[0].1
-            )
-            .filter(|&r| r > 0)
-            .is_none()
-        );
+        assert!(read_fan_channel(
+            &plan.fan_candidates[0].channels[0].0,
+            &plan.fan_candidates[0].channels[0].1
+        )
+        .filter(|&r| r > 0)
+        .is_none());
         let (rpm2, _) = scan_all_fan_channels_and_cache(&plan, &mut fguard, now);
         assert_eq!(rpm2, Some(3100));
         assert_eq!(fguard.as_ref().unwrap().active_channel, Some((0, 1)));

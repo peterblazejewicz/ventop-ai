@@ -257,11 +257,7 @@ impl EdgePlatform for VentunoPlatform {
         serde_json::from_str(&text).unwrap_or_default()
     }
 
-    fn mcp_snapshot_json(
-        &self,
-        s: &VentopSnapshot,
-        include_raw_thermals: Option<bool>,
-    ) -> String {
+    fn mcp_snapshot_json(&self, s: &VentopSnapshot, include_raw_thermals: Option<bool>) -> String {
         if include_raw_thermals == Some(true) {
             serde_json::to_string(s).unwrap_or_default()
         } else {
@@ -412,7 +408,10 @@ mod tests {
         let json_default = platform.mcp_snapshot_json(&snap, None);
         let val_default: serde_json::Value = serde_json::from_str(&json_default).unwrap();
         assert_eq!(val_default["thermals"]["raw_zones"], json!({}));
-        assert!(json_default.contains("63.8"), "short f32 preserved: {json_default}");
+        assert!(
+            json_default.contains("63.8"),
+            "short f32 preserved: {json_default}"
+        );
         assert!(!json_default.contains("63.799999"));
 
         let json_raw = platform.mcp_snapshot_json(&snap, Some(true));

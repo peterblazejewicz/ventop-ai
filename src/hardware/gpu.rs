@@ -2,16 +2,16 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{read_cached_file, read_cached_u32, resolve_sysfs_path};
-#[cfg(unix)]
-use crate::proc_scan::{read_file_at_stack, readlink_at_stack};
 #[cfg(not(unix))]
 use crate::proc_scan::read_small_file_stack;
 use crate::proc_scan::{
     filter_and_dedup_drm_fds, get_or_run_unified_sweep, is_empty_cmdline, reset_unified_proc_sweep,
 };
 #[cfg(unix)]
-use std::fs::File;
+use crate::proc_scan::{read_file_at_stack, readlink_at_stack};
 use std::fs;
+#[cfg(unix)]
+use std::fs::File;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -71,7 +71,9 @@ fn list_drm_fds(fd_dir: &std::path::Path) -> Vec<String> {
                 for fd_entry in fds.flatten() {
                     let fname = fd_entry.file_name();
                     let fname_bytes = fname.as_bytes();
-                    if let Some(target_bytes) = readlink_at_stack(dir_fd, fname_bytes, &mut link_buf) {
+                    if let Some(target_bytes) =
+                        readlink_at_stack(dir_fd, fname_bytes, &mut link_buf)
+                    {
                         if target_bytes.starts_with(b"/dev/dri/card")
                             || target_bytes.starts_with(b"/dev/dri/renderD")
                         {
@@ -127,7 +129,10 @@ pub fn parse_drm_fdinfo_with_client(content: &str) -> Option<(Option<u64>, u64, 
     for line in content.lines() {
         let trimmed = line.trim();
         if let Some(rest) = trimmed.strip_prefix("drm-client-id:") {
-            client_id = rest.split_whitespace().next().and_then(|s| s.parse::<u64>().ok());
+            client_id = rest
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<u64>().ok());
         } else if let Some(rest) = trimmed.strip_prefix("drm-engine-gpu:") {
             if let Some(num_str) = rest.split_whitespace().next() {
                 engine_ns = num_str.parse::<u64>().unwrap_or(0);
@@ -204,7 +209,8 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                 if let (Some(p0), Some(p1)) = (parts.next(), parts.next()) {
                     if let (Ok(busy), Ok(total)) = (p0.parse::<u64>(), p1.parse::<u64>()) {
                         if total > 0 {
-                            let pct = (((busy as f64 / total as f64) * 100.0) * 10.0).round() / 10.0;
+                            let pct =
+                                (((busy as f64 / total as f64) * 100.0) * 10.0).round() / 10.0;
                             return (Some((pct as f32).clamp(0.0, 100.0)), None);
                         }
                     }
@@ -249,7 +255,8 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     // Re-list the DRM fds of known clients (they open and close render fds);
                     // a client with none left (or that exited) drops out until the next sweep.
                     cache.clients.retain_mut(|(pid, fds)| {
-                        let new_fds = list_drm_fds(&resolve_sysfs_path(format!("/proc/{}/fd", pid)));
+                        let new_fds =
+                            list_drm_fds(&resolve_sysfs_path(format!("/proc/{}/fd", pid)));
                         if new_fds.is_empty() {
                             false
                         } else {
