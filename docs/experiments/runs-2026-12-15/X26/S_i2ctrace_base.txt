@@ -1,0 +1,224 @@
+# tracer: nop
+#
+# entries-in-buffer/entries-written: 212/212   #P:8
+#
+#                                _-----=> irqs-off/BH-disabled
+#                               / _----=> need-resched
+#                              | / _---=> hardirq/softirq
+#                              || / _--=> preempt-depth
+#                              ||| / _-=> migrate-disable
+#                              |||| /     delay
+#           TASK-PID     CPU#  |||||  TIMESTAMP  FUNCTION
+#              | |         |   |||||     |         |
+ ventop-ai-x05ba-83448   [002] ..... 18085.167168: i2c_write: i2c-13 #0 a=02f f=0000 l=1 [5e]
+ ventop-ai-x05ba-83448   [002] ..... 18085.167170: i2c_read: i2c-13 #1 a=02f f=0001 l=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.167887: i2c_reply: i2c-13 #1 a=02f f=0001 l=2 [ff-f8]
+ ventop-ai-x05ba-83448   [002] ..... 18085.167888: i2c_result: i2c-13 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.167909: i2c_write: i2c-13 #0 a=02f f=0000 l=1 [6e]
+ ventop-ai-x05ba-83448   [002] ..... 18085.167910: i2c_read: i2c-13 #1 a=02f f=0001 l=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.168559: i2c_reply: i2c-13 #1 a=02f f=0001 l=2 [ff-f8]
+ ventop-ai-x05ba-83448   [002] ..... 18085.168560: i2c_result: i2c-13 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.168574: i2c_write: i2c-13 #0 a=02f f=0000 l=1 [3e]
+ ventop-ai-x05ba-83448   [002] ..... 18085.168574: i2c_read: i2c-13 #1 a=02f f=0001 l=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.169242: i2c_reply: i2c-13 #1 a=02f f=0001 l=2 [2d-9b]
+ ventop-ai-x05ba-83448   [002] ..... 18085.169242: i2c_result: i2c-13 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.169256: i2c_write: i2c-13 #0 a=02f f=0000 l=1 [27]
+ ventop-ai-x05ba-83448   [002] ..... 18085.169257: i2c_read: i2c-13 #1 a=02f f=0001 l=1
+ ventop-ai-x05ba-83448   [002] ..... 18085.169788: i2c_reply: i2c-13 #1 a=02f f=0001 l=1 [00]
+ ventop-ai-x05ba-83448   [002] ..... 18085.169788: i2c_result: i2c-13 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.169801: i2c_write: i2c-13 #0 a=02f f=0000 l=1 [7e]
+ ventop-ai-x05ba-83448   [002] ..... 18085.169801: i2c_read: i2c-13 #1 a=02f f=0001 l=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.170453: i2c_reply: i2c-13 #1 a=02f f=0001 l=2 [ff-f8]
+ ventop-ai-x05ba-83448   [002] ..... 18085.170454: i2c_result: i2c-13 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.170464: i2c_write: i2c-13 #0 a=02f f=0000 l=1 [4e]
+ ventop-ai-x05ba-83448   [002] ..... 18085.170465: i2c_read: i2c-13 #1 a=02f f=0001 l=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.171140: i2c_reply: i2c-13 #1 a=02f f=0001 l=2 [ff-f8]
+ ventop-ai-x05ba-83448   [002] ..... 18085.171140: i2c_result: i2c-13 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.171161: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [03]
+ ventop-ai-x05ba-83448   [002] ..... 18085.171161: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18085.171166: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18085.172439: rpm_idle: a90000.i2c flags-1 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18085.172440: rpm_return_int: rpm_idle+0xc0/0x3d8:a90000.i2c ret=-11
+ ventop-ai-x05ba-83448   [002] d..1. 18085.172442: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] d..1. 18085.174707: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18085.174710: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18085.174711: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [00-de]
+ ventop-ai-x05ba-83448   [002] ..... 18085.174712: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.174778: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [02]
+ ventop-ai-x05ba-83448   [002] ..... 18085.174779: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18085.174780: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18085.174781: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18085.177411: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18085.177413: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18085.177414: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [1c-33]
+ ventop-ai-x05ba-83448   [002] ..... 18085.177415: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18085.177487: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [04]
+ ventop-ai-x05ba-83448   [002] ..... 18085.177487: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18085.177489: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18085.177490: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18085.178966: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18085.178968: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18085.178969: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [02-67]
+ ventop-ai-x05ba-83448   [002] ..... 18085.178970: i2c_result: i2c-12 n=2 ret=2
+          <idle>-0       [002] d.h2. 18085.487783: rpm_suspend: a90000.i2c flags-9 cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+          <idle>-0       [002] dNh2. 18085.487805: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+     kworker/2:1-83119   [002] d..1. 18085.487827: rpm_suspend: a90000.i2c flags-a cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+     kworker/2:1-83119   [002] d..1. 18085.490633: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18086.156951: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [03]
+ ventop-ai-x05ba-83448   [002] ..... 18086.156955: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18086.156962: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18086.159754: rpm_idle: a90000.i2c flags-1 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18086.159756: rpm_return_int: rpm_idle+0xc0/0x3d8:a90000.i2c ret=-11
+ ventop-ai-x05ba-83448   [002] d..1. 18086.159758: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] d..1. 18086.163254: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18086.163259: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18086.163261: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [00-d3]
+ ventop-ai-x05ba-83448   [002] ..... 18086.163263: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18086.163293: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [02]
+ ventop-ai-x05ba-83448   [002] ..... 18086.163294: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18086.163296: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18086.163297: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18086.166493: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18086.166495: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18086.166496: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [1c-38]
+ ventop-ai-x05ba-83448   [002] ..... 18086.166498: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18086.166530: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [04]
+ ventop-ai-x05ba-83448   [002] ..... 18086.166530: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18086.166532: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18086.166533: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18086.169537: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18086.169539: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18086.169541: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [02-47]
+ ventop-ai-x05ba-83448   [002] ..... 18086.169542: i2c_result: i2c-12 n=2 ret=2
+          <idle>-0       [002] d.h2. 18086.477137: rpm_suspend: a90000.i2c flags-9 cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+          <idle>-0       [002] dNh2. 18086.477172: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+     kworker/2:0-73653   [002] d..1. 18086.477213: rpm_suspend: a90000.i2c flags-a cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+     kworker/2:0-73653   [002] d..1. 18086.480722: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18087.156220: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [03]
+ ventop-ai-x05ba-83448   [002] ..... 18087.156224: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18087.156228: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18087.159037: rpm_idle: a90000.i2c flags-1 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18087.159038: rpm_return_int: rpm_idle+0xc0/0x3d8:a90000.i2c ret=-11
+ ventop-ai-x05ba-83448   [002] d..1. 18087.159040: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] d..1. 18087.163140: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18087.163144: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18087.163147: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [00-d2]
+ ventop-ai-x05ba-83448   [002] ..... 18087.163149: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18087.163223: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [02]
+ ventop-ai-x05ba-83448   [002] ..... 18087.163224: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18087.163225: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18087.163226: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18087.167565: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18087.167568: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18087.167570: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [1c-39]
+ ventop-ai-x05ba-83448   [002] ..... 18087.167572: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18087.167641: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [04]
+ ventop-ai-x05ba-83448   [002] ..... 18087.167642: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18087.167644: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18087.167646: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18087.170886: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18087.170890: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18087.170891: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [02-52]
+ ventop-ai-x05ba-83448   [002] ..... 18087.170892: i2c_result: i2c-12 n=2 ret=2
+          <idle>-0       [002] d.h2. 18087.477010: rpm_suspend: a90000.i2c flags-9 cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+          <idle>-0       [002] dNh2. 18087.477045: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+     kworker/2:1-83119   [002] d..1. 18087.477088: rpm_suspend: a90000.i2c flags-a cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+     kworker/2:1-83119   [002] d..1. 18087.480520: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18088.160614: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [03]
+ ventop-ai-x05ba-83448   [002] ..... 18088.160617: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18088.160624: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18088.164773: rpm_idle: a90000.i2c flags-1 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18088.164775: rpm_return_int: rpm_idle+0xc0/0x3d8:a90000.i2c ret=-11
+ ventop-ai-x05ba-83448   [002] d..1. 18088.164777: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] d..1. 18088.167717: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18088.167720: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18088.167722: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [00-d1]
+ ventop-ai-x05ba-83448   [002] ..... 18088.167724: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18088.167760: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [02]
+ ventop-ai-x05ba-83448   [002] ..... 18088.167761: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18088.167762: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18088.167763: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18088.170743: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18088.170746: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18088.170747: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [1c-39]
+ ventop-ai-x05ba-83448   [002] ..... 18088.170749: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18088.170787: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [04]
+ ventop-ai-x05ba-83448   [002] ..... 18088.170787: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18088.170789: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18088.170790: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18088.173462: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18088.173465: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18088.173466: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [02-43]
+ ventop-ai-x05ba-83448   [002] ..... 18088.173467: i2c_result: i2c-12 n=2 ret=2
+          <idle>-0       [002] d.h2. 18088.481595: rpm_suspend: a90000.i2c flags-9 cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+          <idle>-0       [002] dNh2. 18088.481629: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+     kworker/2:0-73653   [002] d..1. 18088.481671: rpm_suspend: a90000.i2c flags-a cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+     kworker/2:0-73653   [002] d..1. 18088.485074: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18089.156994: i2c_write: i2c-13 #0 a=02f f=0000 l=1 [3e]
+ ventop-ai-x05ba-83448   [002] ..... 18089.156997: i2c_read: i2c-13 #1 a=02f f=0001 l=2
+ ventop-ai-x05ba-83448   [002] ..... 18089.157813: i2c_reply: i2c-13 #1 a=02f f=0001 l=2 [2d-8e]
+ ventop-ai-x05ba-83448   [002] ..... 18089.157814: i2c_result: i2c-13 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18089.157826: i2c_write: i2c-13 #0 a=02f f=0000 l=1 [27]
+ ventop-ai-x05ba-83448   [002] ..... 18089.157826: i2c_read: i2c-13 #1 a=02f f=0001 l=1
+ ventop-ai-x05ba-83448   [002] ..... 18089.158460: i2c_reply: i2c-13 #1 a=02f f=0001 l=1 [00]
+ ventop-ai-x05ba-83448   [002] ..... 18089.158460: i2c_result: i2c-13 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18089.158479: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [03]
+ ventop-ai-x05ba-83448   [002] ..... 18089.158480: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18089.158485: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18089.160811: rpm_idle: a90000.i2c flags-1 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18089.160813: rpm_return_int: rpm_idle+0xc0/0x3d8:a90000.i2c ret=-11
+ ventop-ai-x05ba-83448   [002] d..1. 18089.160815: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] d..1. 18089.162772: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18089.162775: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18089.162776: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [00-d2]
+ ventop-ai-x05ba-83448   [002] ..... 18089.162778: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18089.162807: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [02]
+ ventop-ai-x05ba-83448   [002] ..... 18089.162808: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18089.162810: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18089.162810: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18089.166029: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18089.166032: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18089.166035: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [1c-37]
+ ventop-ai-x05ba-83448   [002] ..... 18089.166037: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18089.166113: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [04]
+ ventop-ai-x05ba-83448   [002] ..... 18089.166114: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18089.166116: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18089.166117: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18089.169648: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18089.169651: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18089.169653: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [02-46]
+ ventop-ai-x05ba-83448   [002] ..... 18089.169655: i2c_result: i2c-12 n=2 ret=2
+          <idle>-0       [002] d.h2. 18089.477440: rpm_suspend: a90000.i2c flags-9 cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+          <idle>-0       [002] dNh2. 18089.477473: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+     kworker/2:1-83119   [002] d..1. 18089.477512: rpm_suspend: a90000.i2c flags-a cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+     kworker/2:1-83119   [002] d..1. 18089.480961: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18090.156105: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [03]
+ ventop-ai-x05ba-83448   [002] ..... 18090.156109: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18090.156114: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18090.161735: rpm_idle: a90000.i2c flags-1 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18090.161736: rpm_return_int: rpm_idle+0xc0/0x3d8:a90000.i2c ret=-11
+ ventop-ai-x05ba-83448   [002] d..1. 18090.161739: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] d..1. 18090.164029: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18090.164032: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18090.164034: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [00-dc]
+ ventop-ai-x05ba-83448   [002] ..... 18090.164035: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18090.164066: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [02]
+ ventop-ai-x05ba-83448   [002] ..... 18090.164067: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18090.164069: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18090.164070: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18090.168077: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18090.168082: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18090.168085: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [1c-32]
+ ventop-ai-x05ba-83448   [002] ..... 18090.168088: i2c_result: i2c-12 n=2 ret=2
+ ventop-ai-x05ba-83448   [002] ..... 18090.168158: i2c_write: i2c-12 #0 a=040 f=0000 l=1 [04]
+ ventop-ai-x05ba-83448   [002] ..... 18090.168159: i2c_read: i2c-12 #1 a=040 f=0001 l=2
+ ventop-ai-x05ba-83448   [002] d..1. 18090.168161: rpm_resume: a90000.i2c flags-4 cnt-1  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18090.168164: rpm_return_int: rpm_resume+0x14c/0x780:a90000.i2c ret=1
+ ventop-ai-x05ba-83448   [002] d..1. 18090.171657: rpm_suspend: a90000.i2c flags-d cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+ ventop-ai-x05ba-83448   [002] d..1. 18090.171662: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+ ventop-ai-x05ba-83448   [002] ..... 18090.171663: i2c_reply: i2c-12 #1 a=040 f=0001 l=2 [02-73]
+ ventop-ai-x05ba-83448   [002] ..... 18090.171665: i2c_result: i2c-12 n=2 ret=2
+          <idle>-0       [002] d.h2. 18090.477218: rpm_suspend: a90000.i2c flags-9 cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+          <idle>-0       [002] dNh2. 18090.477244: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0
+     kworker/2:0-73653   [002] d..1. 18090.477271: rpm_suspend: a90000.i2c flags-a cnt-0  dep-0  auto-1 p-0 irq-0 child-0
+     kworker/2:0-73653   [002] d..1. 18090.478831: rpm_return_int: rpm_suspend+0x1cc/0x698:a90000.i2c ret=0

@@ -1,0 +1,21 @@
+23:50:24 r1 core2 x26base start fan1=5292 cpuss=30200
+23:51:26 r1 core2 x26b1 start fan1=5392 cpuss=30200
+23:52:28 r1 core2 x26b2 start fan1=5280 cpuss=29800
+23:53:30 r1 core5 x26base start fan1=5280 cpuss=29800
+23:54:32 r1 core5 x26b1 start fan1=5390 cpuss=30200
+23:55:34 r1 core5 x26b2 start fan1=5392 cpuss=29800
+23:56:36 r1 done
+23:56:36 r2 core2 x26b1 start fan1=5284 cpuss=29800
+23:57:38 r2 core2 x26b2 start fan1=5284 cpuss=30200
+23:58:40 r2 core2 x26base start fan1=5284 cpuss=29800
+23:59:42 r2 core5 x26b1 start fan1=5392 cpuss=30200
+00:00:44 r2 core5 x26b2 start fan1=5390 cpuss=30200
+00:01:46 r2 core5 x26base start fan1=5400 cpuss=30200
+00:02:48 r2 done
+00:02:48 r3 core2 x26b2 start fan1=5396 cpuss=29800
+00:03:51 r3 core2 x26base start fan1=5284 cpuss=30200
+00:04:53 r3 core2 x26b1 start fan1=5292 cpuss=30200
+00:05:55 r3 core5 x26b2 start fan1=5288 cpuss=29800
+00:06:57 r3 core5 x26base start fan1=5284 cpuss=30200
+00:07:59 r3 core5 x26b1 start fan1=5392 cpuss=29800
+00:09:01 r3 done

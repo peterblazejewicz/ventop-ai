@@ -1,0 +1,14 @@
+00:15:27 guard r1 stream x26base
+00:16:30 guard r1 stream x26b1
+00:17:34 guard r1 stream x26b2
+00:18:37 guard r1 done
+00:18:37 guard r2 stream x26b1
+00:19:40 guard r2 stream x26b2
+00:20:43 guard r2 stream x26base
+00:21:46 guard r2 done
+00:22:51 check x26base done
+00:23:57 check x26b1 done
+00:25:03 check x26b2 done
+00:25:06 parity x26base x26b1
+00:26:06 parity x26base x26b2
+00:27:06 ALL DONE

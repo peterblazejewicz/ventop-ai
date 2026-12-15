@@ -1,0 +1,13 @@
+guard: bench.py --quick --only stream, hook off, ventuno-one, r1 / r2 (order rotated)
+stream --stream 1000
+  x26base  ms/tick [17.06, 10.48] mean 13.77  fds [89, 89]  gap max [1077.1, 1031.7]
+  x26b1    ms/tick [8.7, 9.03] mean 8.86  fds [89, 89]  gap max [1026.7, 1028.5]
+  x26b2    ms/tick [8.16, 9.72] mean 8.94  fds [88, 88]  gap max [1024.7, 1036.5]
+stream --stream 200
+  x26base  ms/tick [3.5, 3.41] mean 3.46  fds [89, 89]  gap max [246.5, 240.1]
+  x26b1    ms/tick [3.63, 3.6] mean 3.62  fds [89, 89]  gap max [245.9, 238.5]
+  x26b2    ms/tick [3.12, 3.33] mean 3.23  fds [88, 88]  gap max [237.4, 241.9]
+stream --stream 1000 --proc gnome-shell
+  x26base  ms/tick [13.1, 13.27] mean 13.18  fds [91, 91]  gap max [1028.0, 1031.3]
+  x26b1    ms/tick [12.85, 12.89] mean 12.87  fds [91, 91]  gap max [1028.6, 1027.0]
+  x26b2    ms/tick [13.38, 13.15] mean 13.27  fds [90, 90]  gap max [1028.1, 1026.6]

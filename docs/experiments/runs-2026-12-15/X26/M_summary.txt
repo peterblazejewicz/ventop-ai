@@ -1,0 +1,16 @@
+core2 x26b2    diag med           r1..r3 [16.62, 16.71, 16.24] mean 16.52
+core2 x26b2    diag p90           r1..r3 [37.89, 36.5, 39.65] mean 38.01
+core2 x26b2    snap med           r1..r3 [1.1, 1.07, 1.09] mean 1.09
+core2 x26b2    cpu ms (60 calls)  r1..r3 [239.2, 243.1, 241.8] mean 241.37
+core2 x26base  diag med           r1..r3 [18.24, 21.14, 20.75] mean 20.04
+core2 x26base  diag p90           r1..r3 [35.91, 45.57, 42.68] mean 41.39
+core2 x26base  snap med           r1..r3 [1.08, 1.02, 1.08] mean 1.06
+core2 x26base  cpu ms (60 calls)  r1..r3 [238.8, 244.4, 245.7] mean 242.97
+core5 x26b2    diag med           r1..r3 [32.88, 32.66, 34.5] mean 33.35
+core5 x26b2    diag p90           r1..r3 [57.28, 60.14, 60.87] mean 59.43
+core5 x26b2    snap med           r1..r3 [4.88, 4.96, 4.86] mean 4.90
+core5 x26b2    cpu ms (60 calls)  r1..r3 [781.7, 778.5, 791.0] mean 783.73
+core5 x26base  diag med           r1..r3 [37.22, 38.81, 36.16] mean 37.40
+core5 x26base  diag p90           r1..r3 [58.79, 69.67, 59.44] mean 62.63
+core5 x26base  snap med           r1..r3 [4.9, 4.9, 4.82] mean 4.87
+core5 x26base  cpu ms (60 calls)  r1..r3 [780.7, 785.0, 786.7] mean 784.13

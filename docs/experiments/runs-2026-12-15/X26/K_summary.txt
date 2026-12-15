@@ -1,0 +1,10 @@
+x26b1: hwmon fan1 5274-5404 (all channels max 5404, n 60); stream fan_rpm 5280-5404 (n 60) -> max match: True, diff 0
+   stream power 8.507 W (median 8.400), V 11.555, I 0.740; sampler read P median 8.520 W
+x26b2: hwmon fan1 5266-5404 (all channels max 5404, n 60); stream fan_rpm 5274-5400 (n 60) -> max match: False, diff -4
+   stream power 8.560 W (median 8.402), V 11.555, I 0.741; sampler read P median 8.520 W
+x26base: hwmon fan1 5270-5412 (all channels max 5412, n 60); stream fan_rpm 5270-5412 (n 60) -> max match: True, diff 0
+   stream power 8.530 W (median 8.400), V 11.556, I 0.740; sampler read P median 8.480 W
+derived V*I - read P, order PVI (n 90): mean +152.2 mW, median +24.8, |err| median 25.0, p90 400.2, max 774.1 mW; relative median +0.29 %, max |rel| 8.88 %
+derived V*I - read P, order IVP (n 90): mean -150.8 mW, median -14.6, |err| median 27.1, p90 413.2, max 1188.8 mW; relative median -0.17 %, max |rel| 12.38 %
+all 180 samples: |err| <= 40 mW (one power LSB) in 95, <= 60 mW in 97
+samples within 60 mW (same conversion): mean +6.0 mW, median +7.7, min -28.8, max +54.8

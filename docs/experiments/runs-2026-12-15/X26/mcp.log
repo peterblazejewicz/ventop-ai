@@ -1,0 +1,15 @@
+00:09:06 mcp r1 core2 x26base
+00:09:36 mcp r1 core2 x26b2
+00:10:07 mcp r1 core5 x26base
+00:10:39 mcp r1 core5 x26b2
+00:11:11 mcp r1 done
+00:11:11 mcp r2 core2 x26b2
+00:11:41 mcp r2 core2 x26base
+00:12:12 mcp r2 core5 x26b2
+00:12:44 mcp r2 core5 x26base
+00:13:16 mcp r2 done
+00:13:16 mcp r3 core2 x26base
+00:13:47 mcp r3 core2 x26b2
+00:14:18 mcp r3 core5 x26base
+00:14:49 mcp r3 core5 x26b2
+00:15:21 mcp r3 done
