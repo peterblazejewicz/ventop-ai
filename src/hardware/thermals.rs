@@ -2,10 +2,41 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{read_cached_i32, resolve_sysfs_path};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fs;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+thread_local! {
+    static OMIT_RAW_THERMALS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Run `f` with `VentunoThermals::raw_zones` serialized as `{}` on this thread.
+pub fn with_omitted_raw_thermals<T>(f: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            OMIT_RAW_THERMALS.with(|c| c.set(self.0));
+        }
+    }
+    let prev = OMIT_RAW_THERMALS.with(|c| c.replace(true));
+    let _reset = Reset(prev);
+    f()
+}
+
+fn serialize_raw_zones<S: serde::Serializer>(
+    zones: &HashMap<String, i32>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    use serde::Serialize;
+    if OMIT_RAW_THERMALS.with(|c| c.get()) {
+        use serde::ser::SerializeMap;
+        serializer.serialize_map(Some(0))?.end()
+    } else {
+        zones.serialize(serializer)
+    }
+}
 
 /// A zone read that blocks this long (PMIC ADC zones over SPMI, about 2.5 ms each on the
 /// Ventuno Q, against about 0.1 ms for a TSENS zone) marks the zone as slow.
@@ -52,6 +83,7 @@ pub struct VentunoThermals {
     pub npu_nsp_celsius: Option<i32>,
     pub ram_celsius: Option<i32>,
     pub pmic_board_celsius: Option<i32>,
+    #[serde(serialize_with = "serialize_raw_zones")]
     pub raw_zones: HashMap<String, i32>,
 }
 

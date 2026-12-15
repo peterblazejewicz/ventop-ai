@@ -253,16 +253,22 @@ impl EdgePlatform for VentunoPlatform {
     ) -> serde_json::Value {
         // Through text, not `to_value`: a `Value` widens f32 to f64 and prints 63.8 as
         // 63.79999923706055 (about 100 extra bytes per snapshot).
-        let mut val: serde_json::Value = serde_json::to_string(s)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
-        if include_raw_thermals != Some(true) {
-            if let Some(zones) = val.pointer_mut("/thermals/raw_zones") {
-                *zones = serde_json::json!({});
-            }
+        let text = self.mcp_snapshot_json(s, include_raw_thermals);
+        serde_json::from_str(&text).unwrap_or_default()
+    }
+
+    fn mcp_snapshot_json(
+        &self,
+        s: &VentopSnapshot,
+        include_raw_thermals: Option<bool>,
+    ) -> String {
+        if include_raw_thermals == Some(true) {
+            serde_json::to_string(s).unwrap_or_default()
+        } else {
+            crate::hardware::thermals::with_omitted_raw_thermals(|| {
+                serde_json::to_string(s).unwrap_or_default()
+            })
         }
-        val
     }
 
     fn schema_json(&self) -> &'static str {
@@ -391,6 +397,31 @@ mod tests {
             !text.contains("9999999"),
             "f32 fields keep their short form: {text}"
         );
+    }
+
+    #[test]
+    fn test_mcp_snapshot_json_matches_payload() {
+        let platform = VentunoPlatform::new(Vec::new(), false);
+        let sys = System::new();
+        let mut snap = collect_snapshot_continuous(&sys, &[], false);
+        snap.thermals.raw_zones.insert("cpu-0-0".to_string(), 42);
+        snap.cpu.total_load_pct = 63.8;
+        snap.interval_ms = Some(200.0);
+        snap.marker = Some("decode_start".to_string());
+
+        let json_default = platform.mcp_snapshot_json(&snap, None);
+        let val_default: serde_json::Value = serde_json::from_str(&json_default).unwrap();
+        assert_eq!(val_default["thermals"]["raw_zones"], json!({}));
+        assert!(json_default.contains("63.8"), "short f32 preserved: {json_default}");
+        assert!(!json_default.contains("63.799999"));
+
+        let json_raw = platform.mcp_snapshot_json(&snap, Some(true));
+        let val_raw: serde_json::Value = serde_json::from_str(&json_raw).unwrap();
+        assert_eq!(val_raw["thermals"]["raw_zones"]["cpu-0-0"], json!(42));
+
+        let mut expected_default = serde_json::from_str::<serde_json::Value>(&json_raw).unwrap();
+        expected_default["thermals"]["raw_zones"] = json!({});
+        assert_eq!(val_default, expected_default);
     }
 
     #[test]
