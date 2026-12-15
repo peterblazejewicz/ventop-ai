@@ -569,8 +569,11 @@ struct KnownPid {
     /// `/proc/<pid>/comm` at the last check, lowercase. An `exec` changes it, so a re-check
     /// reads only this file and runs the full check only when it differs.
     comm: String,
-    /// Kernel thread (`PF_KTHREAD`). It can never `exec`, so it is not re-checked.
+    /// Kernel thread (`PF_KTHREAD`). It can never `exec`, so instead of the `comm` re-check it
+    /// gets a `stat` re-check after [`TRACK_KTHREAD_RECHECK`], which also sees pid reuse.
     kthread: bool,
+    /// `stat` start time at the last `stat` read (first sight, kernel-thread re-check).
+    start_time: u64,
     /// Scan generation in which the pid was last listed.
     seen: u32,
 }
@@ -638,9 +641,16 @@ static TRACK_SCAN: Mutex<Option<TrackScan>> = Mutex::new(None);
 #[cfg(target_os = "linux")]
 const TRACK_RECHECK: Duration = Duration::from_secs(5);
 
-/// A tracked process whose utime + stime and thread count did not change since the last
-/// `/proc/<pid>/task` scan keeps that scan's thread placement for up to this long. Unchanged
-/// utime + stime means it ran less than 2 clock ticks (20 ms) of CPU since then.
+/// A kernel thread is re-checked through `stat` after this long: a user process that took its
+/// pid (the pid stayed listed in every scan) is then checked as a new process, and a changed
+/// `comm` (kworker workqueue suffix) is matched again. First checks are spread over this time.
+#[cfg(target_os = "linux")]
+const TRACK_KTHREAD_RECHECK: Duration = Duration::from_secs(60);
+
+/// Thread placement reuse window (X08). A tracked process whose utime + stime and thread count
+/// did not change since the last `/proc/<pid>/task` scan keeps that scan's thread placement for
+/// up to this long. Unchanged utime + stime means it ran less than 2 clock ticks (20 ms) of CPU
+/// since then. `Duration::ZERO` scans every tick (no reuse).
 #[cfg(target_os = "linux")]
 const TRACK_PLACEMENT_MAX_AGE: Duration = Duration::from_secs(5);
 
@@ -692,6 +702,80 @@ fn read_comm_lower_at_buf<'a>(
         None => return std::borrow::Cow::Borrowed(""),
     };
     lower_trimmed(&mut buf[..n])
+}
+
+/// Read `/proc/<pid>/<file>` relative to the `/proc` descriptor into `buf`, or whole into
+/// `spill` when it is larger than `buf` (or the stack read failed).
+#[cfg(target_os = "linux")]
+fn read_pid_file<'a>(
+    proc_fd: i32,
+    pid: u32,
+    file: &str,
+    buf: &'a mut [u8],
+    spill: &'a mut Vec<u8>,
+) -> Option<&'a mut [u8]> {
+    let mut rel = [0u8; 32];
+    let rel = pid_rel_path(pid, file.as_bytes(), &mut rel);
+    if let Some(n) = crate::proc_scan::read_file_at_stack(proc_fd, rel, buf).map(|b| b.len()) {
+        return Some(&mut buf[..n]);
+    }
+    *spill = fs::read(format!("/proc/{}/{}", pid, file)).ok()?;
+    Some(&mut spill[..])
+}
+
+/// Lowercase comm, kernel-thread flag and start time of a pid from its `stat`.
+#[cfg(target_os = "linux")]
+fn stat_identity(
+    proc_fd: i32,
+    pid: u32,
+    buf: &mut [u8],
+    spill: &mut Vec<u8>,
+) -> Option<(String, bool, u64)> {
+    let bytes = read_pid_file(proc_fd, pid, "stat", buf, spill)?;
+    let st = parse_pid_stat(bytes)?;
+    let comm = lower_trimmed(&mut bytes[st.comm]).into_owned();
+    Some((comm, st.flags & PF_KTHREAD != 0, st.start_time))
+}
+
+/// Pre-filter entry for a pid seen for the first time (or reused): `identity` is from
+/// [`stat_identity`], `None` when `stat` was unreadable.
+#[cfg(target_os = "linux")]
+fn new_known_pid(
+    pid: u32,
+    identity: Option<(String, bool, u64)>,
+    me: u32,
+    patterns_lower: &[String],
+    now: Instant,
+    generation: u32,
+) -> KnownPid {
+    let (comm, kthread, start_time) = identity.unwrap_or_default();
+    // A kernel thread has no exe link and an empty cmdline: only comm can match.
+    let may_match = pid != me
+        && if kthread {
+            kthread_may_match(&comm, patterns_lower)
+        } else {
+            pid_may_match(pid, &comm, patterns_lower)
+        };
+    // Spread the kernel-thread re-checks over TRACK_KTHREAD_RECHECK by pid.
+    let checked = if kthread {
+        let offset = u64::from(pid) % TRACK_KTHREAD_RECHECK.as_secs().max(1);
+        now.checked_sub(Duration::from_secs(offset)).unwrap_or(now)
+    } else {
+        now
+    };
+    KnownPid {
+        may_match,
+        checked,
+        comm,
+        kthread,
+        start_time,
+        seen: generation,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn kthread_may_match(comm: &str, patterns_lower: &[String]) -> bool {
+    !comm.is_empty() && patterns_lower.iter().any(|p| comm.contains(p.as_str()))
 }
 
 /// The fields of `/proc/<pid>/stat` that `--proc` tracking reads.
@@ -900,6 +984,7 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
     matched.clear();
     let mut comm_buf = [0u8; 64];
     let mut stat_buf = [0u8; 1024];
+    let mut spill = Vec::new();
     let listed = for_each_dirent(proc_fd, dirent_buf, |name| {
         let Some(pid) = std::str::from_utf8(name)
             .ok()
@@ -908,9 +993,30 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
             return;
         };
         let may_match = match known.get_mut(&pid) {
+            Some(k) if k.kthread => {
+                k.seen = generation;
+                if now.duration_since(k.checked) >= TRACK_KTHREAD_RECHECK {
+                    match stat_identity(proc_fd, pid, &mut stat_buf, &mut spill) {
+                        // No longer a kernel thread, or another start time: the pid was
+                        // reused, so check it as a new process.
+                        Some(id) if !id.1 || id.2 != k.start_time => {
+                            *k = new_known_pid(pid, Some(id), me, patterns_lower, now, generation);
+                        }
+                        Some((comm, _, _)) => {
+                            if comm != k.comm {
+                                k.may_match = pid != me && kthread_may_match(&comm, patterns_lower);
+                                k.comm = comm;
+                            }
+                            k.checked = now;
+                        }
+                        None => k.checked = now,
+                    }
+                }
+                k.may_match
+            }
             Some(k) => {
                 k.seen = generation;
-                if !k.kthread && now.duration_since(k.checked) >= TRACK_RECHECK {
+                if now.duration_since(k.checked) >= TRACK_RECHECK {
                     let comm = read_comm_lower_at_buf(proc_fd, pid, &mut comm_buf);
                     if comm.as_ref() != k.comm {
                         k.may_match =
@@ -923,40 +1029,11 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
                 k.may_match
             }
             None => {
-                // First sight: `stat` gives comm and the kernel-thread flag in one read.
-                let mut rel = [0u8; 32];
-                let rel = pid_rel_path(pid, b"stat", &mut rel);
-                let (comm, kthread) =
-                    match crate::proc_scan::read_file_at_stack(proc_fd, rel, &mut stat_buf) {
-                        Some(bytes) => {
-                            let n = bytes.len();
-                            match parse_pid_stat(&stat_buf[..n]) {
-                                Some(st) => (
-                                    lower_trimmed(&mut stat_buf[st.comm]),
-                                    st.flags & PF_KTHREAD != 0,
-                                ),
-                                None => (std::borrow::Cow::Borrowed(""), false),
-                            }
-                        }
-                        None => (std::borrow::Cow::Borrowed(""), false),
-                    };
-                // A kernel thread has no exe link and an empty cmdline: only comm can match.
-                let may_match = pid != me
-                    && if kthread {
-                        !comm.is_empty() && patterns_lower.iter().any(|p| comm.contains(p.as_str()))
-                    } else {
-                        pid_may_match(pid, comm.as_ref(), patterns_lower)
-                    };
-                known.insert(
-                    pid,
-                    KnownPid {
-                        may_match,
-                        checked: now,
-                        comm: comm.into_owned(),
-                        kthread,
-                        seen: generation,
-                    },
-                );
+                // First sight: `stat` gives comm, the kernel-thread flag and the start time.
+                let identity = stat_identity(proc_fd, pid, &mut stat_buf, &mut spill);
+                let k = new_known_pid(pid, identity, me, patterns_lower, now, generation);
+                let may_match = k.may_match;
+                known.insert(pid, k);
                 may_match
             }
         };
@@ -985,11 +1062,10 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
         page_size,
         ..
     } = scan;
-    let mut statm_buf = [0u8; 128];
+    // statm is 7 numbers of at most 20 digits: it always fits.
+    let mut statm_buf = [0u8; 256];
     for &pid in matched.iter() {
-        let mut rel = [0u8; 32];
-        let rel = pid_rel_path(pid, b"stat", &mut rel);
-        let Some(bytes) = crate::proc_scan::read_file_at_stack(proc_fd, rel, &mut stat_buf) else {
+        let Some(bytes) = read_pid_file(proc_fd, pid, "stat", &mut stat_buf, &mut spill) else {
             continue;
         };
         let Some(st) = parse_pid_stat(bytes) else {
@@ -1071,15 +1147,15 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
 /// Lowercase file name of `/proc/<pid>/exe`, without the ` (deleted)` suffix (as sysinfo).
 #[cfg(target_os = "linux")]
 fn read_exe_lower(pid: u32) -> Option<String> {
+    use std::os::unix::ffi::OsStrExt;
     let mut exe = fs::read_link(format!("/proc/{}/exe", pid)).ok()?;
-    let deleted = b" (deleted)";
-    if let Some(file_name) = exe.file_name() {
-        let bytes = file_name.as_encoded_bytes();
-        if bytes.ends_with(deleted) {
-            let trimmed = bytes[..bytes.len() - deleted.len()].to_vec();
-            // SAFETY: a prefix of valid encoded bytes that ends before an ASCII byte.
-            exe.set_file_name(unsafe { std::ffi::OsString::from_encoded_bytes_unchecked(trimmed) });
-        }
+    let trimmed = exe.file_name().and_then(|f| {
+        f.as_bytes()
+            .strip_suffix(b" (deleted)")
+            .map(|b| std::ffi::OsStr::from_bytes(b).to_os_string())
+    });
+    if let Some(name) = trimmed {
+        exe.set_file_name(name);
     }
     Some(
         exe.file_name()
@@ -1646,6 +1722,32 @@ mod tests {
         ));
         assert_eq!(arg_basename_lower("/usr/bin/Llama-Server"), "llama-server");
         assert_eq!(arg_basename_lower("/"), "/");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_read_pid_file_spills_large_files_and_stat_identity() {
+        use std::os::unix::io::AsRawFd;
+        let proc_dir = fs::File::open("/proc").unwrap();
+        let pid = std::process::id();
+        let whole = fs::read(format!("/proc/{}/stat", pid)).unwrap();
+        // A buffer smaller than the file: the whole file comes from the spill.
+        let mut small = [0u8; 8];
+        let mut spill = Vec::new();
+        let got = read_pid_file(proc_dir.as_raw_fd(), pid, "stat", &mut small, &mut spill)
+            .unwrap()
+            .to_vec();
+        assert_eq!(
+            got.split(|&b| b == b')').next(),
+            whole.split(|&b| b == b')').next()
+        );
+        let (comm, kthread, start_time) =
+            stat_identity(proc_dir.as_raw_fd(), pid, &mut small, &mut spill).unwrap();
+        let comm_file = fs::read_to_string(format!("/proc/{}/comm", pid)).unwrap();
+        assert_eq!(comm, comm_file.trim().to_lowercase());
+        assert!(!kthread);
+        assert!(start_time > 0);
+        assert!(stat_identity(proc_dir.as_raw_fd(), u32::MAX, &mut small, &mut spill).is_none());
     }
 
     #[cfg(target_os = "linux")]

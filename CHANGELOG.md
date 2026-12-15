@@ -2,6 +2,14 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **`--proc` and `exec`**: a tracked process that execs into a program that no longer matches is now
+  reported as exited (an `exited` event at the next 5 s name re-check). Before, it stayed in the
+  tracked list with the values frozen at the exec until it exited. This also applies to a child that
+  matched between fork and exec (for example while it still ran as the parent's binary).
+
 ## [0.5.1] - 2026-12-13
 
 ### Fixed
