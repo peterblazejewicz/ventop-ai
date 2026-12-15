@@ -255,6 +255,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     needs_full_sweep = false;
                     // Re-list the DRM fds of known clients (they open and close render fds);
                     // a client with none left (or that exited) drops out until the next sweep.
+                    let relist_section = edgetop_core::prof::section("gpu.rescan.relist");
                     cache.clients.retain_mut(|(pid, fds)| {
                         let new_fds =
                             list_drm_fds(&resolve_sysfs_path(format!("/proc/{}/fd", pid)));
@@ -265,6 +266,8 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                             true
                         }
                     });
+                    drop(relist_section);
+                    let walk_section = edgetop_core::prof::section("gpu.rescan.walk");
                     let current_pid = std::process::id();
                     if let Ok(entries) = fs::read_dir("/proc") {
                         for entry in entries.flatten() {
@@ -288,6 +291,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                             }
                         }
                     }
+                    drop(walk_section);
                     cache.last_scan = now;
                     candidate_pids = cache.clients.clone();
                     use_cached = true;

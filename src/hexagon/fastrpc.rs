@@ -252,6 +252,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                             found_map.insert(rp.pid, rp);
                         }
                     }
+                    let walk_section = edgetop_core::prof::section("npu.rescan.walk");
                     let current_pid = std::process::id();
                     if let Ok(entries) = fs::read_dir("/proc") {
                         for entry in entries.flatten() {
@@ -273,6 +274,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                             }
                         }
                     }
+                    drop(walk_section);
                     refreshed.extend(found_map.into_values());
                     refreshed.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
                     if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
