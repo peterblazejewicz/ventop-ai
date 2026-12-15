@@ -6,7 +6,7 @@ use crate::file_cache::{read_cached_file, read_cached_u32, resolve_sysfs_path};
 use crate::proc_scan::read_small_file_stack;
 use crate::proc_scan::{
     filter_and_dedup_drm_fds, get_or_run_unified_sweep, is_empty_cmdline, new_pid_walk_needed,
-    newer_unified_sweep, read_last_pid, reset_unified_proc_sweep,
+    newer_unified_sweep, read_last_pid, reset_unified_proc_sweep, PendingCheck, PendingPids,
 };
 #[cfg(unix)]
 use crate::proc_scan::{read_file_at_stack, readlink_at_stack};
@@ -39,6 +39,8 @@ struct GpuClientPidCache {
     /// DRM client PIDs with the fd numbers that point at `/dev/dri/*`.
     clients: Vec<(u32, Vec<String>)>,
     known_non_drm_pids: std::collections::HashSet<u32>,
+    /// New pids that are not DRM clients yet, re-inspected on every rescan before they are parked.
+    pending: PendingPids,
     last_scan: Instant,
     last_full_sweep: Instant,
     /// Last pid read just before the previous new-pid walk (`None` forces the next walk).
@@ -255,8 +257,18 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     // later, so that both consumers share one sweep. It is at most ~1 tick old,
                     // and the 2 s client TTL counts from the sweep.
                     let _s = edgetop_core::prof::section("gpu.sweep_adopt");
+                    let mut known_non_drm_pids = sweep.non_drm_pids;
+                    let old_known = std::mem::take(&mut cache.known_non_drm_pids);
+                    let old_clients = &cache.clients;
+                    cache.pending.after_sweep(
+                        &mut known_non_drm_pids,
+                        |pid| {
+                            old_known.contains(&pid) || old_clients.iter().any(|(p, _)| *p == pid)
+                        },
+                        now,
+                    );
                     cache.clients = sweep.drm_clients;
-                    cache.known_non_drm_pids = sweep.non_drm_pids;
+                    cache.known_non_drm_pids = known_non_drm_pids;
                     cache.last_scan = sweep.timestamp;
                     cache.last_full_sweep = sweep.timestamp;
                     cache.walk_last_pid = last_pid;
@@ -282,6 +294,34 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                         }
                     });
                     drop(relist_section);
+                    // Re-inspect pending pids on every rescan, not gated on the last pid: exec
+                    // and the device open allocate no pid.
+                    if !cache.pending.is_empty() {
+                        let _p = edgetop_core::prof::section("gpu.rescan.pending");
+                        let known_non_drm_pids = &mut cache.known_non_drm_pids;
+                        let clients = cache.pending.recheck(
+                            now,
+                            |pid| {
+                                let pid_path = std::path::PathBuf::from(format!("/proc/{pid}"));
+                                if !pid_path.exists() {
+                                    return PendingCheck::Gone;
+                                }
+                                if is_empty_cmdline(&pid_path.join("cmdline")) {
+                                    return PendingCheck::NotYet;
+                                }
+                                let drm_fds = list_drm_fds(&pid_path.join("fd"));
+                                if drm_fds.is_empty() {
+                                    PendingCheck::NotYet
+                                } else {
+                                    PendingCheck::Client(drm_fds)
+                                }
+                            },
+                            |pid| {
+                                known_non_drm_pids.insert(pid);
+                            },
+                        );
+                        cache.clients.extend(clients);
+                    }
                     // New pids are found only by walking /proc. Skip the walk while the last
                     // allocated pid is unchanged; the value is read before the walk so that a
                     // fork during the walk triggers the next one.
@@ -303,17 +343,21 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                                     if pid == current_pid
                                         || cache.clients.iter().any(|(p, _)| *p == pid)
                                         || cache.known_non_drm_pids.contains(&pid)
+                                        || cache.pending.contains(pid)
                                     {
                                         continue;
                                     }
-                                    if is_empty_cmdline(&entry.path().join("cmdline")) {
-                                        cache.known_non_drm_pids.insert(pid);
-                                        continue;
-                                    }
-                                    let drm_fds = list_drm_fds(&entry.path().join("fd"));
+                                    let drm_fds = if is_empty_cmdline(&entry.path().join("cmdline"))
+                                    {
+                                        Vec::new()
+                                    } else {
+                                        list_drm_fds(&entry.path().join("fd"))
+                                    };
                                     if !drm_fds.is_empty() {
                                         cache.clients.push((pid, drm_fds));
-                                    } else {
+                                    } else if cache.pending.defer(pid, now) {
+                                        // Not a client at first sight: pending, parked later;
+                                        // parked at once only when the pending map is full.
                                         cache.known_non_drm_pids.insert(pid);
                                     }
                                 }
@@ -338,9 +382,25 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
             let (sweep, last_pid) = get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client);
             candidate_pids = sweep.drm_clients;
             if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
+                let mut known_non_drm_pids = sweep.non_drm_pids;
+                let mut pending = PendingPids::default();
+                // Non-client pids new since the previous cache go pending, not parked. On the
+                // first sweep there is no previous cache and all are parked.
+                if let Some(old) = guard.take() {
+                    pending = old.pending;
+                    pending.after_sweep(
+                        &mut known_non_drm_pids,
+                        |pid| {
+                            old.known_non_drm_pids.contains(&pid)
+                                || old.clients.iter().any(|(p, _)| *p == pid)
+                        },
+                        now,
+                    );
+                }
                 *guard = Some(GpuClientPidCache {
                     clients: candidate_pids.clone(),
-                    known_non_drm_pids: sweep.non_drm_pids,
+                    known_non_drm_pids,
+                    pending,
                     last_scan: now,
                     last_full_sweep: sweep.timestamp,
                     // The sweep's pre-walk last pid: the first rescan walks only if it changed.

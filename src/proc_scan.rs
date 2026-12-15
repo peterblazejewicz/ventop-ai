@@ -6,7 +6,7 @@
 //! Uses stack-allocated buffers and `openat`/`readlinkat` on Unix to avoid per-FD `PathBuf`
 //! and `String` heap allocations when scanning `/proc/<pid>/fd` and `/proc/<pid>/fdinfo`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::path::Path;
 use std::sync::Mutex;
@@ -181,6 +181,111 @@ pub fn new_pid_walk_needed(last_pid_now: Option<u32>, last_pid_at_prev_walk: Opt
     match (last_pid_now, last_pid_at_prev_walk) {
         (Some(now), Some(prev)) => now != prev,
         _ => true,
+    }
+}
+
+/// How long a newly seen pid that is not a client yet stays pending before it is parked.
+///
+/// A new process can be seen between fork and exec (with the comm and cmdline of its parent),
+/// as a shell that execs the client later, or after exec but before it opens its device. Exec and
+/// open allocate no pid, so the last-pid gate of the new-pid walk does not see them; pending pids
+/// are re-inspected on every rescan instead, until this window ends.
+pub const PENDING_PID_WINDOW: Duration = Duration::from_secs(3);
+
+/// Upper bound of a pending map. When it is full, a new non-client pid is parked at once (until
+/// the next 15 s sweep), as before the pending map.
+pub const PENDING_PID_MAX: usize = 256;
+
+/// Result of re-inspecting a pending pid.
+pub enum PendingCheck<T> {
+    /// The pid is a client now.
+    Client(T),
+    /// The pid is still not a client.
+    NotYet,
+    /// The process has exited.
+    Gone,
+}
+
+/// Newly seen pids that are not clients yet (pid -> first seen). They are re-inspected on every
+/// rescan for `PENDING_PID_WINDOW`, then parked as non-clients.
+#[derive(Default)]
+pub struct PendingPids {
+    first_seen: HashMap<u32, Instant>,
+}
+
+impl PendingPids {
+    pub fn is_empty(&self) -> bool {
+        self.first_seen.is_empty()
+    }
+
+    pub fn contains(&self, pid: u32) -> bool {
+        self.first_seen.contains_key(&pid)
+    }
+
+    /// Keep a newly seen pid that is not a client pending. Returns `true` when the map is full:
+    /// then the caller parks the pid at once.
+    pub fn defer(&mut self, pid: u32, now: Instant) -> bool {
+        if self.first_seen.contains_key(&pid) {
+            return false;
+        }
+        if self.first_seen.len() >= PENDING_PID_MAX {
+            return true;
+        }
+        self.first_seen.insert(pid, now);
+        false
+    }
+
+    /// Re-inspect every pending pid. A pid that is a client now is removed and returned; an
+    /// exited pid is removed; a pid that is still not a client after `PENDING_PID_WINDOW` is
+    /// removed and given to `park`.
+    pub fn recheck<T>(
+        &mut self,
+        now: Instant,
+        mut inspect: impl FnMut(u32) -> PendingCheck<T>,
+        mut park: impl FnMut(u32),
+    ) -> Vec<(u32, T)> {
+        let mut clients = Vec::new();
+        self.first_seen.retain(|&pid, first| match inspect(pid) {
+            PendingCheck::Client(t) => {
+                clients.push((pid, t));
+                false
+            }
+            PendingCheck::Gone => false,
+            PendingCheck::NotYet => {
+                if now.saturating_duration_since(*first) >= PENDING_PID_WINDOW {
+                    park(pid);
+                    false
+                } else {
+                    true
+                }
+            }
+        });
+        clients
+    }
+
+    /// Update after a full sweep that found `non_clients`. A pid that is pending stays pending
+    /// with its first-seen time; a pid that `seen_before` does not know (new since the previous
+    /// cache) goes pending, first seen `now`. Both are removed from `non_clients`. Pending pids
+    /// that the sweep found as clients, or did not see (exited), are dropped.
+    pub fn after_sweep(
+        &mut self,
+        non_clients: &mut HashSet<u32>,
+        seen_before: impl Fn(u32) -> bool,
+        now: Instant,
+    ) {
+        let old = std::mem::take(&mut self.first_seen);
+        non_clients.retain(|&pid| {
+            let first = match old.get(&pid) {
+                Some(&first) => first,
+                None if !seen_before(pid) => now,
+                None => return true,
+            };
+            if self.first_seen.len() >= PENDING_PID_MAX {
+                return true;
+            }
+            self.first_seen.insert(pid, first);
+            false
+        });
     }
 }
 
@@ -740,6 +845,95 @@ mod tests {
         assert!(sweep.non_fastrpc_pids.contains(&101));
         assert_eq!(sweep.fastrpc_candidates.len(), 1);
         assert_eq!(sweep.fastrpc_candidates[0].pid, 105);
+    }
+
+    #[test]
+    fn test_pending_pids_recheck_window() {
+        let t0 = Instant::now();
+        let mut pending = PendingPids::default();
+        assert!(!pending.defer(10, t0));
+        assert!(!pending.defer(11, t0));
+        assert!(!pending.defer(12, t0));
+        assert!(
+            !pending.defer(10, t0 + Duration::from_secs(1)),
+            "already pending"
+        );
+        assert!(pending.contains(10) && !pending.is_empty());
+
+        // Within the window: 10 becomes a client, 11 exits, 12 stays pending.
+        let mut parked = Vec::new();
+        let clients = pending.recheck(
+            t0 + Duration::from_secs(1),
+            |pid| match pid {
+                10 => PendingCheck::Client("fd"),
+                11 => PendingCheck::Gone,
+                _ => PendingCheck::NotYet,
+            },
+            |pid| parked.push(pid),
+        );
+        assert_eq!(clients, vec![(10, "fd")]);
+        assert!(parked.is_empty());
+        assert!(!pending.contains(10) && !pending.contains(11) && pending.contains(12));
+
+        // Before the window ends 12 stays; at the window end it is parked.
+        let clients = pending.recheck(
+            t0 + PENDING_PID_WINDOW - Duration::from_millis(1),
+            |_| PendingCheck::<()>::NotYet,
+            |pid| parked.push(pid),
+        );
+        assert!(clients.is_empty() && parked.is_empty() && pending.contains(12));
+        pending.recheck(
+            t0 + PENDING_PID_WINDOW,
+            |_| PendingCheck::<()>::NotYet,
+            |pid| parked.push(pid),
+        );
+        assert_eq!(parked, vec![12]);
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn test_pending_pids_bounded() {
+        let now = Instant::now();
+        let mut pending = PendingPids::default();
+        for pid in 0..PENDING_PID_MAX as u32 {
+            assert!(!pending.defer(pid, now));
+        }
+        assert!(pending.defer(100_000, now), "full map parks at once");
+        assert!(!pending.contains(100_000));
+
+        let mut non_clients: HashSet<u32> = (200_000..200_010).collect();
+        pending.after_sweep(&mut non_clients, |_| false, now);
+        // The sweep saw none of the old pending pids: they are dropped, the new ones go pending.
+        assert!(non_clients.is_empty());
+        assert!(pending.contains(200_000) && !pending.contains(0));
+    }
+
+    #[test]
+    fn test_pending_pids_after_sweep() {
+        let t0 = Instant::now();
+        let t1 = t0 + Duration::from_secs(2);
+        let mut pending = PendingPids::default();
+        pending.defer(5, t0); // still a non-client in the sweep: stays, first seen t0
+        pending.defer(6, t0); // a client in the sweep: dropped
+        pending.defer(7, t0); // exited before the sweep: dropped
+
+        // 1 is a parked pid of the previous cache, 2 a client, 5 pending, 8 new.
+        let mut non_clients: HashSet<u32> = [1, 5, 8].into_iter().collect();
+        let seen_before = |pid: u32| pid == 1 || pid == 2;
+        pending.after_sweep(&mut non_clients, seen_before, t1);
+        assert_eq!(non_clients, [1].into_iter().collect());
+        assert!(pending.contains(5) && pending.contains(8));
+        assert!(!pending.contains(6) && !pending.contains(7));
+
+        // 5 keeps its first-seen time (parked at t0 + window), 8 counts from the sweep.
+        let mut parked = Vec::new();
+        pending.recheck(
+            t0 + PENDING_PID_WINDOW,
+            |_| PendingCheck::<()>::NotYet,
+            |pid| parked.push(pid),
+        );
+        assert_eq!(parked, vec![5]);
+        assert!(pending.contains(8));
     }
 
     #[test]

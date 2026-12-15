@@ -11,7 +11,7 @@ use crate::hexagon::inference::{
 use crate::proc_scan::readlink_at_stack;
 use crate::proc_scan::{
     contains_ascii_icase, get_or_run_unified_sweep, is_empty_cmdline, new_pid_walk_needed,
-    newer_unified_sweep, read_last_pid, read_small_file_stack,
+    newer_unified_sweep, read_last_pid, read_small_file_stack, PendingCheck, PendingPids,
 };
 use crate::sysinfo_ext::get_process_threads_placement_with_predicate_opts;
 use std::collections::HashMap;
@@ -59,6 +59,8 @@ struct FastRpcDiscoveryCache {
     last_full_sweep: Instant,
     processes: Vec<FastRpcProcess>,
     known_non_client_pids: std::collections::HashSet<u32>,
+    /// New pids that are not clients yet, re-inspected on every rescan before they are parked.
+    pending: PendingPids,
     /// Last pid read just before the previous new-pid walk (`None` forces the next walk).
     walk_last_pid: Option<u32>,
 }
@@ -258,6 +260,29 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                             found_map.insert(rp.pid, rp);
                         }
                     }
+                    // Re-inspect pending pids on every rescan, not gated on the last pid: exec
+                    // and the device open allocate no pid.
+                    if !cache.pending.is_empty() {
+                        let _p = edgetop_core::prof::section("npu.rescan.pending");
+                        let known_non_client_pids = &mut cache.known_non_client_pids;
+                        let clients = cache.pending.recheck(
+                            now,
+                            |pid| {
+                                let pid_path = std::path::PathBuf::from(format!("/proc/{pid}"));
+                                if !pid_path.exists() {
+                                    return PendingCheck::Gone;
+                                }
+                                match inspect_single_fastrpc_pid(pid, &pid_path) {
+                                    Some(proc) => PendingCheck::Client(proc),
+                                    None => PendingCheck::NotYet,
+                                }
+                            },
+                            |pid| {
+                                known_non_client_pids.insert(pid);
+                            },
+                        );
+                        found_map.extend(clients);
+                    }
                     // New pids are found only by walking /proc. Skip the walk while the last
                     // allocated pid is unchanged; the value is read before the walk so that a
                     // fork during the walk triggers the next one.
@@ -281,15 +306,20 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                                 if pid == current_pid
                                     || found_map.contains_key(&pid)
                                     || cache.known_non_client_pids.contains(&pid)
+                                    || cache.pending.contains(pid)
                                 {
                                     continue;
                                 }
-                                if let Some(proc) = inspect_single_fastrpc_pid(
-                                    pid,
-                                    &entry.path(),
-                                    &mut cache.known_non_client_pids,
-                                ) {
-                                    found_map.insert(pid, proc);
+                                match inspect_single_fastrpc_pid(pid, &entry.path()) {
+                                    Some(proc) => {
+                                        found_map.insert(pid, proc);
+                                    }
+                                    // Not a client at first sight: pending, parked later.
+                                    None => {
+                                        if cache.pending.defer(pid, now) {
+                                            cache.known_non_client_pids.insert(pid);
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -338,11 +368,27 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
         let mut processes: Vec<FastRpcProcess> = found_map.into_values().collect();
         processes.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
         if let Ok(mut cache_guard) = DISCOVERY_CACHE.lock() {
+            let mut known_non_client_pids = sweep.non_fastrpc_pids;
+            let mut pending = PendingPids::default();
+            // Non-client pids new since the previous cache go pending, not parked. On the
+            // first sweep there is no previous cache and all are parked.
+            if let Some(old) = cache_guard.take() {
+                pending = old.pending;
+                pending.after_sweep(
+                    &mut known_non_client_pids,
+                    |pid| {
+                        old.known_non_client_pids.contains(&pid)
+                            || old.processes.iter().any(|p| p.pid == pid)
+                    },
+                    now,
+                );
+            }
             *cache_guard = Some(FastRpcDiscoveryCache {
                 last_scan,
                 last_full_sweep: sweep.timestamp,
                 processes: processes.clone(),
-                known_non_client_pids: sweep.non_fastrpc_pids,
+                known_non_client_pids,
+                pending,
                 // The sweep's pre-walk last pid: the first rescan walks only if it changed.
                 walk_last_pid: last_pid,
             });
@@ -351,7 +397,6 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
     }
 
     let current_pid = std::process::id();
-    let mut known_non_client_pids = std::collections::HashSet::new();
     let proc_dir = resolve_sysfs_path("/proc");
     let entries = match fs::read_dir(&proc_dir) {
         Ok(e) => e,
@@ -368,9 +413,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
         if pid == current_pid || found_map.contains_key(&pid) {
             continue;
         }
-        if let Some(proc) =
-            inspect_single_fastrpc_pid(pid, &entry.path(), &mut known_non_client_pids)
-        {
+        if let Some(proc) = inspect_single_fastrpc_pid(pid, &entry.path()) {
             found_map.insert(pid, proc);
         }
     }
@@ -388,13 +431,10 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
     processes
 }
 
-fn inspect_single_fastrpc_pid(
-    pid: u32,
-    pid_path: &std::path::Path,
-    known_non_client_pids: &mut std::collections::HashSet<u32>,
-) -> Option<FastRpcProcess> {
+/// Inspect one pid: `Some` if it is a FastRPC client now. `None` covers an empty or unreadable
+/// cmdline, a shell, a FastRPC daemon, and (fds readable) no `/dev/fastrpc-cdsp*` open yet.
+fn inspect_single_fastrpc_pid(pid: u32, pid_path: &std::path::Path) -> Option<FastRpcProcess> {
     if is_empty_cmdline(&pid_path.join("cmdline")) {
-        known_non_client_pids.insert(pid);
         return None;
     }
 
@@ -410,7 +450,6 @@ fn inspect_single_fastrpc_pid(
         .unwrap_or_default();
 
     if cmdline.is_empty() {
-        known_non_client_pids.insert(pid);
         return None;
     }
 
@@ -426,7 +465,6 @@ fn inspect_single_fastrpc_pid(
         || name_lower.ends_with(".sh")
         || name_lower.ends_with(".s")
     {
-        known_non_client_pids.insert(pid);
         return None;
     }
 
@@ -451,7 +489,6 @@ fn inspect_single_fastrpc_pid(
                 .any(|w| w[0] == b'/' && w[1..].eq_ignore_ascii_case(d))
     });
     if is_daemon {
-        known_non_client_pids.insert(pid);
         return None;
     }
 
@@ -527,7 +564,6 @@ fn inspect_single_fastrpc_pid(
     };
 
     if !is_qualified {
-        known_non_client_pids.insert(pid);
         return None;
     }
 
