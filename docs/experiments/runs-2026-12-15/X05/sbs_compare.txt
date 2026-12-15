@@ -1,0 +1,24 @@
+side by side, --stream 1000 --duration 30 --proc gnome-shell, ticks 30 30
+ticks with a different order: 0
+(2506, 'gnome-shell', 'big_cores_count') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'big_cores_cpu_pct') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'cmdline') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'core_distribution') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'cpu_pct') {'eq': 27, 'ne': 3, 'maxdiff': 0.005012499999999864}
+(2506, 'gnome-shell', 'little_cores_count') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'little_cores_cpu_pct') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'name') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'pid') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'rss_bytes') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2506, 'gnome-shell', 'thread_count') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'big_cores_count') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'big_cores_cpu_pct') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'cmdline') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'core_distribution') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'cpu_pct') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'little_cores_count') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'little_cores_cpu_pct') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'name') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'pid') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'rss_bytes') {'eq': 30, 'ne': 0, 'maxdiff': 0}
+(2884, 'gnome-shell-cal', 'thread_count') {'eq': 30, 'ne': 0, 'maxdiff': 0}

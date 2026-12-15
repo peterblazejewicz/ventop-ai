@@ -1,0 +1,21 @@
+cpu  rnd build ticks proc CPU/tick  median | proc.prefilter (us/tick, n/tick, us/occ) | proc.sysinfo|read (us/tick, n/tick, us/occ) | proc.threads (us/tick, n/tick, us/occ) | proc.refresh+tracked (us/tick, n/tick, us/occ)
+c2   r1  base     59          9252    7672 |    2039  1.00    2039 |     262  1.00     262 |    1191  2.00     595 |    3628  1.00    3628
+c2   r1  cand     59          7835    6270 |    1387  1.00    1387 |     131  1.00     131 |     247  0.39     633 |    1803  1.00    1803
+c2   r2  base     59          9152    7929 |    1963  1.00    1963 |     277  1.00     277 |    1201  2.00     600 |    3578  1.00    3578
+c2   r2  cand     59          7512    6909 |    1368  1.00    1368 |     132  1.00     132 |     317  0.44     719 |    1854  1.00    1854
+c2   r3  base     59          8840    7854 |    2099  1.00    2099 |     265  1.00     265 |    1171  2.00     585 |    3668  1.00    3668
+c2   r3  cand     59          7380    6888 |    1406  1.00    1406 |     136  1.00     136 |     375  0.47     790 |    1954  1.00    1954
+c5   r1  base     59         33240   24579 |    7109  1.00    7109 |     969  1.00     969 |    5492  2.00    2746 |   14000  1.00   14000
+c5   r1  cand     59         26346   19617 |    3983  1.00    3983 |     453  1.00     453 |    1415  0.44    3212 |    6002  1.00    6002
+c5   r2  base     59         33981   25544 |    7065  1.00    7065 |     934  1.00     934 |    5444  2.00    2722 |   13876  1.00   13876
+c5   r2  cand     59         26263   20044 |    3941  1.00    3941 |     496  1.00     496 |    1393  0.44    3160 |    5952  1.00    5952
+c5   r3  base     59         31135   25210 |    6945  1.00    6945 |     960  1.00     960 |    5538  2.00    2769 |   13864  1.00   13864
+c5   r3  cand     59         25652   21065 |    4010  1.00    4010 |     444  1.00     444 |    1473  0.46    3218 |    6049  1.00    6049
+
+delta cand - base per round (us/tick): process CPU mean, proc.refresh+tracked
+  c2 r1: process    -1417   proc.*    -1824   prefilter    -653   read   -131   threads    -944
+  c2 r2: process    -1640   proc.*    -1724   prefilter    -595   read   -145   threads    -884
+  c2 r3: process    -1461   proc.*    -1714   prefilter    -693   read   -129   threads    -796
+  c5 r1: process    -6894   proc.*    -7998   prefilter   -3126   read   -516   threads   -4076
+  c5 r2: process    -7718   proc.*    -7924   prefilter   -3124   read   -438   threads   -4051
+  c5 r3: process    -5483   proc.*    -7815   prefilter   -2935   read   -517   threads   -4065

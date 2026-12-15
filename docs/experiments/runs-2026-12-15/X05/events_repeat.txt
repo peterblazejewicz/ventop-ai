@@ -1,0 +1,17 @@
+9:sleep 2.25; "$T/vtrackme" 2 & sleep 3; "$T/vtrackme" 1 & wait $VT
+orig run1 base: 
+orig run1 cand: 
+orig run2 base: 
+orig run2 cand: 
+orig run3 base: 
+orig run3 cand: 
+shift run1 cand:  2.5s tracked=['vtrackme'] events=[('started', 'vtrackme')] 4.5s tracked=[] events=[('exited', 'vtrackme')] 5.5s tracked=['vtrackme'] events=[('started', 'vtrackme')] 6.5s tracked=[] events=[('exited', 'vtrackme')]
+shift run1 base:  2.5s tracked=['vtrackme'] events=[('started', 'vtrackme')] 4.5s tracked=[] events=[('exited', 'vtrackme')] 5.5s tracked=['vtrackme'] events=[('started', 'vtrackme')] 6.5s tracked=[] events=[('exited', 'vtrackme')]
+shift run2 cand:  2.5s tracked=['vtrackme'] events=[('started', 'vtrackme')] 4.5s tracked=[] events=[('exited', 'vtrackme')] 5.5s tracked=['vtrackme'] events=[('started', 'vtrackme')] 6.5s tracked=[] events=[('exited', 'vtrackme')]
+shift run2 base:  2.5s tracked=['vtrackme'] events=[('started', 'vtrackme')] 4.5s tracked=[] events=[('exited', 'vtrackme')] 5.5s tracked=['vtrackme'] events=[('started', 'vtrackme')] 6.5s tracked=[] events=[('exited', 'vtrackme')]
+orig run1 base:  2.0s [('started', 'vtrackme')]  4.5s [('exited', 'vtrackme')]  5.5s [('started', 'vtrackme')]  6.5s [('exited', 'vtrackme')] 
+orig run1 cand:  2.5s [('started', 'vtrackme')]  4.5s [('exited', 'vtrackme')]  5.5s [('started', 'vtrackme')]  6.5s [('exited', 'vtrackme')] 
+orig run2 base:  2.0s [('started', 'vtrackme')]  4.5s [('exited', 'vtrackme')]  5.5s [('started', 'vtrackme')]  6.5s [('exited', 'vtrackme')] 
+orig run2 cand:  2.5s [('started', 'vtrackme')]  4.5s [('exited', 'vtrackme')]  5.5s [('started', 'vtrackme')]  6.5s [('exited', 'vtrackme')] 
+orig run3 base:  2.0s [('started', 'vtrackme')]  4.0s [('exited', 'vtrackme')]  5.0s [('started', 'vtrackme')]  6.5s [('exited', 'vtrackme')] 
+orig run3 cand:  2.0s [('started', 'vtrackme')]  4.0s [('exited', 'vtrackme')]  5.5s [('started', 'vtrackme')]  6.5s [('exited', 'vtrackme')] 

@@ -1,0 +1,10 @@
+test                                   round base ms/tick cand ms/tick   delta  base rss_kb/fds@5  cand rss_kb/fds@5  maxrss b/c
+stream --stream 1000                   r1            8.97         9.06    0.09  [3132, 89]        [3128, 89]        12416/12416  ticks 20/20 gap 1027.7/1031.5
+stream --stream 1000                   r2            9.17         9.78    0.61  [3124, 89]        [3128, 89]        12160/12288  ticks 20/20 gap 1023.0/1040.9
+stream --stream 1000                   r3            9.42         7.73   -1.69  [3132, 89]        [3116, 89]        12416/12288  ticks 20/20 gap 1048.5/1030.9
+stream --stream 1000 --proc gnome-shell r1           13.05        11.49   -1.56  [3172, 91]        [3208, 89]        12544/12544  ticks 20/20 gap 1033.5/1029.0
+stream --stream 1000 --proc gnome-shell r2           12.77        11.09   -1.68  [3172, 91]        [3216, 89]        12544/12416  ticks 20/20 gap 1043.1/1032.5
+stream --stream 1000 --proc gnome-shell r3           11.87        11.68   -0.19  [3184, 91]        [3208, 89]        12416/12416  ticks 20/20 gap 1025.8/1024.5
+stream --stream 200                    r1            3.64         3.36   -0.28  [3116, 89]        [3116, 89]        12544/12544  ticks 100/100 gap 240.7/242.6
+stream --stream 200                    r2            3.34         3.55    0.21  [3104, 89]        [3112, 89]        12544/12416  ticks 100/100 gap 238.1/245.0
+stream --stream 200                    r3            3.61         3.59   -0.02  [3104, 89]        [3112, 89]        12416/12288  ticks 100/100 gap 245.9/235.4
