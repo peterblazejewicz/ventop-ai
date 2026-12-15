@@ -1777,6 +1777,11 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn test_direct_tracking_matches_sysinfo_fields() {
+        // The fast path needs the real /proc and sysfs root, and the shared file cache: keep out
+        // of the tests that point VENTOP_SYSFS_ROOT at a fixture (they hold this lock).
+        let _env = crate::file_cache::TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let mut child = std::process::Command::new("sleep")
             .arg("30")
             .spawn()
