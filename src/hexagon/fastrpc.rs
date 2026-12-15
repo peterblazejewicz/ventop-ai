@@ -2,12 +2,20 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::resolve_sysfs_path;
+use crate::hardware::gpu::parse_drm_fdinfo_with_client;
 use crate::hardware::is_big_core;
 use crate::hexagon::inference::{
     parse_llm_args_from_cmdline, query_llama_slots, LlamaEngineMetrics,
 };
+#[cfg(unix)]
+use crate::proc_scan::readlink_at_stack;
+use crate::proc_scan::{
+    contains_ascii_icase, get_or_run_unified_sweep, is_empty_cmdline, read_small_file_stack,
+};
 use crate::sysinfo_ext::get_process_threads_placement_with_predicate;
 use std::collections::HashMap;
+#[cfg(unix)]
+use std::fs::File;
 use std::fs;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -57,12 +65,13 @@ static DISCOVERY_CACHE: Mutex<Option<FastRpcDiscoveryCache>> = Mutex::new(None);
 /// Refresh dynamic per-process telemetry (RSS, CPU%, thread core split, and /slots) for an already-discovered process
 fn refresh_fastrpc_process(mut proc: FastRpcProcess) -> Option<FastRpcProcess> {
     let proc_path = resolve_sysfs_path(format!("/proc/{}", proc.pid));
-    let statm_path = proc_path.join("statm");
-    let statm = fs::read_to_string(&statm_path).ok()?;
-    let parts: Vec<&str> = statm.split_whitespace().collect();
-    if parts.len() >= 2 {
-        if let Ok(pages) = parts[1].parse::<u64>() {
-            proc.rss_mb = (pages * 4096) / (1024 * 1024);
+    let mut statm_buf = [0u8; 256];
+    let statm_bytes = read_small_file_stack(&proc_path.join("statm"), &mut statm_buf)?;
+    if let Ok(statm) = std::str::from_utf8(statm_bytes) {
+        if let Some(pages_str) = statm.split_whitespace().nth(1) {
+            if let Ok(pages) = pages_str.parse::<u64>() {
+                proc.rss_mb = (pages * 4096) / (1024 * 1024);
+            }
         }
     }
 
@@ -88,32 +97,33 @@ fn refresh_fastrpc_process(mut proc: FastRpcProcess) -> Option<FastRpcProcess> {
 /// Compute CPU usage percentage of a process (e.g. llama-server polling thread)
 fn compute_process_cpu_pct(pid: u32) -> f32 {
     let stat_path = resolve_sysfs_path(format!("/proc/{}/stat", pid));
-    if let Ok(content) = fs::read_to_string(&stat_path) {
-        if let Some(after_comm) = content.rfind(')') {
-            let rest = &content[after_comm + 1..];
-            let fields: Vec<&str> = rest.split_whitespace().collect();
-            if fields.len() > 12 {
-                if let (Ok(utime), Ok(stime)) =
-                    (fields[11].parse::<u64>(), fields[12].parse::<u64>())
-                {
-                    let total_ticks = utime + stime;
-                    let now = Instant::now();
+    let mut stat_buf = [0u8; 1024];
+    if let Some(bytes) = read_small_file_stack(&stat_path, &mut stat_buf) {
+        if let Ok(content) = std::str::from_utf8(bytes) {
+            if let Some(after_comm) = content.rfind(')') {
+                let rest = &content[after_comm + 1..];
+                let mut fields = rest.split_whitespace();
+                if let (Some(utime_s), Some(stime_s)) = (fields.nth(11), fields.next()) {
+                    if let (Ok(utime), Ok(stime)) = (utime_s.parse::<u64>(), stime_s.parse::<u64>()) {
+                        let total_ticks = utime + stime;
+                        let now = Instant::now();
 
-                    if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
-                        if tracker_guard.is_none() {
-                            *tracker_guard = Some(ProcessCpuTracker {
-                                last_ticks: HashMap::new(),
-                            });
-                        }
-                        let tracker = tracker_guard.as_mut().unwrap();
+                        if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
+                            if tracker_guard.is_none() {
+                                *tracker_guard = Some(ProcessCpuTracker {
+                                    last_ticks: HashMap::new(),
+                                });
+                            }
+                            let tracker = tracker_guard.as_mut().unwrap();
 
-                        let prev = tracker.last_ticks.insert(pid, (total_ticks, now));
-                        if let Some((prev_ticks, prev_time)) = prev {
-                            let elapsed_sec = now.duration_since(prev_time).as_secs_f32();
-                            if elapsed_sec > 0.05 && total_ticks >= prev_ticks {
-                                let delta_ticks = total_ticks - prev_ticks;
-                                let cpu_pct = delta_ticks as f32 / elapsed_sec;
-                                return (cpu_pct * 10.0).round() / 10.0;
+                            let prev = tracker.last_ticks.insert(pid, (total_ticks, now));
+                            if let Some((prev_ticks, prev_time)) = prev {
+                                let elapsed_sec = now.duration_since(prev_time).as_secs_f32();
+                                if elapsed_sec > 0.05 && total_ticks >= prev_ticks {
+                                    let delta_ticks = total_ticks - prev_ticks;
+                                    let cpu_pct = delta_ticks as f32 / elapsed_sec;
+                                    return (cpu_pct * 10.0).round() / 10.0;
+                                }
                             }
                         }
                     }
@@ -124,50 +134,193 @@ fn compute_process_cpu_pct(pid: u32) -> f32 {
     0.0
 }
 
+fn build_fastrpc_process(
+    pid: u32,
+    name: String,
+    cmdline: String,
+    open_fastrpc_nodes: Vec<String>,
+) -> FastRpcProcess {
+    let mut rss_mb = 0;
+    let statm_path = resolve_sysfs_path(format!("/proc/{}/statm", pid));
+    let mut statm_buf = [0u8; 256];
+    if let Some(bytes) = read_small_file_stack(&statm_path, &mut statm_buf) {
+        if let Ok(statm) = std::str::from_utf8(bytes) {
+            if let Some(pages_str) = statm.split_whitespace().nth(1) {
+                if let Ok(pages) = pages_str.parse::<u64>() {
+                    rss_mb = (pages * 4096) / (1024 * 1024);
+                }
+            }
+        }
+    }
+
+    let (
+        model_name,
+        model_path,
+        model_size_mb,
+        target_device,
+        n_threads,
+        n_gpu_layers,
+        flash_attn,
+        context_size,
+        port,
+    ) = parse_llm_args_from_cmdline(&cmdline);
+
+    let devices = if !open_fastrpc_nodes.is_empty() {
+        open_fastrpc_nodes.clone()
+    } else {
+        vec!["/dev/fastrpc-cdsp".to_string()]
+    };
+
+    let device = if open_fastrpc_nodes
+        .iter()
+        .any(|d| d.ends_with("fastrpc-cdsp"))
+    {
+        "/dev/fastrpc-cdsp".to_string()
+    } else if let Some(first) = open_fastrpc_nodes.first() {
+        first.clone()
+    } else {
+        "/dev/fastrpc-cdsp".to_string()
+    };
+
+    let polling_cpu_pct = compute_process_cpu_pct(pid);
+
+    let (_, _, _, _, little_ticks, big_ticks) =
+        get_process_threads_placement_with_predicate(pid, is_big_core);
+    let total_ticks = little_ticks + big_ticks;
+    let (big_ratio, little_ratio) = if total_ticks > 0 {
+        (
+            big_ticks as f32 / total_ticks as f32,
+            little_ticks as f32 / total_ticks as f32,
+        )
+    } else {
+        (1.0, 0.0)
+    };
+    let big_cores_cpu_pct = ((polling_cpu_pct * big_ratio) * 10.0).round() / 10.0;
+    let little_cores_cpu_pct = ((polling_cpu_pct * little_ratio) * 10.0).round() / 10.0;
+    let engine_metrics = port.and_then(query_llama_slots);
+
+    FastRpcProcess {
+        pid,
+        name,
+        cmdline,
+        model_name,
+        model_path,
+        model_size_mb,
+        target_device,
+        n_threads,
+        n_gpu_layers,
+        flash_attn,
+        context_size,
+        port,
+        rss_mb,
+        device,
+        devices,
+        polling_cpu_pct,
+        big_cores_cpu_pct,
+        little_cores_cpu_pct,
+        engine_metrics,
+    }
+}
+
 /// Scan active AI workloads using a hybrid strategy:
 /// 1. Command-line inspection (/proc/*/cmdline, world-readable) matching HTP / QNN / llama-server
 /// 2. File descriptor inspection (/proc/*/fd, when elevated) matching /dev/fastrpc-cdsp*
 pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
-    let is_custom_root = std::env::var("VENTOP_SYSFS_ROOT")
-        .map(|v| !v.is_empty())
-        .unwrap_or(false);
+    let is_default_root = crate::file_cache::is_default_sysfs_root();
+    let now = Instant::now();
 
     let mut found_map: HashMap<u32, FastRpcProcess> = HashMap::new();
-    let mut known_non_client_pids: std::collections::HashSet<u32> =
-        std::collections::HashSet::new();
-    let mut last_full_sweep = Instant::now();
 
-    if !is_custom_root {
+    if is_default_root {
         if let Ok(mut cache_guard) = DISCOVERY_CACHE.lock() {
             if let Some(ref mut cache) = *cache_guard {
                 if cache.last_scan.elapsed().as_millis() < 1000 {
                     let refreshed: Vec<FastRpcProcess> = cache
                         .processes
-                        .iter()
-                        .cloned()
+                        .drain(..)
                         .filter_map(refresh_fastrpc_process)
                         .collect();
                     cache.processes = refreshed.clone();
                     return refreshed;
                 }
                 if cache.last_full_sweep.elapsed().as_secs() < 15 {
-                    known_non_client_pids = cache.known_non_client_pids.clone();
-                    last_full_sweep = cache.last_full_sweep;
-                    for p in cache
-                        .processes
-                        .iter()
-                        .cloned()
-                        .filter_map(refresh_fastrpc_process)
-                    {
-                        found_map.insert(p.pid, p);
+                    let mut refreshed = Vec::with_capacity(cache.processes.len());
+                    for p in cache.processes.drain(..) {
+                        if let Some(rp) = refresh_fastrpc_process(p) {
+                            found_map.insert(rp.pid, rp);
+                        }
                     }
+                    let current_pid = std::process::id();
+                    if let Ok(entries) = fs::read_dir("/proc") {
+                        for entry in entries.flatten() {
+                            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
+                                continue;
+                            };
+                            if pid == current_pid
+                                || found_map.contains_key(&pid)
+                                || cache.known_non_client_pids.contains(&pid)
+                            {
+                                continue;
+                            }
+                            if let Some(proc) = inspect_single_fastrpc_pid(
+                                pid,
+                                &entry.path(),
+                                &mut cache.known_non_client_pids,
+                            ) {
+                                found_map.insert(pid, proc);
+                            }
+                        }
+                    }
+                    refreshed.extend(found_map.into_values());
+                    refreshed.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
+                    if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
+                        if let Some(tracker) = tracker_guard.as_mut() {
+                            tracker
+                                .last_ticks
+                                .retain(|pid, _| refreshed.iter().any(|p| p.pid == *pid));
+                        }
+                    }
+                    cache.processes = refreshed.clone();
+                    cache.last_scan = now;
+                    return refreshed;
                 }
             }
         }
     }
 
-    let current_pid = std::process::id();
+    if is_default_root {
+        let sweep = get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client);
+        for cand in sweep.fastrpc_candidates {
+            let proc = build_fastrpc_process(
+                cand.pid,
+                cand.name,
+                cand.cmdline,
+                cand.open_fastrpc_nodes,
+            );
+            found_map.insert(cand.pid, proc);
+        }
+        if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
+            if let Some(tracker) = tracker_guard.as_mut() {
+                tracker
+                    .last_ticks
+                    .retain(|pid, _| found_map.contains_key(pid));
+            }
+        }
+        let mut processes: Vec<FastRpcProcess> = found_map.into_values().collect();
+        processes.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
+        if let Ok(mut cache_guard) = DISCOVERY_CACHE.lock() {
+            *cache_guard = Some(FastRpcDiscoveryCache {
+                last_scan: now,
+                last_full_sweep: sweep.timestamp,
+                processes: processes.clone(),
+                known_non_client_pids: sweep.non_fastrpc_pids,
+            });
+        }
+        return processes;
+    }
 
+    let current_pid = std::process::id();
+    let mut known_non_client_pids = std::collections::HashSet::new();
     let proc_dir = resolve_sysfs_path("/proc");
     let entries = match fs::read_dir(&proc_dir) {
         Ok(e) => e,
@@ -181,218 +334,14 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
             Ok(p) => p,
             Err(_) => continue,
         };
-
-        if pid == current_pid
-            || found_map.contains_key(&pid)
-            || known_non_client_pids.contains(&pid)
+        if pid == current_pid || found_map.contains_key(&pid) {
+            continue;
+        }
+        if let Some(proc) =
+            inspect_single_fastrpc_pid(pid, &entry.path(), &mut known_non_client_pids)
         {
-            continue;
+            found_map.insert(pid, proc);
         }
-
-        let cmdline_path = entry.path().join("cmdline");
-        let cmdline = fs::read(&cmdline_path)
-            .map(|bytes| {
-                bytes
-                    .split(|&b| b == 0)
-                    .map(|s| String::from_utf8_lossy(s))
-                    .filter(|s| !s.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .unwrap_or_default();
-
-        // Kernel worker threads have an empty cmdline and never open FastRPC from userspace
-        if cmdline.is_empty() {
-            known_non_client_pids.insert(pid);
-            continue;
-        }
-
-        let comm_path = entry.path().join("comm");
-        let name = fs::read_to_string(&comm_path)
-            .map(|s| s.trim().to_string())
-            .unwrap_or_else(|_| "unknown".to_string());
-        let name_lower = name.to_lowercase();
-
-        // Skip shell scripts, supervisor wrappers, and standard utility interpreters
-        if name_lower == "bash"
-            || name_lower == "sh"
-            || name_lower == "dash"
-            || name_lower == "zsh"
-            || name_lower.ends_with(".sh")
-            || name_lower.ends_with(".s")
-        {
-            known_non_client_pids.insert(pid);
-            continue;
-        }
-
-        // Blacklist system daemons and non-compute DSP / audio / sensor routing services
-        const DAEMON_BLACKLIST: &[&str] = &[
-            "cdsprpcd",
-            "adsprpcd",
-            "fastrpc-daemon",
-            "qrtr-lookup",
-            "sensors-daemon",
-            "pulseaudio",
-            "pipewire",
-            "audio-hal",
-        ];
-        let first_cmd_word = cmdline
-            .split_whitespace()
-            .next()
-            .unwrap_or("")
-            .to_lowercase();
-        let is_daemon = DAEMON_BLACKLIST.iter().any(|d| {
-            name_lower.contains(d)
-                || first_cmd_word.contains(d)
-                || cmdline.to_lowercase().contains(&format!("/{}", d))
-        });
-        if is_daemon {
-            known_non_client_pids.insert(pid);
-            continue;
-        }
-
-        // Check if executable is an AI / NPU binary candidate
-        let is_npu_binary = name_lower.contains("llama")
-            || name_lower.contains("qnn")
-            || name_lower.contains("snpe");
-
-        let has_explicit_htp = cmdline.contains("-dev HTP")
-            || cmdline.contains("--device HTP")
-            || cmdline.contains("HTP0")
-            || cmdline.contains("libggml-hexagon")
-            || name_lower.contains("qnn")
-            || name_lower.contains("snpe");
-        let is_cpu_only_flags = cmdline.contains("--embedding")
-            || cmdline.contains("-ngl 0")
-            || cmdline.contains("--n-gpu-layers 0");
-
-        let is_npu_cmdline = is_npu_binary
-            && (has_explicit_htp
-                || (!is_cpu_only_flags && (cmdline.contains("-m") || cmdline.contains("--model"))));
-
-        // Inspect open file descriptors in /proc/[pid]/fd
-        let mut open_fastrpc_nodes = Vec::new();
-        let fd_dir = entry.path().join("fd");
-        let mut fd_read_success = false;
-        if let Ok(fd_entries) = fs::read_dir(&fd_dir) {
-            fd_read_success = true;
-            for fd_entry in fd_entries.flatten() {
-                if let Ok(target) = fs::read_link(fd_entry.path()) {
-                    let target_str = target.to_string_lossy();
-                    // Must specifically hold open CDSP FastRPC device (not ADSP, SMD, or other DSPs)
-                    let is_cdsp_dev = target_str == "/dev/fastrpc-cdsp"
-                        || target_str == "/dev/fastrpc-cdsp-secure"
-                        || target_str.ends_with("/fastrpc-cdsp")
-                        || target_str.ends_with("/fastrpc-cdsp-secure");
-                    if is_cdsp_dev {
-                        let node = target_str.to_string();
-                        if !open_fastrpc_nodes.contains(&node) {
-                            open_fastrpc_nodes.push(node);
-                        }
-                    }
-                }
-            }
-        }
-
-        // Qualification rule:
-        // When elevated (/proc/[pid]/fd is readable), MUST hold open /dev/fastrpc-cdsp(-secure).
-        // When unprivileged (fd returns EACCES), fallback to confirmed AI binary cmdline with model or device flags.
-        let is_qualified = if fd_read_success {
-            !open_fastrpc_nodes.is_empty()
-        } else {
-            is_npu_cmdline
-        };
-
-        if !is_qualified {
-            known_non_client_pids.insert(pid);
-            continue;
-        }
-
-        // Read RSS memory from /proc/[pid]/statm (world-readable)
-        let mut rss_mb = 0;
-        let statm_path = entry.path().join("statm");
-        if let Ok(statm) = fs::read_to_string(&statm_path) {
-            let parts: Vec<&str> = statm.split_whitespace().collect();
-            if parts.len() >= 2 {
-                if let Ok(pages) = parts[1].parse::<u64>() {
-                    rss_mb = (pages * 4096) / (1024 * 1024);
-                }
-            }
-        }
-
-        let (
-            model_name,
-            model_path,
-            model_size_mb,
-            target_device,
-            n_threads,
-            n_gpu_layers,
-            flash_attn,
-            context_size,
-            port,
-        ) = parse_llm_args_from_cmdline(&cmdline);
-
-        let devices = if !open_fastrpc_nodes.is_empty() {
-            open_fastrpc_nodes.clone()
-        } else {
-            vec!["/dev/fastrpc-cdsp".to_string()]
-        };
-
-        let device = if open_fastrpc_nodes
-            .iter()
-            .any(|d| d.ends_with("fastrpc-cdsp"))
-        {
-            "/dev/fastrpc-cdsp".to_string()
-        } else if let Some(first) = open_fastrpc_nodes.first() {
-            first.clone()
-        } else {
-            "/dev/fastrpc-cdsp".to_string()
-        };
-
-        let polling_cpu_pct = compute_process_cpu_pct(pid);
-
-        // Compute Big vs Little core split for this FastRPC process
-        let (_, _, _, _, little_ticks, big_ticks) =
-            get_process_threads_placement_with_predicate(pid, is_big_core);
-        let total_ticks = little_ticks + big_ticks;
-        let (big_ratio, little_ratio) = if total_ticks > 0 {
-            (
-                big_ticks as f32 / total_ticks as f32,
-                little_ticks as f32 / total_ticks as f32,
-            )
-        } else {
-            (1.0, 0.0) // default to big cores for NPU driver thread
-        };
-        let big_cores_cpu_pct = ((polling_cpu_pct * big_ratio) * 10.0).round() / 10.0;
-        let little_cores_cpu_pct = ((polling_cpu_pct * little_ratio) * 10.0).round() / 10.0;
-
-        // Query /slots if HTTP port is present (e.g. llama-server)
-        let engine_metrics = port.and_then(query_llama_slots);
-
-        found_map.insert(
-            pid,
-            FastRpcProcess {
-                pid,
-                name,
-                cmdline,
-                model_name,
-                model_path,
-                model_size_mb,
-                target_device,
-                n_threads,
-                n_gpu_layers,
-                flash_attn,
-                context_size,
-                port,
-                rss_mb,
-                device,
-                devices,
-                polling_cpu_pct,
-                big_cores_cpu_pct,
-                little_cores_cpu_pct,
-                engine_metrics,
-            },
-        );
     }
 
     if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
@@ -405,19 +354,153 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
 
     let mut processes: Vec<FastRpcProcess> = found_map.into_values().collect();
     processes.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
+    processes
+}
 
-    if !is_custom_root {
-        if let Ok(mut cache_guard) = DISCOVERY_CACHE.lock() {
-            *cache_guard = Some(FastRpcDiscoveryCache {
-                last_scan: Instant::now(),
-                last_full_sweep,
-                processes: processes.clone(),
-                known_non_client_pids,
-            });
+fn inspect_single_fastrpc_pid(
+    pid: u32,
+    pid_path: &std::path::Path,
+    known_non_client_pids: &mut std::collections::HashSet<u32>,
+) -> Option<FastRpcProcess> {
+    if is_empty_cmdline(&pid_path.join("cmdline")) {
+        known_non_client_pids.insert(pid);
+        return None;
+    }
+
+    let cmdline = fs::read(pid_path.join("cmdline"))
+        .map(|bytes| {
+            bytes
+                .split(|&b| b == 0)
+                .map(|s| String::from_utf8_lossy(s))
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default();
+
+    if cmdline.is_empty() {
+        known_non_client_pids.insert(pid);
+        return None;
+    }
+
+    let name = fs::read_to_string(pid_path.join("comm"))
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|_| "unknown".to_string());
+    let name_lower = name.to_lowercase();
+
+    if name_lower == "bash"
+        || name_lower == "sh"
+        || name_lower == "dash"
+        || name_lower == "zsh"
+        || name_lower.ends_with(".sh")
+        || name_lower.ends_with(".s")
+    {
+        known_non_client_pids.insert(pid);
+        return None;
+    }
+
+    const DAEMON_BLACKLIST: &[&[u8]] = &[
+        b"cdsprpcd",
+        b"adsprpcd",
+        b"fastrpc-daemon",
+        b"qrtr-lookup",
+        b"sensors-daemon",
+        b"pulseaudio",
+        b"pipewire",
+        b"audio-hal",
+    ];
+    let first_cmd_word = cmdline.split_whitespace().next().unwrap_or("").as_bytes();
+    let name_bytes = name.as_bytes();
+    let cmd_bytes = cmdline.as_bytes();
+    let is_daemon = DAEMON_BLACKLIST.iter().any(|d| {
+        contains_ascii_icase(name_bytes, d)
+            || contains_ascii_icase(first_cmd_word, d)
+            || cmd_bytes
+                .windows(d.len() + 1)
+                .any(|w| w[0] == b'/' && w[1..].eq_ignore_ascii_case(d))
+    });
+    if is_daemon {
+        known_non_client_pids.insert(pid);
+        return None;
+    }
+
+    let is_npu_binary =
+        name_lower.contains("llama") || name_lower.contains("qnn") || name_lower.contains("snpe");
+    let has_explicit_htp = cmdline.contains("-dev HTP")
+        || cmdline.contains("--device HTP")
+        || cmdline.contains("HTP0")
+        || cmdline.contains("libggml-hexagon")
+        || name_lower.contains("qnn")
+        || name_lower.contains("snpe");
+    let is_cpu_only_flags = cmdline.contains("--embedding")
+        || cmdline.contains("-ngl 0")
+        || cmdline.contains("--n-gpu-layers 0");
+    let is_npu_cmdline = is_npu_binary
+        && (has_explicit_htp
+            || (!is_cpu_only_flags && (cmdline.contains("-m") || cmdline.contains("--model"))));
+
+    let mut open_fastrpc_nodes = Vec::new();
+    let fd_dir = pid_path.join("fd");
+    let mut fd_read_success = false;
+
+    #[cfg(unix)]
+    if let Ok(fd_dir_file) = File::open(&fd_dir) {
+        if let Ok(fd_entries) = fs::read_dir(&fd_dir) {
+            use std::os::unix::ffi::OsStrExt;
+            use std::os::unix::io::AsRawFd;
+            fd_read_success = true;
+            let dir_fd = fd_dir_file.as_raw_fd();
+            let mut link_buf = [0u8; 128];
+            for fd_entry in fd_entries.flatten() {
+                if let Some(target_bytes) =
+                    readlink_at_stack(dir_fd, fd_entry.file_name().as_bytes(), &mut link_buf)
+                {
+                    let is_cdsp_dev = target_bytes == b"/dev/fastrpc-cdsp"
+                        || target_bytes == b"/dev/fastrpc-cdsp-secure"
+                        || target_bytes.ends_with(b"/fastrpc-cdsp")
+                        || target_bytes.ends_with(b"/fastrpc-cdsp-secure");
+                    if is_cdsp_dev {
+                        let node = String::from_utf8_lossy(target_bytes).into_owned();
+                        if !open_fastrpc_nodes.contains(&node) {
+                            open_fastrpc_nodes.push(node);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    if let Ok(fd_entries) = fs::read_dir(&fd_dir) {
+        fd_read_success = true;
+        for fd_entry in fd_entries.flatten() {
+            if let Ok(target) = fs::read_link(fd_entry.path()) {
+                let target_str = target.to_string_lossy();
+                let is_cdsp_dev = target_str == "/dev/fastrpc-cdsp"
+                    || target_str == "/dev/fastrpc-cdsp-secure"
+                    || target_str.ends_with("/fastrpc-cdsp")
+                    || target_str.ends_with("/fastrpc-cdsp-secure");
+                if is_cdsp_dev {
+                    let node = target_str.to_string();
+                    if !open_fastrpc_nodes.contains(&node) {
+                        open_fastrpc_nodes.push(node);
+                    }
+                }
+            }
         }
     }
 
-    processes
+    let is_qualified = if fd_read_success {
+        !open_fastrpc_nodes.is_empty()
+    } else {
+        is_npu_cmdline
+    };
+
+    if !is_qualified {
+        known_non_client_pids.insert(pid);
+        return None;
+    }
+
+    Some(build_fastrpc_process(pid, name, cmdline, open_fastrpc_nodes))
 }
 
 #[cfg(test)]

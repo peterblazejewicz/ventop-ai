@@ -2,6 +2,15 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{read_cached_file, read_cached_u32, resolve_sysfs_path};
+#[cfg(unix)]
+use crate::proc_scan::{read_file_at_stack, readlink_at_stack};
+#[cfg(not(unix))]
+use crate::proc_scan::read_small_file_stack;
+use crate::proc_scan::{
+    filter_and_dedup_drm_fds, get_or_run_unified_sweep, is_empty_cmdline, reset_unified_proc_sweep,
+};
+#[cfg(unix)]
+use std::fs::File;
 use std::fs;
 use std::path::Path;
 use std::sync::Mutex;
@@ -44,43 +53,90 @@ pub fn reset_gpu_tracker() {
     if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
         *guard = None;
     }
+    reset_unified_proc_sweep();
 }
 
-/// List the fd numbers in a `/proc/<pid>/fd` directory that point at a DRM node.
+/// List the fd numbers in a `/proc/<pid>/fd` directory that point at a DRM node,
+/// filtered to nodes exposing DRM fdinfo metrics and deduplicated by `(device_target, drm-client-id)`.
 fn list_drm_fds(fd_dir: &std::path::Path) -> Vec<String> {
-    let mut out = Vec::new();
-    if let Ok(fds) = fs::read_dir(fd_dir) {
-        for fd_entry in fds.flatten() {
-            if let Ok(target) = fs::read_link(fd_entry.path()) {
-                let t_str = target.to_string_lossy();
-                if t_str.starts_with("/dev/dri/card") || t_str.starts_with("/dev/dri/renderD") {
-                    out.push(fd_entry.file_name().to_string_lossy().into_owned());
+    let mut raw: Vec<(String, String)> = Vec::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::io::AsRawFd;
+        if let Ok(dir_file) = File::open(fd_dir) {
+            if let Ok(fds) = fs::read_dir(fd_dir) {
+                let dir_fd = dir_file.as_raw_fd();
+                let mut link_buf = [0u8; 128];
+                for fd_entry in fds.flatten() {
+                    let fname = fd_entry.file_name();
+                    let fname_bytes = fname.as_bytes();
+                    if let Some(target_bytes) = readlink_at_stack(dir_fd, fname_bytes, &mut link_buf) {
+                        if target_bytes.starts_with(b"/dev/dri/card")
+                            || target_bytes.starts_with(b"/dev/dri/renderD")
+                        {
+                            if let (Ok(fd_s), Ok(tgt_s)) = (
+                                std::str::from_utf8(fname_bytes),
+                                std::str::from_utf8(target_bytes),
+                            ) {
+                                raw.push((fd_s.to_string(), tgt_s.to_string()));
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-    out
+    #[cfg(not(unix))]
+    {
+        if let Ok(fds) = fs::read_dir(fd_dir) {
+            for fd_entry in fds.flatten() {
+                if let Ok(target) = fs::read_link(fd_entry.path()) {
+                    let t_str = target.to_string_lossy();
+                    if t_str.starts_with("/dev/dri/card") || t_str.starts_with("/dev/dri/renderD") {
+                        raw.push((
+                            fd_entry.file_name().to_string_lossy().into_owned(),
+                            t_str.to_string(),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    if raw.is_empty() {
+        return Vec::new();
+    }
+    if let Some(pid_dir) = fd_dir.parent() {
+        let fdinfo_dir = pid_dir.join("fdinfo");
+        if fdinfo_dir.exists() {
+            return filter_and_dedup_drm_fds(&fdinfo_dir, raw, &parse_drm_fdinfo_with_client);
+        }
+    }
+    raw.into_iter().map(|(fd, _)| fd).collect()
 }
 
-/// Parse DRM `fdinfo` content (`drm-engine-gpu: <ns> ns`, `drm-total-memory: <val> KiB|MiB`)
-pub fn parse_drm_fdinfo(content: &str) -> Option<(u64, u64)> {
+/// Parse DRM `fdinfo` content (`drm-client-id:`, `drm-engine-gpu: <ns> ns`, `drm-total-memory: <val> KiB|MiB`)
+pub fn parse_drm_fdinfo_with_client(content: &str) -> Option<(Option<u64>, u64, u64)> {
     if !content.contains("drm-driver:") && !content.contains("drm-engine-gpu:") {
         return None;
     }
+    let mut client_id = None;
     let mut engine_ns = 0u64;
     let mut mem_bytes = 0u64;
 
     for line in content.lines() {
         let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("drm-engine-gpu:") {
+        if let Some(rest) = trimmed.strip_prefix("drm-client-id:") {
+            client_id = rest.split_whitespace().next().and_then(|s| s.parse::<u64>().ok());
+        } else if let Some(rest) = trimmed.strip_prefix("drm-engine-gpu:") {
             if let Some(num_str) = rest.split_whitespace().next() {
                 engine_ns = num_str.parse::<u64>().unwrap_or(0);
             }
         } else if let Some(rest) = trimmed.strip_prefix("drm-total-memory:") {
-            let parts: Vec<&str> = rest.split_whitespace().collect();
-            if let Some(val_str) = parts.first() {
+            let mut parts = rest.split_whitespace();
+            if let Some(val_str) = parts.next() {
                 if let Ok(val) = val_str.parse::<u64>() {
-                    let unit = parts.get(1).copied().unwrap_or("B");
+                    let unit = parts.next().unwrap_or("B");
                     mem_bytes = match unit {
                         "KiB" | "kB" => val * 1024,
                         "MiB" | "MB" => val * 1024 * 1024,
@@ -92,31 +148,70 @@ pub fn parse_drm_fdinfo(content: &str) -> Option<(u64, u64)> {
         }
     }
 
+    Some((client_id, engine_ns, mem_bytes))
+}
+
+/// Parse DRM `fdinfo` content (`drm-engine-gpu: <ns> ns`, `drm-total-memory: <val> KiB|MiB`)
+pub fn parse_drm_fdinfo(content: &str) -> Option<(u64, u64)> {
+    let (_, engine_ns, mem_bytes) = parse_drm_fdinfo_with_client(content)?;
     Some((engine_ns, mem_bytes))
+}
+
+enum GpuBusySource {
+    DirectPct(String),
+    DirectRatio(String),
+    DrmFdinfo,
+}
+
+fn discover_gpu_busy_source(base_str: &str) -> GpuBusySource {
+    for suffix in ["gpu_busy_percentage", "device/gpu_busy_percentage"] {
+        let p = format!("{}/{}", base_str, suffix);
+        if read_cached_u32(&p).is_some() {
+            return GpuBusySource::DirectPct(p);
+        }
+    }
+    for suffix in ["device/gpubusy", "gpubusy"] {
+        let p = format!("{}/{}", base_str, suffix);
+        if read_cached_file(&p).is_ok() {
+            return GpuBusySource::DirectRatio(p);
+        }
+    }
+    GpuBusySource::DrmFdinfo
 }
 
 fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     let base_str = devfreq_base.to_string_lossy();
 
     // 1. Check direct sysfs GPU busy nodes (`gpu_busy_percentage` or `gpubusy`) if exposed
-    if let Some(pct) = read_cached_u32(&format!("{}/gpu_busy_percentage", base_str))
-        .or_else(|| read_cached_u32(&format!("{}/device/gpu_busy_percentage", base_str)))
-    {
-        return (Some(pct.min(100) as f32), None);
-    }
+    let owned_source;
+    let busy_source = if crate::file_cache::is_default_sysfs_root() {
+        static GPU_BUSY_SOURCE: std::sync::OnceLock<GpuBusySource> = std::sync::OnceLock::new();
+        GPU_BUSY_SOURCE.get_or_init(|| discover_gpu_busy_source(&base_str))
+    } else {
+        owned_source = discover_gpu_busy_source(&base_str);
+        &owned_source
+    };
 
-    if let Ok(gpubusy_str) = read_cached_file(&format!("{}/device/gpubusy", base_str))
-        .or_else(|_| read_cached_file(&format!("{}/gpubusy", base_str)))
-    {
-        let parts: Vec<&str> = gpubusy_str.split_whitespace().collect();
-        if parts.len() >= 2 {
-            if let (Ok(busy), Ok(total)) = (parts[0].parse::<u64>(), parts[1].parse::<u64>()) {
-                if total > 0 {
-                    let pct = (((busy as f64 / total as f64) * 100.0) * 10.0).round() / 10.0;
-                    return (Some((pct as f32).clamp(0.0, 100.0)), None);
+    match busy_source {
+        GpuBusySource::DirectPct(p) => {
+            if let Some(pct) = read_cached_u32(p) {
+                return (Some(pct.min(100) as f32), None);
+            }
+        }
+        GpuBusySource::DirectRatio(p) => {
+            if let Ok(gpubusy_str) = read_cached_file(p) {
+                let mut parts = gpubusy_str.split_whitespace();
+                if let (Some(p0), Some(p1)) = (parts.next(), parts.next()) {
+                    if let (Ok(busy), Ok(total)) = (p0.parse::<u64>(), p1.parse::<u64>()) {
+                        if total > 0 {
+                            let pct = (((busy as f64 / total as f64) * 100.0) * 10.0).round() / 10.0;
+                            return (Some((pct as f32).clamp(0.0, 100.0)), None);
+                        }
+                    }
                 }
             }
         }
+        GpuBusySource::DrmFdinfo => {}
     }
 
     // 2. Check debugfs DRI GEM memory (`/sys/kernel/debug/dri/0/mm`: `used <pages> pages`)
@@ -138,72 +233,92 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     // 3. Inspect DRM client `/proc/<pid>/fdinfo/*` for `drm-engine-gpu` and `drm-total-memory`
     // Cache candidate DRM client PIDs for 2 seconds and remember non-DRM PIDs for 15 seconds.
     let now = Instant::now();
+    let is_default_root = crate::file_cache::is_default_sysfs_root();
     let mut candidate_pids: Vec<(u32, Vec<String>)> = Vec::new();
-    let mut known_non_drm_pids = std::collections::HashSet::new();
-    let mut last_full_sweep = now;
     let mut use_cached = false;
+    let mut needs_full_sweep = true;
 
-    if let Ok(guard) = GPU_CLIENT_PID_CACHE.lock() {
-        if let Some(ref cache) = *guard {
-            if now.duration_since(cache.last_scan).as_millis() < 2000 {
-                candidate_pids = cache.clients.clone();
-                use_cached = true;
-            } else if now.duration_since(cache.last_full_sweep).as_secs() < 15 {
-                // Re-list the DRM fds of known clients (they open and close render fds);
-                // a client with none left (or that exited) drops out until the next sweep.
-                candidate_pids = cache
-                    .clients
-                    .iter()
-                    .filter_map(|(pid, _)| {
-                        let fds = list_drm_fds(&resolve_sysfs_path(format!("/proc/{}/fd", pid)));
-                        (!fds.is_empty()).then_some((*pid, fds))
-                    })
-                    .collect();
-                known_non_drm_pids = cache.known_non_drm_pids.clone();
-                last_full_sweep = cache.last_full_sweep;
+    if is_default_root {
+        if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
+            if let Some(ref mut cache) = *guard {
+                if now.duration_since(cache.last_scan).as_millis() < 2000 {
+                    candidate_pids = cache.clients.clone();
+                    use_cached = true;
+                } else if now.duration_since(cache.last_full_sweep).as_secs() < 15 {
+                    needs_full_sweep = false;
+                    // Re-list the DRM fds of known clients (they open and close render fds);
+                    // a client with none left (or that exited) drops out until the next sweep.
+                    cache.clients.retain_mut(|(pid, fds)| {
+                        let new_fds = list_drm_fds(&resolve_sysfs_path(format!("/proc/{}/fd", pid)));
+                        if new_fds.is_empty() {
+                            false
+                        } else {
+                            *fds = new_fds;
+                            true
+                        }
+                    });
+                    let current_pid = std::process::id();
+                    if let Ok(entries) = fs::read_dir("/proc") {
+                        for entry in entries.flatten() {
+                            if let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() {
+                                if pid == current_pid
+                                    || cache.clients.iter().any(|(p, _)| *p == pid)
+                                    || cache.known_non_drm_pids.contains(&pid)
+                                {
+                                    continue;
+                                }
+                                if is_empty_cmdline(&entry.path().join("cmdline")) {
+                                    cache.known_non_drm_pids.insert(pid);
+                                    continue;
+                                }
+                                let drm_fds = list_drm_fds(&entry.path().join("fd"));
+                                if !drm_fds.is_empty() {
+                                    cache.clients.push((pid, drm_fds));
+                                } else {
+                                    cache.known_non_drm_pids.insert(pid);
+                                }
+                            }
+                        }
+                    }
+                    cache.last_scan = now;
+                    candidate_pids = cache.clients.clone();
+                    use_cached = true;
+                }
             }
         }
     }
 
     if !use_cached {
-        let current_pid = std::process::id();
-        let proc_dir = resolve_sysfs_path("/proc");
-        if let Ok(entries) = fs::read_dir(&proc_dir) {
-            for entry in entries.flatten() {
-                if let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() {
-                    if pid == current_pid
-                        || candidate_pids.iter().any(|(p, _)| *p == pid)
-                        || known_non_drm_pids.contains(&pid)
-                    {
-                        continue;
-                    }
-                    // Skip kernel worker threads (empty cmdline) when running against live /proc
-                    if crate::file_cache::is_default_sysfs_root() {
-                        let cmdline_path = entry.path().join("cmdline");
-                        if fs::read(&cmdline_path)
-                            .map(|b| b.is_empty())
-                            .unwrap_or(true)
-                        {
-                            known_non_drm_pids.insert(pid);
+        if is_default_root && needs_full_sweep {
+            let sweep = get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client);
+            candidate_pids = sweep.drm_clients;
+            if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
+                *guard = Some(GpuClientPidCache {
+                    clients: candidate_pids.clone(),
+                    known_non_drm_pids: sweep.non_drm_pids,
+                    last_scan: now,
+                    last_full_sweep: sweep.timestamp,
+                });
+            }
+        } else {
+            let current_pid = std::process::id();
+            let proc_dir = resolve_sysfs_path("/proc");
+            if let Ok(entries) = fs::read_dir(&proc_dir) {
+                for entry in entries.flatten() {
+                    if let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() {
+                        if pid == current_pid {
                             continue;
                         }
-                    }
-                    let drm_fds = list_drm_fds(&entry.path().join("fd"));
-                    if !drm_fds.is_empty() {
-                        candidate_pids.push((pid, drm_fds));
-                    } else {
-                        known_non_drm_pids.insert(pid);
+                        if is_default_root && is_empty_cmdline(&entry.path().join("cmdline")) {
+                            continue;
+                        }
+                        let drm_fds = list_drm_fds(&entry.path().join("fd"));
+                        if !drm_fds.is_empty() {
+                            candidate_pids.push((pid, drm_fds));
+                        }
                     }
                 }
             }
-        }
-        if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
-            *guard = Some(GpuClientPidCache {
-                clients: candidate_pids.clone(),
-                known_non_drm_pids,
-                last_scan: now,
-                last_full_sweep,
-            });
         }
     }
 
@@ -211,24 +326,50 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     let mut total_vram_bytes = 0u64;
     let mut found_drm = false;
 
-    // Read fdinfo of the DRM fds only (gnome-shell holds about 120 fds, 10 of them DRM).
+    // Read fdinfo of the deduplicated DRM fds using stack buffers.
+    let mut fdinfo_buf = [0u8; 2048];
     for (pid, fds) in candidate_pids {
         let fdinfo_dir = resolve_sysfs_path(format!("/proc/{}/fdinfo", pid));
-        {
-            let mut max_pid_ns = 0u64;
-            let mut max_pid_mem = 0u64;
-            for fd in &fds {
-                if let Ok(content) = fs::read_to_string(fdinfo_dir.join(fd)) {
-                    if let Some((ns, mem)) = parse_drm_fdinfo(&content) {
+        #[cfg(unix)]
+        let dir_file = File::open(&fdinfo_dir).ok();
+        let mut max_pid_ns = 0u64;
+        let mut max_pid_mem = 0u64;
+        for fd in &fds {
+            let fallback_vec;
+            #[cfg(unix)]
+            let bytes_opt = if let Some(ref df) = dir_file {
+                use std::os::unix::io::AsRawFd;
+                match read_file_at_stack(df.as_raw_fd(), fd.as_bytes(), &mut fdinfo_buf) {
+                    Some(b) => Some(b),
+                    None => {
+                        fallback_vec = fs::read(fdinfo_dir.join(fd)).ok();
+                        fallback_vec.as_deref()
+                    }
+                }
+            } else {
+                None
+            };
+            #[cfg(not(unix))]
+            let bytes_opt = match read_small_file_stack(&fdinfo_dir.join(fd), &mut fdinfo_buf) {
+                Some(b) if b.len() < fdinfo_buf.len() => Some(b),
+                _ => {
+                    fallback_vec = fs::read(fdinfo_dir.join(fd)).ok();
+                    fallback_vec.as_deref()
+                }
+            };
+
+            if let Some(bytes) = bytes_opt {
+                if let Ok(content) = std::str::from_utf8(bytes) {
+                    if let Some((ns, mem)) = parse_drm_fdinfo(content) {
                         found_drm = true;
                         max_pid_ns = max_pid_ns.max(ns);
                         max_pid_mem = max_pid_mem.max(mem);
                     }
                 }
             }
-            total_engine_ns = total_engine_ns.saturating_add(max_pid_ns);
-            total_vram_bytes = total_vram_bytes.saturating_add(max_pid_mem);
         }
+        total_engine_ns = total_engine_ns.saturating_add(max_pid_ns);
+        total_vram_bytes = total_vram_bytes.saturating_add(max_pid_mem);
     }
 
     let fd_vram_mb = if total_vram_bytes > 0 {

@@ -167,56 +167,346 @@ fn discover_hwmon_devices() -> Vec<(PathBuf, String)> {
     out
 }
 
+struct FanDevicePlan {
+    priority: u8,
+    device_name: String,
+    channels: Vec<(String, String)>, // (fanN_input, fanN_fault)
+}
+
+struct PowerDevicePlan {
+    priority: u8,
+    device_name: String,
+    power_inputs: Vec<String>,
+    volt_inputs: Vec<String>,
+    curr_inputs: Vec<String>,
+}
+
+struct StaticHwmonPlan {
+    fan_candidates: Vec<FanDevicePlan>,
+    power_candidates: Vec<PowerDevicePlan>,
+}
+
+fn discover_static_hwmon_plan() -> StaticHwmonPlan {
+    let devices = discover_hwmon_devices();
+    let mut fan_candidates = Vec::new();
+    let mut power_candidates = Vec::new();
+
+    for (path, dev_name) in devices {
+        let dev_name_lower = dev_name.to_lowercase();
+        let fan_priority = if dev_name_lower.contains("emc") {
+            3
+        } else if dev_name_lower.contains("fan") {
+            2
+        } else {
+            0
+        };
+        let power_priority =
+            if dev_name_lower.contains("ina232") || dev_name_lower.contains("ina2") {
+                2
+            } else if dev_name_lower.contains("ina") || dev_name_lower.contains("power") {
+                1
+            } else {
+                0
+            };
+
+        if fan_priority == 0 && power_priority == 0 {
+            continue;
+        }
+
+        let prefixes = scan_hwmon_input_prefixes_uncached(&path);
+
+        let mut f_channels = Vec::new();
+        let mut p_in = Vec::new();
+        let mut v_in = Vec::new();
+        let mut c_in = Vec::new();
+        let has_bus_volt = prefixes
+            .iter()
+            .any(|(p, _)| matches!(parse_hwmon_channel(p, "in"), Some(ch) if ch >= 1));
+
+        for (prefix, input_path) in prefixes {
+            if matches!(parse_hwmon_channel(&prefix, "fan"), Some(ch) if ch >= 1) {
+                let fault_path = path.join(format!("{}_fault", prefix));
+                f_channels.push((input_path, fault_path.to_string_lossy().to_string()));
+            } else if power_priority > 0 {
+                if matches!(parse_hwmon_channel(&prefix, "power"), Some(ch) if ch >= 1) {
+                    p_in.push(input_path);
+                } else if let Some(ch) = parse_hwmon_channel(&prefix, "in") {
+                    if ch == 0 && has_bus_volt {
+                        continue;
+                    }
+                    v_in.push(input_path);
+                } else if matches!(parse_hwmon_channel(&prefix, "curr"), Some(ch) if ch >= 1) {
+                    c_in.push(input_path);
+                }
+            }
+        }
+
+        if !f_channels.is_empty() {
+            fan_candidates.push(FanDevicePlan {
+                priority: if fan_priority > 0 { fan_priority } else { 1 },
+                device_name: if !dev_name.is_empty() {
+                    dev_name.clone()
+                } else {
+                    "fan".to_string()
+                },
+                channels: f_channels,
+            });
+        }
+
+        if power_priority > 0 && !p_in.is_empty() {
+            power_candidates.push(PowerDevicePlan {
+                priority: power_priority,
+                device_name: dev_name,
+                power_inputs: p_in,
+                volt_inputs: v_in,
+                curr_inputs: c_in,
+            });
+        }
+    }
+
+    // If no dedicated fan controller (>= 2) exists, scan generic hwmon directories as fallback (priority 1).
+    if !fan_candidates.iter().any(|c| c.priority >= 2) {
+        for (path, dev_name) in discover_hwmon_devices() {
+            let dev_name_lower = dev_name.to_lowercase();
+            if dev_name_lower.contains("emc")
+                || dev_name_lower.contains("fan")
+                || dev_name_lower.contains("ina")
+                || dev_name_lower.contains("power")
+                || dev_name_lower.contains("tsens")
+            {
+                continue;
+            }
+            let prefixes = scan_hwmon_input_prefixes_uncached(&path);
+            let mut f_channels = Vec::new();
+            for (prefix, input_path) in prefixes {
+                if matches!(parse_hwmon_channel(&prefix, "fan"), Some(ch) if ch >= 1) {
+                    let fault_path = path.join(format!("{}_fault", prefix));
+                    f_channels.push((input_path, fault_path.to_string_lossy().to_string()));
+                }
+            }
+            if !f_channels.is_empty() {
+                fan_candidates.push(FanDevicePlan {
+                    priority: 1,
+                    device_name: if !dev_name.is_empty() {
+                        dev_name
+                    } else {
+                        "fan".to_string()
+                    },
+                    channels: f_channels,
+                });
+            }
+        }
+    }
+
+    fan_candidates.sort_by_key(|a| std::cmp::Reverse(a.priority));
+    power_candidates.sort_by_key(|a| std::cmp::Reverse(a.priority));
+
+    StaticHwmonPlan {
+        fan_candidates,
+        power_candidates,
+    }
+}
+
+struct FanCacheState {
+    rpm: Option<u32>,
+    device: Option<String>,
+    ts: std::time::Instant,
+    /// `(candidate_index, channel_index)` when a single spinning fan channel is active.
+    active_channel: Option<(usize, usize)>,
+    last_full_scan: std::time::Instant,
+}
+
+fn read_fan_channel(input_path: &str, fault_path: &str) -> Option<u32> {
+    let rpm = read_cached_u32(input_path)?;
+    if rpm > MAX_SANE_FAN_RPM {
+        return None;
+    }
+    if rpm > 0 {
+        if let Some(fault) = read_cached_u32(fault_path) {
+            if fault != 0 {
+                return None;
+            }
+        }
+    }
+    Some(rpm)
+}
+
+fn read_hardware_power_fan_default() -> HardwarePowerFan {
+    static CACHE: std::sync::Mutex<Option<(HardwarePowerFan, std::time::Instant)>> =
+        std::sync::Mutex::new(None);
+    if let Ok(guard) = CACHE.lock() {
+        if let Some((ref cached, ts)) = *guard {
+            if ts.elapsed().as_millis() < 500 {
+                let mut out = cached.clone();
+                let baseline = get_idle_baseline_watts();
+                out.idle_baseline_watts = baseline;
+                out.power_above_idle_watts = out
+                    .board_power_watts
+                    .map(|w| ((w - baseline).max(0.0) * 100.0).round() / 100.0)
+                    .unwrap_or(0.0);
+                return out;
+            }
+        }
+    }
+
+    static HWMON_PLAN: std::sync::OnceLock<StaticHwmonPlan> = std::sync::OnceLock::new();
+    let plan = HWMON_PLAN.get_or_init(discover_static_hwmon_plan);
+
+    static FAN_CACHE: std::sync::Mutex<Option<FanCacheState>> = std::sync::Mutex::new(None);
+    const FAN_TTL_MS: u128 = 3000;
+    const FULL_FAN_RESCAN_SECS: u64 = 15;
+
+    let mut result = HardwarePowerFan::default();
+
+    let (fan_rpm, fan_device) = {
+        let mut fguard = FAN_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        let now = std::time::Instant::now();
+        if let Some(ref state) = *fguard {
+            if now.duration_since(state.ts).as_millis() < FAN_TTL_MS {
+                (state.rpm, state.device.clone())
+            } else if let Some((cand_idx, ch_idx)) = state.active_channel {
+                // Fast-path only when there is a single fan device at the winning priority (e.g. Ventuno Q's single EMC2305)
+                let single_top_dev = plan
+                    .fan_candidates
+                    .get(cand_idx)
+                    .is_some_and(|c| {
+                        plan.fan_candidates
+                            .iter()
+                            .filter(|o| o.priority >= c.priority)
+                            .count()
+                            == 1
+                    });
+                if single_top_dev
+                    && now.duration_since(state.last_full_scan).as_secs() < FULL_FAN_RESCAN_SECS
+                {
+                    if let Some((ref inp, ref flt)) =
+                        plan.fan_candidates[cand_idx].channels.get(ch_idx)
+                    {
+                        if let Some(rpm) = read_fan_channel(inp, flt).filter(|&r| r > 0) {
+                            let dev = Some(plan.fan_candidates[cand_idx].device_name.clone());
+                            let last_full = state.last_full_scan;
+                            *fguard = Some(FanCacheState {
+                                rpm: Some(rpm),
+                                device: dev.clone(),
+                                ts: now,
+                                active_channel: Some((cand_idx, ch_idx)),
+                                last_full_scan: last_full,
+                            });
+                            (Some(rpm), dev)
+                        } else {
+                            scan_all_fan_channels_and_cache(plan, &mut fguard, now)
+                        }
+                    } else {
+                        scan_all_fan_channels_and_cache(plan, &mut fguard, now)
+                    }
+                } else {
+                    scan_all_fan_channels_and_cache(plan, &mut fguard, now)
+                }
+            } else {
+                scan_all_fan_channels_and_cache(plan, &mut fguard, now)
+            }
+        } else {
+            scan_all_fan_channels_and_cache(plan, &mut fguard, now)
+        }
+    };
+
+    result.fan_rpm = fan_rpm;
+    result.fan_device = fan_device;
+
+    let mut best_power_prio = 0u8;
+    let mut best_power_uw = 0u32;
+    for cand in &plan.power_candidates {
+        if cand.priority < best_power_prio {
+            break;
+        }
+        let mut dev_uw: Option<u32> = None;
+        for p in &cand.power_inputs {
+            if let Some(uw) = read_cached_u32(p) {
+                dev_uw = Some(dev_uw.map_or(uw, |prev| prev.max(uw)));
+            }
+        }
+        if let Some(uw) = dev_uw {
+            let should_replace = cand.priority > best_power_prio
+                || (cand.priority == best_power_prio
+                    && (result.board_power_watts.is_none() || uw > best_power_uw));
+            if should_replace {
+                best_power_prio = cand.priority;
+                best_power_uw = uw;
+                result.board_power_watts = Some(uw as f64 / 1_000_000.0);
+                result.power_device = Some(cand.device_name.clone());
+                let mut best_mv: Option<u32> = None;
+                for v in &cand.volt_inputs {
+                    if let Some(mv) = read_cached_u32(v) {
+                        best_mv = Some(best_mv.map_or(mv, |prev| prev.max(mv)));
+                    }
+                }
+                let mut best_ma: Option<u32> = None;
+                for c in &cand.curr_inputs {
+                    if let Some(ma) = read_cached_u32(c) {
+                        best_ma = Some(best_ma.map_or(ma, |prev| prev.max(ma)));
+                    }
+                }
+                result.board_voltage_v = best_mv.map(|mv| mv as f64 / 1_000.0);
+                result.board_current_a = best_ma.map(|ma| ma as f64 / 1_000.0);
+            }
+        }
+    }
+
+    let baseline = get_idle_baseline_watts();
+    result.idle_baseline_watts = baseline;
+    result.power_above_idle_watts = result
+        .board_power_watts
+        .map(|w| ((w - baseline).max(0.0) * 100.0).round() / 100.0)
+        .unwrap_or(0.0);
+
+    if let Ok(mut guard) = CACHE.lock() {
+        *guard = Some((result.clone(), std::time::Instant::now()));
+    }
+    result
+}
+
+fn scan_all_fan_channels_and_cache(
+    plan: &StaticHwmonPlan,
+    fguard: &mut Option<FanCacheState>,
+    now: std::time::Instant,
+) -> (Option<u32>, Option<String>) {
+    let mut best_prio = 0u8;
+    let mut best_rpm: Option<u32> = None;
+    let mut best_dev: Option<String> = None;
+    let mut best_idx: Option<(usize, usize)> = None;
+
+    for (cand_idx, cand) in plan.fan_candidates.iter().enumerate() {
+        if cand.priority < best_prio {
+            break;
+        }
+        for (ch_idx, (inp, flt)) in cand.channels.iter().enumerate() {
+            if let Some(rpm) = read_fan_channel(inp, flt) {
+                let should_replace = cand.priority > best_prio
+                    || (cand.priority == best_prio && best_rpm.is_none_or(|prev| rpm > prev));
+                if should_replace {
+                    best_prio = cand.priority;
+                    best_rpm = Some(rpm);
+                    best_dev = Some(cand.device_name.clone());
+                    best_idx = (rpm > 0).then_some((cand_idx, ch_idx));
+                }
+            }
+        }
+    }
+
+    *fguard = Some(FanCacheState {
+        rpm: best_rpm,
+        device: best_dev.clone(),
+        ts: now,
+        active_channel: best_idx,
+        last_full_scan: now,
+    });
+    (best_rpm, best_dev)
+}
+
 /// Read hardware fan speed and live board power draw from /sys/class/hwmon
 pub fn get_hardware_power_fan() -> HardwarePowerFan {
     if crate::file_cache::is_default_sysfs_root() {
-        static CACHE: std::sync::Mutex<Option<(HardwarePowerFan, std::time::Instant)>> =
-            std::sync::Mutex::new(None);
-        if let Ok(guard) = CACHE.lock() {
-            if let Some((ref cached, ts)) = *guard {
-                if ts.elapsed().as_millis() < 500 {
-                    let mut out = cached.clone();
-                    let baseline = get_idle_baseline_watts();
-                    out.idle_baseline_watts = baseline;
-                    out.power_above_idle_watts = out
-                        .board_power_watts
-                        .map(|w| ((w - baseline).max(0.0) * 100.0).round() / 100.0)
-                        .unwrap_or(0.0);
-                    return out;
-                }
-            }
-        }
-        // Fan RPM changes over seconds and every EMC2305 register read busy-waits on I2C
-        // (about 0.7 ms of CPU each): re-read the fan at most every FAN_TTL_MS.
-        /// (fan RPM, fan device name, time of the read)
-        type FanReading = (Option<u32>, Option<String>, std::time::Instant);
-        static FAN_CACHE: std::sync::Mutex<Option<FanReading>> = std::sync::Mutex::new(None);
-        const FAN_TTL_MS: u128 = 3000;
-        let cached_fan = FAN_CACHE
-            .lock()
-            .ok()
-            .and_then(|g| g.clone())
-            .filter(|(_, _, ts)| ts.elapsed().as_millis() < FAN_TTL_MS);
-        let mut fresh = get_hardware_power_fan_uncached_opts(cached_fan.is_none());
-        match cached_fan {
-            Some((rpm, dev, _)) => {
-                fresh.fan_rpm = rpm;
-                fresh.fan_device = dev;
-            }
-            None => {
-                if let Ok(mut g) = FAN_CACHE.lock() {
-                    *g = Some((
-                        fresh.fan_rpm,
-                        fresh.fan_device.clone(),
-                        std::time::Instant::now(),
-                    ));
-                }
-            }
-        }
-        if let Ok(mut guard) = CACHE.lock() {
-            *guard = Some((fresh.clone(), std::time::Instant::now()));
-        }
-        return fresh;
+        return read_hardware_power_fan_default();
     }
     get_hardware_power_fan_uncached()
 }
@@ -644,6 +934,65 @@ mod tests {
         let pf_fallback = get_hardware_power_fan();
         assert_eq!(pf_fallback.fan_rpm, Some(1800));
         assert_eq!(pf_fallback.fan_device.as_deref(), Some("some_custom_asic"));
+
+        drop(_guard);
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_fan_channel_failover_helper() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("ventop_hw_fan_failover_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        let hwmon0 = temp_dir.join("sys/class/hwmon/hwmon0");
+        std::fs::create_dir_all(&hwmon0).unwrap();
+        std::fs::write(hwmon0.join("name"), "emc2305\n").unwrap();
+        std::fs::write(hwmon0.join("fan1_input"), "2500\n").unwrap();
+        std::fs::write(hwmon0.join("fan1_fault"), "0\n").unwrap();
+        std::fs::write(hwmon0.join("fan3_input"), "0\n").unwrap();
+        std::fs::write(hwmon0.join("fan3_fault"), "0\n").unwrap();
+
+        let _guard = EnvGuard::set_root(&temp_dir);
+        let plan = StaticHwmonPlan {
+            fan_candidates: vec![FanDevicePlan {
+                priority: 3,
+                device_name: "emc2305".to_string(),
+                channels: vec![
+                    (
+                        hwmon0.join("fan1_input").to_string_lossy().to_string(),
+                        hwmon0.join("fan1_fault").to_string_lossy().to_string(),
+                    ),
+                    (
+                        hwmon0.join("fan3_input").to_string_lossy().to_string(),
+                        hwmon0.join("fan3_fault").to_string_lossy().to_string(),
+                    ),
+                ],
+            }],
+            power_candidates: Vec::new(),
+        };
+        let mut fguard = None;
+        let now = std::time::Instant::now();
+        let (rpm1, dev1) = scan_all_fan_channels_and_cache(&plan, &mut fguard, now);
+        assert_eq!(rpm1, Some(2500));
+        assert_eq!(dev1.as_deref(), Some("emc2305"));
+        assert_eq!(fguard.as_ref().unwrap().active_channel, Some((0, 0)));
+
+        // Simulate fan1 dropping to 0 and fan3 spinning up
+        std::fs::write(hwmon0.join("fan1_input"), "0\n").unwrap();
+        std::fs::write(hwmon0.join("fan3_input"), "3100\n").unwrap();
+        crate::file_cache::reset_file_cache();
+
+        assert!(
+            read_fan_channel(
+                &plan.fan_candidates[0].channels[0].0,
+                &plan.fan_candidates[0].channels[0].1
+            )
+            .filter(|&r| r > 0)
+            .is_none()
+        );
+        let (rpm2, _) = scan_all_fan_channels_and_cache(&plan, &mut fguard, now);
+        assert_eq!(rpm2, Some(3100));
+        assert_eq!(fguard.as_ref().unwrap().active_channel, Some((0, 1)));
 
         drop(_guard);
         let _ = std::fs::remove_dir_all(&temp_dir);

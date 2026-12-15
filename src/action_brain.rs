@@ -117,6 +117,66 @@ pub fn is_arduino_router_active() -> bool {
 
 /// Inspect CAN interfaces exposed by the STM32H5 (can0, can1, can2)
 pub fn get_can_interfaces() -> Vec<CanBusStatus> {
+    if crate::file_cache::is_default_sysfs_root() {
+        type CanPaths = Vec<(String, String, String, String)>;
+        static CAN_CACHE: std::sync::Mutex<Option<(CanPaths, std::time::Instant)>> =
+            std::sync::Mutex::new(None);
+
+        let paths = {
+            let mut guard = CAN_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+            let refresh = match *guard {
+                Some((_, ts)) => ts.elapsed().as_secs() >= 2,
+                None => true,
+            };
+            if refresh {
+                let mut discovered = Vec::new();
+                if let Ok(entries) = fs::read_dir("/sys/class/net") {
+                    for entry in entries.flatten() {
+                        let name = entry.file_name().to_string_lossy().to_string();
+                        if name.starts_with("can") {
+                            let base = entry.path().to_string_lossy().to_string();
+                            discovered.push((
+                                name,
+                                format!("{}/operstate", base),
+                                format!("{}/statistics/rx_bytes", base),
+                                format!("{}/statistics/tx_bytes", base),
+                            ));
+                        }
+                    }
+                }
+                discovered.sort_by(|a, b| a.0.cmp(&b.0));
+                *guard = Some((discovered.clone(), std::time::Instant::now()));
+                discovered
+            } else {
+                guard.as_ref().unwrap().0.clone()
+            }
+        };
+
+        let mut interfaces = Vec::with_capacity(paths.len());
+        let mut had_missing = false;
+        for (name, oper_p, rx_p, tx_p) in paths {
+            let Ok(oper_str) = edgetop_core::file_cache::read_cached_file(&oper_p) else {
+                had_missing = true;
+                continue;
+            };
+            let is_up = oper_str.trim() == "up" || oper_str.trim() == "unknown";
+            let rx_bytes = edgetop_core::file_cache::read_cached_u64(&rx_p).unwrap_or(0);
+            let tx_bytes = edgetop_core::file_cache::read_cached_u64(&tx_p).unwrap_or(0);
+            interfaces.push(CanBusStatus {
+                name,
+                is_up,
+                rx_bytes,
+                tx_bytes,
+            });
+        }
+        if had_missing {
+            if let Ok(mut guard) = CAN_CACHE.lock() {
+                *guard = None;
+            }
+        }
+        return interfaces;
+    }
+
     let mut interfaces = Vec::new();
     let net_dir = resolve_sysfs_path("/sys/class/net");
 

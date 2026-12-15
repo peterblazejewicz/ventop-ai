@@ -9,6 +9,7 @@ pub use edgetop_core::file_cache;
 pub mod hardware;
 pub mod hexagon;
 pub mod platform;
+pub mod proc_scan;
 pub mod snapshot;
 pub mod sysinfo_ext;
 pub mod ui;
