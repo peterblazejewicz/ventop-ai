@@ -162,10 +162,13 @@ fn parse_loadavg_last_pid(content: &[u8]) -> Option<u32> {
         .ok()
 }
 
-/// Read the most recently allocated pid of this pid namespace (`/proc/loadavg` field 5).
+/// Read the most recently allocated pid (`/proc/loadavg` field 5).
 ///
-/// Every fork and thread creation changes it, so an unchanged value means that no process
-/// appeared since the previous read. Returns `None` if the file cannot be read or parsed.
+/// The value is for the pid namespace of the reader. Every fork and thread creation in that
+/// namespace changes it, so an unchanged value means that no process appeared since the previous
+/// read. If `/proc` belongs to another pid namespace, a new process there does not change the
+/// value and is found by the 15 s unified sweep. Returns `None` if the file cannot be read or
+/// parsed.
 pub fn read_last_pid() -> Option<u32> {
     let mut buf = [0u8; 128];
     parse_loadavg_last_pid(read_small_file_stack(Path::new("/proc/loadavg"), &mut buf)?)
@@ -572,6 +575,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hardware::gpu::parse_drm_fdinfo_with_client;
 
     #[test]
     fn test_parse_loadavg_last_pid() {
@@ -592,7 +596,6 @@ mod tests {
         assert!(new_pid_walk_needed(Some(100), None));
         assert!(new_pid_walk_needed(None, None));
     }
-    use crate::hardware::gpu::parse_drm_fdinfo_with_client;
 
     #[test]
     fn test_filter_and_dedup_drm_fds_cross_device_collision_and_non_drm() {

@@ -257,7 +257,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     let _s = edgetop_core::prof::section("gpu.rescan");
                     needs_full_sweep = false;
                     // Re-list the DRM fds of known clients (they open and close render fds);
-                    // a client with none left (or that exited) drops out until the next sweep.
+                    // a client with none left (or that exited) drops out until the next walk.
                     let relist_section = edgetop_core::prof::section("gpu.rescan.relist");
                     cache.clients.retain_mut(|(pid, fds)| {
                         let new_fds =
@@ -275,10 +275,17 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     // fork during the walk triggers the next one.
                     let last_pid = read_last_pid();
                     if new_pid_walk_needed(last_pid, cache.walk_last_pid) {
+                        cache.walk_last_pid = last_pid;
                         let walk_section = edgetop_core::prof::section("gpu.rescan.walk");
                         let current_pid = std::process::id();
+                        let mut walk_complete = false;
                         if let Ok(entries) = fs::read_dir("/proc") {
-                            for entry in entries.flatten() {
+                            walk_complete = true;
+                            for entry in entries {
+                                let Ok(entry) = entry else {
+                                    walk_complete = false;
+                                    continue;
+                                };
                                 if let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>()
                                 {
                                     if pid == current_pid
@@ -301,8 +308,11 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                             }
                         }
                         drop(walk_section);
+                        // A walk that did not complete must not gate the next one.
+                        if !walk_complete {
+                            cache.walk_last_pid = None;
+                        }
                     }
-                    cache.walk_last_pid = last_pid;
                     cache.last_scan = now;
                     candidate_pids = cache.clients.clone();
                     use_cached = true;

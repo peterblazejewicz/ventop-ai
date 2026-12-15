@@ -260,10 +260,17 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                     // fork during the walk triggers the next one.
                     let last_pid = read_last_pid();
                     if new_pid_walk_needed(last_pid, cache.walk_last_pid) {
+                        cache.walk_last_pid = last_pid;
                         let walk_section = edgetop_core::prof::section("npu.rescan.walk");
                         let current_pid = std::process::id();
+                        let mut walk_complete = false;
                         if let Ok(entries) = fs::read_dir("/proc") {
-                            for entry in entries.flatten() {
+                            walk_complete = true;
+                            for entry in entries {
+                                let Ok(entry) = entry else {
+                                    walk_complete = false;
+                                    continue;
+                                };
                                 let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>()
                                 else {
                                     continue;
@@ -284,8 +291,11 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                             }
                         }
                         drop(walk_section);
+                        // A walk that did not complete must not gate the next one.
+                        if !walk_complete {
+                            cache.walk_last_pid = None;
+                        }
                     }
-                    cache.walk_last_pid = last_pid;
                     refreshed.extend(found_map.into_values());
                     refreshed.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
                     if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
