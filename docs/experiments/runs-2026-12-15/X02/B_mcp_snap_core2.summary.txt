@@ -1,0 +1,37 @@
+31 windows, 31 ticks (skipped 1 windows)
+process CPU per tick: median 6528 us, mean 7019 us; window wall per tick: mean 969.0 ms
+top-level sections cover 6897 us of 7019 us process CPU per tick (mean)
+
+section                                       n/tick  cpu_med  cpu_mean  cpu_p90  cpu_max     self  wall_med wall_mean
+----------------------------------------------------------------------------------------------------------------------
+mcp.request                                     1.00     6408      6897    10708    34332       25     19086     22715
+  mcp.get_telemetry_snapshot                    0.97     6234      6736    10539    34227       18     18851     22549
+    collect                                     0.97     6170      6674    10469    34181      153     18786     22486
+      gpu                                       0.97      436      2287     3040    13839       42       438      2328
+        gpu.rescan                              0.42        0      1142     2726     3033     1142         0      1169
+        proc_sweep                              0.06        0       847        0    13669      847         0       859
+        gpu.fdinfo                              0.97      235       256      373      402      256       237       261
+      power_fan                                 0.97      487      1508     4214     4848     1508     14540     13890
+      npu                                       0.97       95       617     1329     1764       35        96       618
+        npu.fastrpc                             0.97        4       497     1246     1661        6         5       498
+          npu.rescan                            0.42        0       491     1239     1654      491         0       492
+        npu.glink                               0.97       17        41       19      672       41        19        42
+        npu.remoteproc                          0.97       15        18       20      110       18        16        19
+        npu.throttle                            0.97       11        17       12      220       17        12        18
+        npu.dmabuf                              0.97        4         8       25       36        8         5        10
+      thermals                                  0.97       25       590     2141     4354      590        27      3961
+      sysinfo                                   0.97      487       460      514      560      460       489       464
+      run_facts                                 0.97        1       248        1     7647      248         3       272
+      network                                   0.97      193       228      349      547      228       195       230
+      cpu.stat                                  0.97      173       173      188      244      173       175       174
+      mem.transfers                             0.97      121       129      152      210      129       123       131
+      action_brain                              0.97        4       119      289      370      119         5       120
+      cpu.clusters                              0.97       56        70       59      398       70        58        73
+      storage                                   0.97       28        41       61      174       41        29        42
+      mem.zram                                  0.97       25        37       90       94       37        26        39
+      diagnostics                               0.97       15        15       18       18       15        18        17
+    serialize                                   0.97       47        45       50       52       45        48        46
+  write                                         0.97      120       120      142      178      120       122       121
+  parse                                         1.00       14        16       15       82       16        17        18
+
+units: microseconds per tick; cpu = thread CPU time, wall = monotonic time
