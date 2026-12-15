@@ -1,0 +1,10 @@
+get_telemetry_snapshot len 5354 5352
+ top keys 051: ['action_brain', 'ai_diagnostics', 'cpu', 'events', 'gpu', 'hexagon_npu', 'host', 'memory']
+   b0: ['timestamp_unix', 'timestamp_unix_ms', 'run_facts', 'host', 'cpu', 'memory', 'gpu', 'hexagon_npu']
+   sorted-equal top: True 051 sorted? True b0 sorted? False
+   objects with different key order: 26 of 27 27
+get_ai_diagnostics len 801 801
+ top keys 051: ['ai_diagnostics', 'board', 'headline_metrics', 'soc', 'timestamp_unix_ms']
+   b0: ['ai_diagnostics', 'board', 'headline_metrics', 'soc', 'timestamp_unix_ms']
+   sorted-equal top: True 051 sorted? True b0 sorted? True
+   objects with different key order: 0 of 3 3

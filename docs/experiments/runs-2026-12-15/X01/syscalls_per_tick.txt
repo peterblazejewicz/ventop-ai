@@ -1,0 +1,4 @@
+st_051_plain ticks=25 openat=143.0 read=327.5 pread64=0.0 close=128.0 readlinkat=214.1 getdents64=26.0 statx=116.4 lseek=44.5 
+st_b0_plain ticks=24 openat=157.0 read=205.8 pread64=41.2 close=143.6 readlinkat=232.1 getdents64=27.2 statx=14.0 lseek=11.8 
+st_051_proc ticks=21 openat=411.3 read=1076.6 pread64=0.0 close=393.3 readlinkat=268.5 getdents64=36.5 statx=378.5 lseek=57.3 
+st_b0_proc ticks=26 openat=290.3 read=488.7 pread64=43.3 close=279.8 readlinkat=185.0 getdents64=26.1 statx=35.6 lseek=23.9 

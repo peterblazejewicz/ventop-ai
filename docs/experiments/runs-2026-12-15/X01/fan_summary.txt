@@ -1,0 +1,4 @@
+b0 ticks 60 min 5278 max 5412 distinct 10
+hwmon samples 60 max per channel [5412, 0, 0, 0, 0] min fan1 5278
+max over all channels 5412
+channels 2-5 nonzero samples 0
