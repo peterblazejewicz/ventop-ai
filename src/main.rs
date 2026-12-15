@@ -255,9 +255,12 @@ fn run_tui() -> Result<()> {
     }
     let mut gpu = get_adreno_gpu_metrics();
     let mut power_fan = get_hardware_power_fan();
-    let mut hexagon = collect_hexagon_snapshot_with_power(power_fan.board_power_watts);
-    let mut action_brain = collect_action_brain_snapshot();
     let mut thermals = get_consolidated_thermals();
+    let mut hexagon = collect_hexagon_snapshot_with_inputs(
+        power_fan.board_power_watts,
+        Some(nsp_silicon_thermals_from_raw(&thermals.raw_zones)),
+    );
+    let mut action_brain = collect_action_brain_snapshot();
     let mut mem_transfers = get_memory_transfer_metrics();
     let mut storage = get_storage_snapshot();
     let mut network = get_network_snapshot();
@@ -395,9 +398,12 @@ fn run_tui() -> Result<()> {
             }
             gpu = get_adreno_gpu_metrics();
             power_fan = get_hardware_power_fan();
-            hexagon = collect_hexagon_snapshot_with_power(power_fan.board_power_watts);
-            action_brain = collect_action_brain_snapshot();
             thermals = get_consolidated_thermals();
+            hexagon = collect_hexagon_snapshot_with_inputs(
+                power_fan.board_power_watts,
+                Some(nsp_silicon_thermals_from_raw(&thermals.raw_zones)),
+            );
+            action_brain = collect_action_brain_snapshot();
             mem_transfers = get_memory_transfer_metrics();
             storage = get_storage_snapshot();
             network = get_network_snapshot();

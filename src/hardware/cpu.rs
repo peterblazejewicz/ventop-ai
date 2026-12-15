@@ -137,7 +137,8 @@ pub fn get_cpu_frequencies() -> Vec<u32> {
 
 #[derive(Clone)]
 struct PolicyTopology {
-    base_str: String,
+    cur_freq_path: String,
+    governor_path: String,
     cores: Vec<u32>,
     min_khz: u32,
     max_khz: u32,
@@ -176,7 +177,9 @@ fn discover_policy_topologies() -> Vec<PolicyTopology> {
                 .ok()
                 .and_then(|s| s.trim().parse::<u32>().ok())
         };
-        let base_str = policy_path.to_string_lossy().to_string();
+        let base_str = policy_path.to_string_lossy();
+        let cur_freq_path = format!("{}/scaling_cur_freq", base_str);
+        let governor_path = format!("{}/scaling_governor", base_str);
         let min_khz = read_u32_once("scaling_min_freq")
             .or_else(|| read_u32_once("cpuinfo_min_freq"))
             .unwrap_or(0);
@@ -201,7 +204,8 @@ fn discover_policy_topologies() -> Vec<PolicyTopology> {
         };
 
         out.push(PolicyTopology {
-            base_str,
+            cur_freq_path,
+            governor_path,
             cores,
             min_khz,
             max_khz,
@@ -215,19 +219,20 @@ fn discover_policy_topologies() -> Vec<PolicyTopology> {
 
 /// Get CPU cluster topology, frequencies, and computed cluster load %
 pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
-    let policies: Vec<PolicyTopology> = if crate::file_cache::is_default_sysfs_root() {
+    let owned_policies;
+    let policies: &[PolicyTopology] = if crate::file_cache::is_default_sysfs_root() {
         static POLICIES: std::sync::OnceLock<Vec<PolicyTopology>> = std::sync::OnceLock::new();
-        POLICIES.get_or_init(discover_policy_topologies).clone()
+        POLICIES.get_or_init(discover_policy_topologies).as_slice()
     } else {
-        discover_policy_topologies()
+        owned_policies = discover_policy_topologies();
+        &owned_policies
     };
 
     let mut clusters = Vec::with_capacity(policies.len());
 
     for pol in policies {
-        let cur_khz =
-            read_cached_u32(&format!("{}/scaling_cur_freq", pol.base_str)).unwrap_or(pol.min_khz);
-        let governor = read_cached_file(&format!("{}/scaling_governor", pol.base_str))
+        let cur_khz = read_cached_u32(&pol.cur_freq_path).unwrap_or(pol.min_khz);
+        let governor = read_cached_file(&pol.governor_path)
             .map(|s| s.trim().to_string())
             .unwrap_or_else(|_| "unavailable".to_string());
 
@@ -245,7 +250,7 @@ pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
         clusters.push(CpuCluster {
             name: pol.name,
             architecture: pol.arch,
-            cores: pol.cores,
+            cores: pol.cores.clone(),
             min_freq_mhz: pol.min_khz / 1000,
             max_freq_mhz: pol.max_khz / 1000,
             cur_freq_mhz: cur_khz / 1000,
@@ -301,6 +306,9 @@ pub fn is_big_core(core: u32) -> bool {
         let arr = BIG_CORES.get_or_init(|| {
             let mut res = [false; 32];
             for (idx, val) in res.iter_mut().enumerate() {
+                if idx >= 8 && !std::path::Path::new(&format!("/sys/devices/system/cpu/cpu{}", idx)).exists() {
+                    break;
+                }
                 *val = detect_is_big_core_uncached(idx as u32);
             }
             res

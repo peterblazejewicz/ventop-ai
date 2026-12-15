@@ -12,25 +12,96 @@ struct GlinkRateTracker {
 
 static GLINK_TRACKER: Mutex<Option<GlinkRateTracker>> = Mutex::new(None);
 
+fn contains_ascii_icase(haystack: &str, needle: &str) -> bool {
+    let h = haystack.as_bytes();
+    let n = needle.as_bytes();
+    if n.is_empty() {
+        return true;
+    }
+    h.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
+}
+
+fn is_cdsp_glink_line(line: &str) -> bool {
+    contains_ascii_icase(line, "glink")
+        && (contains_ascii_icase(line, "cdsp")
+            || contains_ascii_icase(line, "compute")
+            || line.contains("393216"))
+}
+
+/// Extract the numeric Linux IRQ number from a matching CDSP GLINK line in `/proc/interrupts`.
+pub fn parse_glink_irq_number_from_str(content: &str) -> Option<u32> {
+    for line in content.lines() {
+        if is_cdsp_glink_line(line) {
+            let first = line.split_whitespace().next()?;
+            return first.trim_end_matches(':').parse::<u32>().ok();
+        }
+    }
+    None
+}
+
+/// Sum comma-separated per-CPU interrupt counts from `/sys/kernel/irq/<N>/per_cpu_count`.
+pub fn parse_per_cpu_count_bytes(bytes: &[u8]) -> Option<u64> {
+    let s = std::str::from_utf8(bytes).ok()?.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let mut total = 0u64;
+    let mut saw_digit = false;
+    for part in s.split(',') {
+        let p = part.trim();
+        if p.is_empty() {
+            continue;
+        }
+        let val = p.parse::<u64>().ok()?;
+        total += val;
+        saw_digit = true;
+    }
+    saw_digit.then_some(total)
+}
+
 /// Parse total GLINK mailbox interrupt count specifically associated with CDSP from /proc/interrupts
 pub fn read_glink_interrupt_count() -> Option<u64> {
-    let content = crate::file_cache::read_cached_file("/proc/interrupts").ok()?;
-    parse_glink_interrupt_count_from_str(&content)
+    if edgetop_core::file_cache::is_default_sysfs_root() {
+        static CDSP_IRQ_PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        let cached_path = CDSP_IRQ_PATH.get_or_init(|| {
+            let irq = edgetop_core::file_cache::read_cached_bytes_with("/proc/interrupts", |b| {
+                std::str::from_utf8(b)
+                    .ok()
+                    .and_then(parse_glink_irq_number_from_str)
+            })
+            .ok()
+            .flatten()?;
+            let path = format!("/sys/kernel/irq/{}/per_cpu_count", irq);
+            edgetop_core::file_cache::read_cached_bytes_with(&path, parse_per_cpu_count_bytes)
+                .ok()
+                .flatten()
+                .map(|_| path)
+        });
+        if let Some(path) = cached_path {
+            if let Ok(Some(count)) =
+                edgetop_core::file_cache::read_cached_bytes_with(path, parse_per_cpu_count_bytes)
+            {
+                return Some(count);
+            }
+        }
+    }
+
+    edgetop_core::file_cache::read_cached_bytes_with("/proc/interrupts", |bytes| {
+        std::str::from_utf8(bytes)
+            .ok()
+            .and_then(parse_glink_interrupt_count_from_str)
+    })
+    .ok()
+    .flatten()
 }
 
 /// Parse total GLINK mailbox interrupt count specifically associated with CDSP
 pub fn parse_glink_interrupt_count_from_str(content: &str) -> Option<u64> {
     for line in content.lines() {
-        let line_lower = line.to_lowercase();
         // Match explicit cdsp/compute glink labels or Qualcomm IPCC_CLIENT_CDSP (6 << 16 = 393216)
-        if line_lower.contains("glink")
-            && (line_lower.contains("cdsp")
-                || line_lower.contains("compute")
-                || line_lower.contains("393216"))
-        {
-            let parts: Vec<&str> = line.split_whitespace().collect();
+        if is_cdsp_glink_line(line) {
             let mut total = 0u64;
-            for part in parts.iter().skip(1) {
+            for part in line.split_whitespace().skip(1) {
                 if let Ok(count) = part.parse::<u64>() {
                     total += count;
                 } else {
@@ -84,5 +155,17 @@ mod tests {
 
         let adsp_only = " 12: 1000 2000 GICv3 12 glink-smem-adsp\n";
         assert_eq!(parse_glink_interrupt_count_from_str(adsp_only), None);
+    }
+
+    #[test]
+    fn test_glink_irq_number_and_per_cpu_count_parsing() {
+        let proc_irq = "\
+303:        452          0          0          0          0          0          1          0      ipcc 196608 Edge      glink-smem\n\
+300:         75          0          0          0          0          0          0          0      ipcc 393216 Edge      glink-smem\n";
+        assert_eq!(parse_glink_irq_number_from_str(proc_irq), Some(300));
+        assert_eq!(parse_glink_interrupt_count_from_str(proc_irq), Some(75));
+        assert_eq!(parse_per_cpu_count_bytes(b"75,0,0,0,0,0,0,0\n"), Some(75));
+        assert_eq!(parse_per_cpu_count_bytes(b"10,20,30,40\n"), Some(100));
+        assert_eq!(parse_per_cpu_count_bytes(b""), None);
     }
 }

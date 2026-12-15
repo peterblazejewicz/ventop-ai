@@ -44,35 +44,43 @@ const SLOW_ZONE_READ: Duration = Duration::from_millis(1);
 /// Slow zones (board temperatures that change slowly) are re-read at most this often.
 const SLOW_ZONE_TTL: Duration = Duration::from_secs(5);
 
-/// Last value of each slow zone: temp path -> (millidegrees, time of the read).
-static SLOW_ZONES: Mutex<Option<HashMap<String, (i32, Instant)>>> = Mutex::new(None);
-
-/// Read a zone temperature in millidegrees; slow zones are served from a short cache.
-fn read_zone_milli(path: &str) -> Option<i32> {
-    if !crate::file_cache::is_default_sysfs_root() {
-        return read_cached_i32(path);
-    }
-    if let Ok(guard) = SLOW_ZONES.lock() {
-        if let Some(&(milli, ts)) = guard.as_ref().and_then(|m| m.get(path)) {
-            if ts.elapsed() < SLOW_ZONE_TTL {
-                return Some(milli);
-            }
-        }
-    }
-    let started = Instant::now();
-    let milli = read_cached_i32(path)?;
-    let slow = started.elapsed() >= SLOW_ZONE_READ;
-    if let Ok(mut guard) = SLOW_ZONES.lock() {
-        let map = guard.get_or_insert_with(HashMap::new);
-        if slow {
-            map.insert(path.to_string(), (milli, Instant::now()));
-        } else {
-            // A fast read (re)classifies the zone as fast, so a preempted read does not stick.
-            map.remove(path);
-        }
-    }
-    Some(milli)
+#[derive(Clone, Copy)]
+enum ThermalCategory {
+    CpuGold,
+    CpuSilver,
+    Gpu,
+    Npu,
+    Ram,
+    Pmic,
+    Other,
 }
+
+fn classify_thermal_zone(type_str: &str) -> ThermalCategory {
+    if type_str.starts_with("cpu-0-") || type_str.starts_with("cpuss-0-") {
+        ThermalCategory::CpuGold
+    } else if type_str.starts_with("cpu-1-") || type_str.starts_with("cpuss-1-") {
+        ThermalCategory::CpuSilver
+    } else if type_str.contains("gpu") {
+        ThermalCategory::Gpu
+    } else if type_str.starts_with("nsp-") {
+        ThermalCategory::Npu
+    } else if type_str.contains("ddrss") || type_str.contains("sdram") {
+        ThermalCategory::Ram
+    } else if type_str.contains("pmm86") || type_str.contains("pmic") {
+        ThermalCategory::Pmic
+    } else {
+        ThermalCategory::Other
+    }
+}
+
+struct ZoneEntry {
+    type_str: String,
+    temp_path: String,
+    category: ThermalCategory,
+    slow_cached: Option<(i32, Instant)>,
+}
+
+static THERMAL_STATE: Mutex<Option<Vec<ZoneEntry>>> = Mutex::new(None);
 
 /// Consolidated thermal categories for Arduino Ventuno Q (condenses 48 TSENS zones)
 #[derive(Debug, Clone, serde::Serialize)]
@@ -121,13 +129,127 @@ pub fn get_consolidated_thermals() -> VentunoThermals {
                 }
             }
         }
-        let fresh = read_consolidated_thermals_inner();
+        let fresh = read_consolidated_thermals_default();
         if let Ok(mut guard) = CACHE.lock() {
             *guard = Some((fresh.clone(), std::time::Instant::now()));
         }
         return fresh;
     }
     read_consolidated_thermals_inner()
+}
+
+fn accumulate_thermal_reading(
+    category: ThermalCategory,
+    temp_c: i32,
+    cpu_gold_max: &mut Option<i32>,
+    cpu_silver_max: &mut Option<i32>,
+    gpu_max: &mut Option<i32>,
+    npu_max: &mut Option<i32>,
+    ram_max: &mut Option<i32>,
+    pmic_max: &mut Option<i32>,
+) {
+    match category {
+        ThermalCategory::CpuGold => *cpu_gold_max = Some(cpu_gold_max.map_or(temp_c, |m| m.max(temp_c))),
+        ThermalCategory::CpuSilver => {
+            *cpu_silver_max = Some(cpu_silver_max.map_or(temp_c, |m| m.max(temp_c)))
+        }
+        ThermalCategory::Gpu => *gpu_max = Some(gpu_max.map_or(temp_c, |m| m.max(temp_c))),
+        ThermalCategory::Npu => *npu_max = Some(npu_max.map_or(temp_c, |m| m.max(temp_c))),
+        ThermalCategory::Ram => *ram_max = Some(ram_max.map_or(temp_c, |m| m.max(temp_c))),
+        ThermalCategory::Pmic => *pmic_max = Some(pmic_max.map_or(temp_c, |m| m.max(temp_c))),
+        ThermalCategory::Other => {}
+    }
+}
+
+fn read_consolidated_thermals_default() -> VentunoThermals {
+    let mut state_guard = THERMAL_STATE.lock().unwrap_or_else(|e| e.into_inner());
+    let entries = state_guard.get_or_insert_with(|| {
+        discover_thermal_zones()
+            .into_iter()
+            .map(|(type_str, temp_path)| {
+                let category = classify_thermal_zone(&type_str);
+                ZoneEntry {
+                    type_str,
+                    temp_path,
+                    category,
+                    slow_cached: None,
+                }
+            })
+            .collect()
+    });
+
+    let mut raw_zones = HashMap::with_capacity(entries.len());
+    let mut cpu_gold_max: Option<i32> = None;
+    let mut cpu_silver_max: Option<i32> = None;
+    let mut gpu_max: Option<i32> = None;
+    let mut npu_max: Option<i32> = None;
+    let mut ram_max: Option<i32> = None;
+    let mut pmic_max: Option<i32> = None;
+
+    for entry in entries.iter_mut() {
+        let allow_slow_cache = !matches!(
+            entry.category,
+            ThermalCategory::CpuGold
+                | ThermalCategory::CpuSilver
+                | ThermalCategory::Gpu
+                | ThermalCategory::Npu
+        );
+        let milli = if allow_slow_cache {
+            if let Some((cached_milli, ts)) = entry.slow_cached {
+                if ts.elapsed() < SLOW_ZONE_TTL {
+                    Some(cached_milli)
+                } else {
+                    let started = Instant::now();
+                    let fresh = read_cached_i32(&entry.temp_path);
+                    if let Some(m) = fresh {
+                        if started.elapsed() >= SLOW_ZONE_READ {
+                            entry.slow_cached = Some((m, Instant::now()));
+                        } else {
+                            entry.slow_cached = None;
+                        }
+                    }
+                    fresh
+                }
+            } else {
+                let started = Instant::now();
+                let fresh = read_cached_i32(&entry.temp_path);
+                if let Some(m) = fresh {
+                    if started.elapsed() >= SLOW_ZONE_READ {
+                        entry.slow_cached = Some((m, Instant::now()));
+                    }
+                }
+                fresh
+            }
+        } else {
+            read_cached_i32(&entry.temp_path)
+        };
+
+        let Some(m) = milli else {
+            continue;
+        };
+        let temp_c = m / 1000;
+        raw_zones.insert(entry.type_str.clone(), temp_c);
+        accumulate_thermal_reading(
+            entry.category,
+            temp_c,
+            &mut cpu_gold_max,
+            &mut cpu_silver_max,
+            &mut gpu_max,
+            &mut npu_max,
+            &mut ram_max,
+            &mut pmic_max,
+        );
+    }
+
+    VentunoThermals {
+        cpu_gold_celsius: cpu_gold_max,
+        cpu_silver_celsius: cpu_silver_max,
+        gpu_celsius: gpu_max,
+        npu_nsp_celsius: npu_max,
+        ram_celsius: ram_max,
+        pmic_board_celsius: pmic_max,
+        raw_zones,
+    }
 }
 
 fn read_consolidated_thermals_inner() -> VentunoThermals {
@@ -139,42 +261,25 @@ fn read_consolidated_thermals_inner() -> VentunoThermals {
     let mut ram_max: Option<i32> = None;
     let mut pmic_max: Option<i32> = None;
 
-    let zones: Vec<(String, String)> = if crate::file_cache::is_default_sysfs_root() {
-        static ZONES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
-        ZONES.get_or_init(discover_thermal_zones).clone()
-    } else {
-        discover_thermal_zones()
-    };
-
-    for (type_str, temp_path_str) in zones {
-        let temp_c = if let Some(milli) = read_zone_milli(&temp_path_str) {
+    for (type_str, temp_path_str) in discover_thermal_zones() {
+        let temp_c = if let Some(milli) = read_cached_i32(&temp_path_str) {
             milli / 1000
         } else {
             continue;
         };
 
-        raw_zones.insert(type_str.clone(), temp_c);
-
-        // Categorization logic:
-        if type_str.starts_with("cpu-0-") || type_str.starts_with("cpuss-0-") {
-            // Gold / Prime A78C cores
-            cpu_gold_max = Some(cpu_gold_max.map_or(temp_c, |m| m.max(temp_c)));
-        } else if type_str.starts_with("cpu-1-") || type_str.starts_with("cpuss-1-") {
-            // Silver A55 cores
-            cpu_silver_max = Some(cpu_silver_max.map_or(temp_c, |m| m.max(temp_c)));
-        } else if type_str.contains("gpu") {
-            // Adreno GPU
-            gpu_max = Some(gpu_max.map_or(temp_c, |m| m.max(temp_c)));
-        } else if type_str.starts_with("nsp-") {
-            // Hexagon NPU / Neural Signal Processor
-            npu_max = Some(npu_max.map_or(temp_c, |m| m.max(temp_c)));
-        } else if type_str.contains("ddrss") || type_str.contains("sdram") {
-            // LPDDR5 RAM
-            ram_max = Some(ram_max.map_or(temp_c, |m| m.max(temp_c)));
-        } else if type_str.contains("pmm86") || type_str.contains("pmic") {
-            // PMIC / Board
-            pmic_max = Some(pmic_max.map_or(temp_c, |m| m.max(temp_c)));
-        }
+        let category = classify_thermal_zone(&type_str);
+        raw_zones.insert(type_str, temp_c);
+        accumulate_thermal_reading(
+            category,
+            temp_c,
+            &mut cpu_gold_max,
+            &mut cpu_silver_max,
+            &mut gpu_max,
+            &mut npu_max,
+            &mut ram_max,
+            &mut pmic_max,
+        );
     }
 
     VentunoThermals {

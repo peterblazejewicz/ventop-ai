@@ -99,6 +99,72 @@ pub fn get_nsp_silicon_thermals() -> NspSiliconThermals {
     read_nsp_silicon_thermals_inner()
 }
 
+fn accumulate_nsp_zone(
+    type_str: &str,
+    temp_c: i32,
+    core_max: &mut Option<i32>,
+    matrix_max: &mut Option<i32>,
+    vtcm_max: &mut Option<i32>,
+    peak: &mut Option<i32>,
+) {
+    let type_lower = type_str.to_lowercase();
+    *peak = Some(peak.map_or(temp_c, |p| p.max(temp_c)));
+
+    if type_lower.contains("core")
+        || type_lower.contains("vector")
+        || type_str.contains("nsp-0-0")
+        || type_str.contains("nsp-0-1")
+    {
+        *core_max = Some(core_max.map_or(temp_c, |m| m.max(temp_c)));
+    } else if type_lower.contains("matrix")
+        || type_lower.contains("hmx")
+        || type_str.contains("nsp-0-2")
+        || type_str.contains("nsp-1-0")
+    {
+        *matrix_max = Some(matrix_max.map_or(temp_c, |m| m.max(temp_c)));
+    } else if type_lower.contains("vtcm")
+        || type_lower.contains("sram")
+        || type_str.contains("nsp-1-1")
+    {
+        *vtcm_max = Some(vtcm_max.map_or(temp_c, |m| m.max(temp_c)));
+    }
+}
+
+/// Derive Hexagon NSP silicon thermals from already-read consolidated thermal `raw_zones`,
+/// avoiding duplicate `/sys/class/thermal` reads on the same tick.
+pub fn nsp_silicon_thermals_from_raw(
+    raw_zones: &std::collections::HashMap<String, i32>,
+) -> NspSiliconThermals {
+    let mut core_max: Option<i32> = None;
+    let mut matrix_max: Option<i32> = None;
+    let mut vtcm_max: Option<i32> = None;
+    let mut peak: Option<i32> = None;
+
+    for (type_str, &temp_c) in raw_zones {
+        let type_lower = type_str.to_lowercase();
+        if type_lower.starts_with("nsp-")
+            || type_lower.contains("cdsp")
+            || type_lower.contains("npu")
+        {
+            accumulate_nsp_zone(
+                type_str,
+                temp_c,
+                &mut core_max,
+                &mut matrix_max,
+                &mut vtcm_max,
+                &mut peak,
+            );
+        }
+    }
+
+    NspSiliconThermals {
+        core_vector_celsius: core_max,
+        matrix_hmx_celsius: matrix_max,
+        vtcm_sram_celsius: vtcm_max,
+        peak_celsius: peak,
+    }
+}
+
 fn read_nsp_silicon_thermals_inner() -> NspSiliconThermals {
     let mut core_max: Option<i32> = None;
     let mut matrix_max: Option<i32> = None;
@@ -119,27 +185,14 @@ fn read_nsp_silicon_thermals_inner() -> NspSiliconThermals {
             continue;
         };
 
-        let type_lower = type_str.to_lowercase();
-        peak = Some(peak.map_or(temp_c, |p| p.max(temp_c)));
-
-        if type_lower.contains("core")
-            || type_lower.contains("vector")
-            || type_str.contains("nsp-0-0")
-            || type_str.contains("nsp-0-1")
-        {
-            core_max = Some(core_max.map_or(temp_c, |m| m.max(temp_c)));
-        } else if type_lower.contains("matrix")
-            || type_lower.contains("hmx")
-            || type_str.contains("nsp-0-2")
-            || type_str.contains("nsp-1-0")
-        {
-            matrix_max = Some(matrix_max.map_or(temp_c, |m| m.max(temp_c)));
-        } else if type_lower.contains("vtcm")
-            || type_lower.contains("sram")
-            || type_str.contains("nsp-1-1")
-        {
-            vtcm_max = Some(vtcm_max.map_or(temp_c, |m| m.max(temp_c)));
-        }
+        accumulate_nsp_zone(
+            &type_str,
+            temp_c,
+            &mut core_max,
+            &mut matrix_max,
+            &mut vtcm_max,
+            &mut peak,
+        );
     }
 
     NspSiliconThermals {
@@ -235,6 +288,37 @@ mod tests {
 
         let _guard = EnvGuard::set_root(&temp_dir);
         assert_eq!(get_cdsp_throttle_state(), None);
+
+        drop(_guard);
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_nsp_silicon_thermals_from_raw_matches_direct() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("ventop_hex_raw_match_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        for (idx, typ, val) in [
+            (0, "cpu-0-0", "55000\n"),
+            (5, "nsp-0-0-0-thermal", "42000\n"),
+            (6, "nsp-0-2-0-thermal", "46000\n"),
+            (7, "nsp-1-1-0-thermal", "41000\n"),
+        ] {
+            let tz = temp_dir.join(format!("sys/class/thermal/thermal_zone{}", idx));
+            std::fs::create_dir_all(&tz).unwrap();
+            std::fs::write(tz.join("type"), format!("{}\n", typ)).unwrap();
+            std::fs::write(tz.join("temp"), val).unwrap();
+        }
+
+        let _guard = EnvGuard::set_root(&temp_dir);
+        let consolidated = crate::hardware::get_consolidated_thermals();
+        let direct = get_nsp_silicon_thermals();
+        let derived = nsp_silicon_thermals_from_raw(&consolidated.raw_zones);
+
+        assert_eq!(derived.core_vector_celsius, direct.core_vector_celsius);
+        assert_eq!(derived.matrix_hmx_celsius, direct.matrix_hmx_celsius);
+        assert_eq!(derived.vtcm_sram_celsius, direct.vtcm_sram_celsius);
+        assert_eq!(derived.peak_celsius, direct.peak_celsius);
 
         drop(_guard);
         let _ = std::fs::remove_dir_all(&temp_dir);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::read_cached_file;
+use edgetop_core::file_cache::read_cached_bytes_with;
 use serde::Serialize;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -99,20 +99,27 @@ pub fn parse_icc_summary(content: &str) -> (Option<u64>, Option<u64>, Option<u64
         if line.starts_with("   ") {
             continue;
         }
-        let cols: Vec<&str> = trimmed.split_whitespace().collect();
-        if cols.len() >= 4 {
-            let node_name = cols[0];
-            // Last two numeric columns on top-level node rows are avg_bw and peak_bw
-            let n = cols.len();
-            if let (Ok(avg_val), Ok(peak_val)) =
-                (cols[n - 2].parse::<u64>(), cols[n - 1].parse::<u64>())
-            {
-                if node_name == "qns_mem_noc_hf" || node_name == "ebi" {
-                    mem_noc_avg = Some(avg_val);
-                    mem_noc_peak = Some(peak_val);
-                } else if node_name.starts_with("epss_l3") {
-                    cpu_l3_peak = Some(cpu_l3_peak.map_or(peak_val, |prev| prev.max(peak_val)));
-                }
+        let mut iter = trimmed.split_whitespace();
+        let Some(node_name) = iter.next() else {
+            continue;
+        };
+        let is_mem_noc = node_name == "qns_mem_noc_hf" || node_name == "ebi";
+        let is_epss_l3 = node_name.starts_with("epss_l3");
+        if !is_mem_noc && !is_epss_l3 {
+            continue;
+        }
+        let mut riter = trimmed.split_whitespace().rev();
+        let (Some(peak_str), Some(avg_str), Some(_tag), Some(_node)) =
+            (riter.next(), riter.next(), riter.next(), riter.next())
+        else {
+            continue;
+        };
+        if let (Ok(avg_val), Ok(peak_val)) = (avg_str.parse::<u64>(), peak_str.parse::<u64>()) {
+            if is_mem_noc {
+                mem_noc_avg = Some(avg_val);
+                mem_noc_peak = Some(peak_val);
+            } else {
+                cpu_l3_peak = Some(cpu_l3_peak.map_or(peak_val, |prev| prev.max(peak_val)));
             }
         }
     }
@@ -122,8 +129,13 @@ pub fn parse_icc_summary(content: &str) -> (Option<u64>, Option<u64>, Option<u64
 
 /// Collect memory transfer rates, PSI pressure stalls, and Qualcomm interconnect bandwidth
 pub fn get_memory_transfer_metrics() -> MemoryTransferMetrics {
-    let vmstat_str = read_cached_file("/proc/vmstat").unwrap_or_default();
-    let (pgpgin_kb, pgpgout_kb, pgfault, pgmajfault) = parse_proc_vmstat(&vmstat_str);
+    let (pgpgin_kb, pgpgout_kb, pgfault, pgmajfault) =
+        read_cached_bytes_with("/proc/vmstat", |bytes| {
+            std::str::from_utf8(bytes)
+                .map(parse_proc_vmstat)
+                .unwrap_or((0, 0, 0, 0))
+        })
+        .unwrap_or((0, 0, 0, 0));
 
     let now = Instant::now();
     let mut page_in_bytes_per_sec = 0.0;
@@ -160,23 +172,27 @@ pub fn get_memory_transfer_metrics() -> MemoryTransferMetrics {
         });
     }
 
-    let psi_cpu_some_avg10 = read_cached_file("/proc/pressure/cpu")
+    let parse_psi_bytes = |b: &[u8]| std::str::from_utf8(b).ok().and_then(parse_psi_some_avg10);
+    let psi_cpu_some_avg10 = read_cached_bytes_with("/proc/pressure/cpu", parse_psi_bytes)
         .ok()
-        .and_then(|s| parse_psi_some_avg10(&s));
-    let psi_mem_some_avg10 = read_cached_file("/proc/pressure/memory")
+        .flatten();
+    let psi_mem_some_avg10 = read_cached_bytes_with("/proc/pressure/memory", parse_psi_bytes)
         .ok()
-        .and_then(|s| parse_psi_some_avg10(&s));
-    let psi_io_some_avg10 = read_cached_file("/proc/pressure/io")
+        .flatten();
+    let psi_io_some_avg10 = read_cached_bytes_with("/proc/pressure/io", parse_psi_bytes)
         .ok()
-        .and_then(|s| parse_psi_some_avg10(&s));
+        .flatten();
 
-    let (icc_mem_noc_avg_kbps, icc_mem_noc_peak_kbps, icc_cpu_l3_peak_kbps) = if let Ok(icc_str) =
-        read_cached_file("/sys/kernel/debug/interconnect/interconnect_summary")
-    {
-        parse_icc_summary(&icc_str)
-    } else {
-        (None, None, None)
-    };
+    let (icc_mem_noc_avg_kbps, icc_mem_noc_peak_kbps, icc_cpu_l3_peak_kbps) =
+        read_cached_bytes_with(
+            "/sys/kernel/debug/interconnect/interconnect_summary",
+            |bytes| {
+                std::str::from_utf8(bytes)
+                    .map(parse_icc_summary)
+                    .unwrap_or((None, None, None))
+            },
+        )
+        .unwrap_or((None, None, None));
 
     MemoryTransferMetrics {
         pgpgin_kb_total: pgpgin_kb,

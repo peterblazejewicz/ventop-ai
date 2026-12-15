@@ -13,7 +13,7 @@ use crate::hardware::{
     get_memory_transfer_metrics, get_network_snapshot, get_platform_run_facts, get_soc_model,
     get_storage_snapshot,
 };
-use crate::hexagon::collect_hexagon_snapshot_with_power;
+use crate::hexagon::{collect_hexagon_snapshot_with_inputs, nsp_silicon_thermals_from_raw};
 use crate::sysinfo_ext::{
     get_cpu_stats, get_tracked_processes_with_predicate_opts, get_zram_info, is_ventuno_big_core,
     CpuStats,
@@ -234,9 +234,12 @@ fn build_snapshot_internal(
 
     let gpu = get_adreno_gpu_metrics();
     let power_fan = get_hardware_power_fan();
-    let hexagon_npu = collect_hexagon_snapshot_with_power(power_fan.board_power_watts);
-    let action_brain = collect_action_brain_snapshot();
     let thermals = get_consolidated_thermals();
+    let hexagon_npu = collect_hexagon_snapshot_with_inputs(
+        power_fan.board_power_watts,
+        Some(nsp_silicon_thermals_from_raw(&thermals.raw_zones)),
+    );
+    let action_brain = collect_action_brain_snapshot();
     let storage = get_storage_snapshot();
     let network = get_network_snapshot();
     let ai_diagnostics = compute_ai_diagnostics(

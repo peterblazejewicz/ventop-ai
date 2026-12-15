@@ -208,25 +208,18 @@ pub fn get_zram_info() -> Option<ZramInfo> {
         let mem_used_path = format!("{}/mem_used_total", dir);
         let disksize_path = format!("{}/disksize", dir);
 
-        if let (Ok(orig), Ok(compr), Ok(used), Ok(limit)) = (
-            crate::file_cache::read_cached_file(&orig_path),
-            crate::file_cache::read_cached_file(&compr_path),
-            crate::file_cache::read_cached_file(&mem_used_path),
-            crate::file_cache::read_cached_file(&disksize_path),
+        if let (Some(orig_val), Some(compr_val), Some(used_val), Some(limit_val)) = (
+            edgetop_core::file_cache::read_cached_u64(&orig_path),
+            edgetop_core::file_cache::read_cached_u64(&compr_path),
+            edgetop_core::file_cache::read_cached_u64(&mem_used_path),
+            edgetop_core::file_cache::read_cached_u64(&disksize_path),
         ) {
-            if let (Ok(orig_val), Ok(compr_val), Ok(used_val), Ok(limit_val)) = (
-                orig.trim().parse::<u64>(),
-                compr.trim().parse::<u64>(),
-                used.trim().parse::<u64>(),
-                limit.trim().parse::<u64>(),
-            ) {
-                return Some(ZramInfo {
-                    orig_data_size: orig_val,
-                    compr_data_size: compr_val,
-                    used: used_val,
-                    limit: limit_val,
-                });
-            }
+            return Some(ZramInfo {
+                orig_data_size: orig_val,
+                compr_data_size: compr_val,
+                used: used_val,
+                limit: limit_val,
+            });
         }
     }
 
@@ -245,27 +238,36 @@ pub struct CpuStats {
 }
 
 pub fn get_cpu_stats() -> CpuStats {
-    let mut stats = CpuStats::default();
-
-    if let Ok(content) = crate::file_cache::read_cached_file("/proc/stat") {
-        for line in content.lines() {
-            if line.starts_with("cpu ") {
-                let parts: Vec<&str> = line.split_whitespace().collect();
-                if parts.len() >= 8 {
-                    stats.user = parts[1].parse().unwrap_or(0);
-                    stats.nice = parts[2].parse().unwrap_or(0);
-                    stats.system = parts[3].parse().unwrap_or(0);
-                    stats.idle = parts[4].parse().unwrap_or(0);
-                    stats.iowait = parts[5].parse().unwrap_or(0);
-                    stats.irq = parts[6].parse().unwrap_or(0);
-                    stats.softirq = parts[7].parse().unwrap_or(0);
+    edgetop_core::file_cache::read_cached_bytes_with("/proc/stat", |bytes| {
+        let mut stats = CpuStats::default();
+        if let Ok(content) = std::str::from_utf8(bytes) {
+            for line in content.lines() {
+                if let Some(rest) = line.strip_prefix("cpu ") {
+                    let mut parts = rest.split_whitespace();
+                    if let (Some(u), Some(ni), Some(s), Some(id), Some(io), Some(irq), Some(si)) = (
+                        parts.next(),
+                        parts.next(),
+                        parts.next(),
+                        parts.next(),
+                        parts.next(),
+                        parts.next(),
+                        parts.next(),
+                    ) {
+                        stats.user = u.parse().unwrap_or(0);
+                        stats.nice = ni.parse().unwrap_or(0);
+                        stats.system = s.parse().unwrap_or(0);
+                        stats.idle = id.parse().unwrap_or(0);
+                        stats.iowait = io.parse().unwrap_or(0);
+                        stats.irq = irq.parse().unwrap_or(0);
+                        stats.softirq = si.parse().unwrap_or(0);
+                    }
+                    break;
                 }
-                break;
             }
         }
-    }
-
-    stats
+        stats
+    })
+    .unwrap_or_default()
 }
 
 #[derive(Debug, Clone, Serialize)]

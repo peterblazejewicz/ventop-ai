@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{read_cached_file, resolve_sysfs_path};
+use edgetop_core::file_cache::{read_cached_bytes_with, read_cached_u64};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -70,11 +71,12 @@ pub fn parse_proc_net_wireless(content: &str) -> HashMap<String, (u32, i32, i32)
         if iface.is_empty() || iface.contains("Inter-") || iface.contains("face") {
             continue;
         }
-        let cols: Vec<&str> = rest.split_whitespace().collect();
-        if cols.len() >= 4 {
-            let link_str = cols[1].trim_end_matches('.');
-            let level_str = cols[2].trim_end_matches('.');
-            let noise_str = cols[3].trim_end_matches('.');
+        let mut cols = rest.split_whitespace();
+        let _status = cols.next();
+        if let (Some(c1), Some(c2), Some(c3)) = (cols.next(), cols.next(), cols.next()) {
+            let link_str = c1.trim_end_matches('.');
+            let level_str = c2.trim_end_matches('.');
+            let noise_str = c3.trim_end_matches('.');
             let link = link_str
                 .parse::<f32>()
                 .map(|v| v.round() as u32)
@@ -95,43 +97,48 @@ pub fn parse_proc_net_wireless(content: &str) -> HashMap<String, (u32, i32, i32)
 
 type NetDevStatsTuple = (u64, u64, u64, u64, u64, u64, u64, u64);
 
-fn parse_proc_net_dev(content: &str) -> HashMap<String, NetDevStatsTuple> {
-    let mut map = HashMap::new();
+fn parse_proc_net_dev(
+    content: &str,
+    discovered: &[(String, &'static str, std::path::PathBuf)],
+) -> HashMap<String, NetDevStatsTuple> {
+    let mut map = HashMap::with_capacity(discovered.len());
     for line in content.lines() {
         let Some((iface_part, rest)) = line.split_once(':') else {
             continue;
         };
         let iface = iface_part.trim();
-        if iface.is_empty() {
+        if iface.is_empty() || !discovered.iter().any(|(n, _, _)| n == iface) {
             continue;
         }
-        let cols: Vec<&str> = rest.split_whitespace().collect();
-        if cols.len() >= 12 {
-            let rx_bytes = cols[0].parse().unwrap_or(0);
-            let rx_packets = cols[1].parse().unwrap_or(0);
-            let rx_errors = cols[2].parse().unwrap_or(0);
-            let rx_dropped = cols[3].parse().unwrap_or(0);
-            let tx_bytes = cols[8].parse().unwrap_or(0);
-            let tx_packets = cols[9].parse().unwrap_or(0);
-            let tx_errors = cols[10].parse().unwrap_or(0);
-            let tx_dropped = cols[11].parse().unwrap_or(0);
-            map.insert(
-                iface.to_string(),
-                (
-                    rx_bytes, tx_bytes, rx_packets, tx_packets, rx_errors, tx_errors, rx_dropped,
-                    tx_dropped,
-                ),
-            );
-        }
+        let mut cols = rest.split_whitespace();
+        let rx_bytes = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let rx_packets = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let rx_errors = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let rx_dropped = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let _ = cols.next(); // fifo
+        let _ = cols.next(); // frame
+        let _ = cols.next(); // compressed
+        let _ = cols.next(); // multicast
+        let tx_bytes = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let tx_packets = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let tx_errors = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let Some(tx_dropped_str) = cols.next() else {
+            continue;
+        };
+        let tx_dropped = tx_dropped_str.parse().unwrap_or(0);
+        map.insert(
+            iface.to_string(),
+            (
+                rx_bytes, tx_bytes, rx_packets, tx_packets, rx_errors, tx_errors, rx_dropped,
+                tx_dropped,
+            ),
+        );
     }
     map
 }
 
 fn read_u64_stat(path: &std::path::Path) -> u64 {
-    read_cached_file(&path.to_string_lossy())
-        .ok()
-        .and_then(|s| s.trim().parse::<u64>().ok())
-        .unwrap_or(0)
+    read_cached_u64(&path.to_string_lossy()).unwrap_or(0)
 }
 
 fn discover_net_interfaces(
@@ -164,8 +171,12 @@ fn discover_net_interfaces(
 
 /// Collect Ethernet (`end0`/`eth*`/`en*`) and WLAN (`wlp*`/`wlan*`/`wl*`) telemetry
 pub fn get_network_snapshot() -> NetworkSnapshot {
-    let wireless_content = read_cached_file("/proc/net/wireless").unwrap_or_default();
-    let wireless_map = parse_proc_net_wireless(&wireless_content);
+    let wireless_map = read_cached_bytes_with("/proc/net/wireless", |bytes| {
+        std::str::from_utf8(bytes)
+            .map(parse_proc_net_wireless)
+            .unwrap_or_default()
+    })
+    .unwrap_or_default();
 
     let discovered = if crate::file_cache::is_default_sysfs_root() {
         type DiscoveredIface = (String, &'static str, std::path::PathBuf);
@@ -192,10 +203,12 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
     let now = Instant::now();
 
     let net_dev_map = if crate::file_cache::is_default_sysfs_root() {
-        read_cached_file("/proc/net/dev")
-            .ok()
-            .map(|s| parse_proc_net_dev(&s))
-            .unwrap_or_default()
+        read_cached_bytes_with("/proc/net/dev", |bytes| {
+            std::str::from_utf8(bytes)
+                .map(|s| parse_proc_net_dev(s, &discovered))
+                .unwrap_or_default()
+        })
+        .unwrap_or_default()
     } else {
         HashMap::new()
     };

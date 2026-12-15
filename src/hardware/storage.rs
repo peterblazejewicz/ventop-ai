@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_file, resolve_sysfs_path};
+use crate::file_cache::resolve_sysfs_path;
+use edgetop_core::file_cache::read_cached_bytes_with;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -68,16 +69,17 @@ pub fn reset_storage_tracker() {
 /// 9: time spent doing I/Os (io_ticks ms)
 /// 10: weighted time spent doing I/Os (ms)
 pub fn parse_block_stat_line(line: &str) -> Option<(u64, u64, u64, u64, u64, u64)> {
-    let cols: Vec<&str> = line.split_whitespace().collect();
-    if cols.len() < 10 {
-        return None;
-    }
-    let reads_completed = cols[0].parse::<u64>().ok()?;
-    let sectors_read = cols[2].parse::<u64>().ok()?;
-    let writes_completed = cols[4].parse::<u64>().ok()?;
-    let sectors_written = cols[6].parse::<u64>().ok()?;
-    let io_in_flight = cols[8].parse::<u64>().ok()?;
-    let io_ticks_ms = cols[9].parse::<u64>().ok()?;
+    let mut it = line.split_whitespace();
+    let reads_completed = it.next()?.parse::<u64>().ok()?;
+    let _reads_merged = it.next()?;
+    let sectors_read = it.next()?.parse::<u64>().ok()?;
+    let _time_reading = it.next()?;
+    let writes_completed = it.next()?.parse::<u64>().ok()?;
+    let _writes_merged = it.next()?;
+    let sectors_written = it.next()?.parse::<u64>().ok()?;
+    let _time_writing = it.next()?;
+    let io_in_flight = it.next()?.parse::<u64>().ok()?;
+    let io_ticks_ms = it.next()?.parse::<u64>().ok()?;
 
     Some((
         reads_completed,
@@ -132,10 +134,9 @@ fn query_root_statvfs() -> Option<(u64, u64, u64)> {
     None
 }
 
-#[derive(Clone)]
 struct StaticStorageDeviceInfo {
     primary_device: String,
-    dev_path: String,
+    stat_path: String,
     device_capacity_bytes: u64,
     emmc_life_time: Option<String>,
     emmc_pre_eol_info: Option<String>,
@@ -196,7 +197,7 @@ fn discover_static_storage_info() -> StaticStorageDeviceInfo {
 
     StaticStorageDeviceInfo {
         primary_device,
-        dev_path,
+        stat_path: format!("{}/stat", dev_path),
         device_capacity_bytes,
         emmc_life_time,
         emmc_pre_eol_info,
@@ -205,20 +206,18 @@ fn discover_static_storage_info() -> StaticStorageDeviceInfo {
 
 /// Discover primary built-in block drive (`mmcblk0`, `nvme0n1`, `sda`) and collect capacity & I/O rates
 pub fn get_storage_snapshot() -> StorageSnapshot {
-    let info = if crate::file_cache::is_default_sysfs_root() {
+    let owned_info;
+    let info: &StaticStorageDeviceInfo = if crate::file_cache::is_default_sysfs_root() {
         static INFO: std::sync::OnceLock<StaticStorageDeviceInfo> = std::sync::OnceLock::new();
-        INFO.get_or_init(discover_static_storage_info).clone()
+        INFO.get_or_init(discover_static_storage_info)
     } else {
-        discover_static_storage_info()
+        owned_info = discover_static_storage_info();
+        &owned_info
     };
 
-    let StaticStorageDeviceInfo {
-        primary_device,
-        dev_path,
-        device_capacity_bytes,
-        emmc_life_time,
-        emmc_pre_eol_info,
-    } = info;
+    let primary_device = info.primary_device.as_str();
+    let stat_path = info.stat_path.as_str();
+    let device_capacity_bytes = info.device_capacity_bytes;
 
     let vfs_tuple = if crate::file_cache::is_default_sysfs_root() {
         type VfsBytesTuple = (u64, u64, u64);
@@ -255,7 +254,6 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
         0.0
     };
 
-    let stat_content = read_cached_file(&format!("{}/stat", dev_path)).unwrap_or_default();
     let (
         reads_completed,
         writes_completed,
@@ -263,7 +261,14 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
         write_bytes_total,
         io_in_flight,
         io_ticks_ms,
-    ) = parse_block_stat_line(&stat_content).unwrap_or((0, 0, 0, 0, 0, 0));
+    ) = read_cached_bytes_with(stat_path, |bytes| {
+        std::str::from_utf8(bytes)
+            .ok()
+            .and_then(parse_block_stat_line)
+    })
+    .ok()
+    .flatten()
+    .unwrap_or((0, 0, 0, 0, 0, 0));
 
     let now = Instant::now();
     let mut read_bytes_per_sec = 0.0;
@@ -278,7 +283,7 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
             .unwrap_or_else(|e| e.into_inner());
         let tracker = guard.get_or_insert_with(HashMap::new);
 
-        if let Some(prev) = tracker.get(&primary_device) {
+        if let Some(prev) = tracker.get(primary_device) {
             let elapsed = now.duration_since(prev.timestamp).as_secs_f64();
             if elapsed >= 0.02 {
                 let dr_bytes = read_bytes_total.saturating_sub(prev.read_bytes);
@@ -299,7 +304,7 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
         }
 
         tracker.insert(
-            primary_device.clone(),
+            primary_device.to_string(),
             PrevBlockStat {
                 reads_completed,
                 writes_completed,
@@ -312,14 +317,14 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
     }
 
     StorageSnapshot {
-        primary_device,
+        primary_device: primary_device.to_string(),
         device_capacity_bytes,
         root_total_bytes,
         root_used_bytes,
         root_available_bytes,
         root_used_pct,
-        emmc_life_time,
-        emmc_pre_eol_info,
+        emmc_life_time: info.emmc_life_time.clone(),
+        emmc_pre_eol_info: info.emmc_pre_eol_info.clone(),
         reads_completed,
         writes_completed,
         read_bytes_total,

@@ -119,19 +119,21 @@ pub fn get_platform_run_facts() -> &'static PlatformRunFacts {
 
         let dpkg_path = resolve_sysfs_path("/var/lib/dpkg/status");
         if let Ok(content) = fs::read_to_string(&dpkg_path) {
-            let mut current_package: Option<String> = None;
+            let mut current_package: Option<&str> = None;
             for line in content.lines() {
                 if let Some(pkg) = line.strip_prefix("Package: ") {
-                    current_package = Some(pkg.trim().to_string());
+                    current_package = Some(pkg.trim());
                 } else if let Some(ver) = line.strip_prefix("Version: ") {
-                    if let Some(ref cur) = current_package {
-                        if cur == "qcom-fastrpc1" {
-                            fastrpc_ver = Some(ver.trim().to_string());
-                        } else if cur == "linux-firmware-dragonwing" {
-                            dragonwing_ver = Some(ver.trim().to_string());
-                        } else if cur == "linux-firmware" {
-                            linux_fw_ver = Some(ver.trim().to_string());
+                    match current_package {
+                        Some("qcom-fastrpc1") => fastrpc_ver = Some(ver.trim().to_string()),
+                        Some("linux-firmware-dragonwing") => {
+                            dragonwing_ver = Some(ver.trim().to_string())
                         }
+                        Some("linux-firmware") => linux_fw_ver = Some(ver.trim().to_string()),
+                        _ => {}
+                    }
+                    if fastrpc_ver.is_some() && dragonwing_ver.is_some() && linux_fw_ver.is_some() {
+                        break;
                     }
                 } else if line.is_empty() {
                     current_package = None;

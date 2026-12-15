@@ -17,7 +17,10 @@ pub use inference::{
     evaluate_inference_activity, parse_llm_args_from_cmdline, query_llama_slots,
     LlamaEngineMetrics, LlamaSlotsMetrics,
 };
-pub use thermals::{get_cdsp_throttle_state, get_nsp_silicon_thermals, NspSiliconThermals};
+pub use thermals::{
+    get_cdsp_throttle_state, get_nsp_silicon_thermals, nsp_silicon_thermals_from_raw,
+    NspSiliconThermals,
+};
 
 use crate::file_cache::{read_cached_file, resolve_sysfs_path};
 use std::fs;
@@ -143,6 +146,15 @@ pub fn collect_hexagon_snapshot() -> HexagonNpuSnapshot {
 /// Collect full telemetry snapshot of the Hexagon NPU using a pre-fetched board power reading
 /// to avoid duplicate `/sys/class/hwmon` scans on the same telemetry tick.
 pub fn collect_hexagon_snapshot_with_power(current_power_w: Option<f64>) -> HexagonNpuSnapshot {
+    collect_hexagon_snapshot_with_inputs(current_power_w, None)
+}
+
+/// Collect full telemetry snapshot of the Hexagon NPU using pre-fetched board power and
+/// optional pre-computed NSP silicon thermals to avoid duplicate sysfs scans on the same tick.
+pub fn collect_hexagon_snapshot_with_inputs(
+    current_power_w: Option<f64>,
+    precomputed_nsp: Option<NspSiliconThermals>,
+) -> HexagonNpuSnapshot {
     let (is_running, remoteproc_state) = get_cdsp_remoteproc_state();
     let dev_exists = if crate::file_cache::is_default_sysfs_root() {
         static DEV_EXISTS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -186,7 +198,7 @@ pub fn collect_hexagon_snapshot_with_power(current_power_w: Option<f64>) -> Hexa
     };
 
     let throttle_level = get_cdsp_throttle_state();
-    let silicon_thermals = get_nsp_silicon_thermals();
+    let silicon_thermals = precomputed_nsp.unwrap_or_else(get_nsp_silicon_thermals);
     let peak_temp = silicon_thermals.peak_celsius.unwrap_or(0);
 
     let idle_baseline_w = crate::hardware::get_idle_baseline_watts();
