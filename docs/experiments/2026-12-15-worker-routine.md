@@ -56,6 +56,20 @@ the hypothesis, the board(s), and the acceptance rule; this file gives everythin
   `tools/proc_events_check.sh` when `--proc` code changes; `tools/npu_probe_check.sh` when NPU or
   GLINK code changes.
 
+## Acceptance method from X03 on (Fable, 22:51)
+
+- After B0 the remaining items are 0.25-1 ms per tick, below the bench noise. Judge each
+  experiment on the pinned profile on one board: base and candidate interleaved, `taskset -c 2`
+  AND `taskset -c 5`, `EDGETOP_PROF=1 EDGETOP_PROF_EVERY=1`, 3 rounds x 60 s `--stream 1000`.
+  Report per-occurrence cost and occurrence count of the target section, not only the mean.
+- Guard: `bench.py --quick --only stream` and pinned MCP not worse than base beyond noise.
+- Base binary: `ventop-ai-x02` (b0 + profiling hook, session branch with X02 commits). Build base
+  and candidate yourself from worktrees so they differ only by your change.
+- Every 3-4 accepted experiments the orchestrator runs a both-board swapped `bench.py` confirmation
+  of the stacked result.
+- No win may come from TTL aliasing with the 1000 ms tick (thermals 1000 ms, NPU list 1000 ms,
+  GPU client list 2000 ms refresh every 2nd/3rd tick): compare occurrence counts.
+
 ## Approved behaviour trade-offs (user, 2026-12-15 22:12)
 
 X06 (new-pid discovery gated by `/proc/loadavg` last pid), X12 (MCP reuses a snapshot younger
