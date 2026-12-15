@@ -5,7 +5,8 @@ use crate::file_cache::{read_cached_file, read_cached_u32, resolve_sysfs_path};
 #[cfg(not(unix))]
 use crate::proc_scan::read_small_file_stack;
 use crate::proc_scan::{
-    filter_and_dedup_drm_fds, get_or_run_unified_sweep, is_empty_cmdline, reset_unified_proc_sweep,
+    filter_and_dedup_drm_fds, get_or_run_unified_sweep, is_empty_cmdline, new_pid_walk_needed,
+    read_last_pid, reset_unified_proc_sweep,
 };
 #[cfg(unix)]
 use crate::proc_scan::{read_file_at_stack, readlink_at_stack};
@@ -40,6 +41,8 @@ struct GpuClientPidCache {
     known_non_drm_pids: std::collections::HashSet<u32>,
     last_scan: Instant,
     last_full_sweep: Instant,
+    /// Last pid read just before the previous new-pid walk (`None` forces the next walk).
+    walk_last_pid: Option<u32>,
 }
 
 static PREV_GPU_ENGINE: Mutex<Option<PrevGpuEngineNs>> = Mutex::new(None);
@@ -267,31 +270,39 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                         }
                     });
                     drop(relist_section);
-                    let walk_section = edgetop_core::prof::section("gpu.rescan.walk");
-                    let current_pid = std::process::id();
-                    if let Ok(entries) = fs::read_dir("/proc") {
-                        for entry in entries.flatten() {
-                            if let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() {
-                                if pid == current_pid
-                                    || cache.clients.iter().any(|(p, _)| *p == pid)
-                                    || cache.known_non_drm_pids.contains(&pid)
+                    // New pids are found only by walking /proc. Skip the walk while the last
+                    // allocated pid is unchanged; the value is read before the walk so that a
+                    // fork during the walk triggers the next one.
+                    let last_pid = read_last_pid();
+                    if new_pid_walk_needed(last_pid, cache.walk_last_pid) {
+                        let walk_section = edgetop_core::prof::section("gpu.rescan.walk");
+                        let current_pid = std::process::id();
+                        if let Ok(entries) = fs::read_dir("/proc") {
+                            for entry in entries.flatten() {
+                                if let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>()
                                 {
-                                    continue;
-                                }
-                                if is_empty_cmdline(&entry.path().join("cmdline")) {
-                                    cache.known_non_drm_pids.insert(pid);
-                                    continue;
-                                }
-                                let drm_fds = list_drm_fds(&entry.path().join("fd"));
-                                if !drm_fds.is_empty() {
-                                    cache.clients.push((pid, drm_fds));
-                                } else {
-                                    cache.known_non_drm_pids.insert(pid);
+                                    if pid == current_pid
+                                        || cache.clients.iter().any(|(p, _)| *p == pid)
+                                        || cache.known_non_drm_pids.contains(&pid)
+                                    {
+                                        continue;
+                                    }
+                                    if is_empty_cmdline(&entry.path().join("cmdline")) {
+                                        cache.known_non_drm_pids.insert(pid);
+                                        continue;
+                                    }
+                                    let drm_fds = list_drm_fds(&entry.path().join("fd"));
+                                    if !drm_fds.is_empty() {
+                                        cache.clients.push((pid, drm_fds));
+                                    } else {
+                                        cache.known_non_drm_pids.insert(pid);
+                                    }
                                 }
                             }
                         }
+                        drop(walk_section);
                     }
-                    drop(walk_section);
+                    cache.walk_last_pid = last_pid;
                     cache.last_scan = now;
                     candidate_pids = cache.clients.clone();
                     use_cached = true;
@@ -310,6 +321,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     known_non_drm_pids: sweep.non_drm_pids,
                     last_scan: now,
                     last_full_sweep: sweep.timestamp,
+                    walk_last_pid: None,
                 });
             }
         } else {

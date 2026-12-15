@@ -10,7 +10,8 @@ use crate::hexagon::inference::{
 #[cfg(unix)]
 use crate::proc_scan::readlink_at_stack;
 use crate::proc_scan::{
-    contains_ascii_icase, get_or_run_unified_sweep, is_empty_cmdline, read_small_file_stack,
+    contains_ascii_icase, get_or_run_unified_sweep, is_empty_cmdline, new_pid_walk_needed,
+    read_last_pid, read_small_file_stack,
 };
 use crate::sysinfo_ext::get_process_threads_placement_with_predicate_opts;
 use std::collections::HashMap;
@@ -58,6 +59,8 @@ struct FastRpcDiscoveryCache {
     last_full_sweep: Instant,
     processes: Vec<FastRpcProcess>,
     known_non_client_pids: std::collections::HashSet<u32>,
+    /// Last pid read just before the previous new-pid walk (`None` forces the next walk).
+    walk_last_pid: Option<u32>,
 }
 
 static DISCOVERY_CACHE: Mutex<Option<FastRpcDiscoveryCache>> = Mutex::new(None);
@@ -252,29 +255,37 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                             found_map.insert(rp.pid, rp);
                         }
                     }
-                    let walk_section = edgetop_core::prof::section("npu.rescan.walk");
-                    let current_pid = std::process::id();
-                    if let Ok(entries) = fs::read_dir("/proc") {
-                        for entry in entries.flatten() {
-                            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
-                                continue;
-                            };
-                            if pid == current_pid
-                                || found_map.contains_key(&pid)
-                                || cache.known_non_client_pids.contains(&pid)
-                            {
-                                continue;
-                            }
-                            if let Some(proc) = inspect_single_fastrpc_pid(
-                                pid,
-                                &entry.path(),
-                                &mut cache.known_non_client_pids,
-                            ) {
-                                found_map.insert(pid, proc);
+                    // New pids are found only by walking /proc. Skip the walk while the last
+                    // allocated pid is unchanged; the value is read before the walk so that a
+                    // fork during the walk triggers the next one.
+                    let last_pid = read_last_pid();
+                    if new_pid_walk_needed(last_pid, cache.walk_last_pid) {
+                        let walk_section = edgetop_core::prof::section("npu.rescan.walk");
+                        let current_pid = std::process::id();
+                        if let Ok(entries) = fs::read_dir("/proc") {
+                            for entry in entries.flatten() {
+                                let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>()
+                                else {
+                                    continue;
+                                };
+                                if pid == current_pid
+                                    || found_map.contains_key(&pid)
+                                    || cache.known_non_client_pids.contains(&pid)
+                                {
+                                    continue;
+                                }
+                                if let Some(proc) = inspect_single_fastrpc_pid(
+                                    pid,
+                                    &entry.path(),
+                                    &mut cache.known_non_client_pids,
+                                ) {
+                                    found_map.insert(pid, proc);
+                                }
                             }
                         }
+                        drop(walk_section);
                     }
-                    drop(walk_section);
+                    cache.walk_last_pid = last_pid;
                     refreshed.extend(found_map.into_values());
                     refreshed.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
                     if let Ok(mut tracker_guard) = CPU_TRACKER.lock() {
@@ -314,6 +325,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                 last_full_sweep: sweep.timestamp,
                 processes: processes.clone(),
                 known_non_client_pids: sweep.non_fastrpc_pids,
+                walk_last_pid: None,
             });
         }
         return processes;

@@ -152,6 +152,35 @@ pub fn is_empty_cmdline(cmdline_path: &Path) -> bool {
     }
 }
 
+/// Parse the last allocated pid (field 5) from `/proc/loadavg` content.
+fn parse_loadavg_last_pid(content: &[u8]) -> Option<u32> {
+    std::str::from_utf8(content)
+        .ok()?
+        .split_ascii_whitespace()
+        .nth(4)?
+        .parse()
+        .ok()
+}
+
+/// Read the most recently allocated pid of this pid namespace (`/proc/loadavg` field 5).
+///
+/// Every fork and thread creation changes it, so an unchanged value means that no process
+/// appeared since the previous read. Returns `None` if the file cannot be read or parsed.
+pub fn read_last_pid() -> Option<u32> {
+    let mut buf = [0u8; 128];
+    parse_loadavg_last_pid(read_small_file_stack(Path::new("/proc/loadavg"), &mut buf)?)
+}
+
+/// Whether a `/proc` walk for new pids is needed: `last_pid_now` is the value read just before
+/// the walk, `last_pid_at_prev_walk` the value read before the previous walk. An unknown value on
+/// either side always walks.
+pub fn new_pid_walk_needed(last_pid_now: Option<u32>, last_pid_at_prev_walk: Option<u32>) -> bool {
+    match (last_pid_now, last_pid_at_prev_walk) {
+        (Some(now), Some(prev)) => now != prev,
+        _ => true,
+    }
+}
+
 /// Zero-allocation ASCII case-insensitive substring check.
 pub fn contains_ascii_icase(haystack: &[u8], needle: &[u8]) -> bool {
     if needle.is_empty() {
@@ -543,6 +572,26 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_parse_loadavg_last_pid() {
+        assert_eq!(
+            parse_loadavg_last_pid(b"0.08 0.04 0.04 1/853 58856\n"),
+            Some(58856)
+        );
+        assert_eq!(parse_loadavg_last_pid(b"0.08 0.04 0.04 1/853"), None);
+        assert_eq!(parse_loadavg_last_pid(b"0.08 0.04 0.04 1/853 x"), None);
+        assert_eq!(parse_loadavg_last_pid(b""), None);
+    }
+
+    #[test]
+    fn test_new_pid_walk_needed() {
+        assert!(!new_pid_walk_needed(Some(100), Some(100)));
+        assert!(new_pid_walk_needed(Some(101), Some(100)));
+        assert!(new_pid_walk_needed(None, Some(100)));
+        assert!(new_pid_walk_needed(Some(100), None));
+        assert!(new_pid_walk_needed(None, None));
+    }
     use crate::hardware::gpu::parse_drm_fdinfo_with_client;
 
     #[test]
