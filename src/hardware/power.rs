@@ -420,12 +420,35 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
         if cand.priority < best_power_prio {
             break;
         }
-        let mut dev_uw: Option<u32> = None;
-        for p in &cand.power_inputs {
-            if let Some(uw) = prof::time("power.ina_power", || read_cached_u32(p)) {
-                dev_uw = Some(dev_uw.map_or(uw, |prev| prev.max(uw)));
+        let mut best_mv: Option<u32> = None;
+        for v in &cand.volt_inputs {
+            if let Some(mv) = prof::time("power.ina_volt", || read_cached_u32(v)) {
+                best_mv = Some(best_mv.map_or(mv, |prev| prev.max(mv)));
             }
         }
+        let mut best_ma: Option<u32> = None;
+        for c in &cand.curr_inputs {
+            if let Some(ma) = prof::time("power.ina_curr", || read_cached_u32(c)) {
+                best_ma = Some(best_ma.map_or(ma, |prev| prev.max(ma)));
+            }
+        }
+        // Each attribute read is one I2C transaction (1.5-3 ms on the GENI bus): derive power as
+        // bus voltage x current (mV x mA = uW) and read `powerN_input` only when either is missing.
+        // The INA232 computes its power register from the same two values, in 40 mW steps.
+        let dev_uw = match (best_mv, best_ma) {
+            (Some(mv), Some(ma)) => {
+                Some(u32::try_from(u64::from(mv) * u64::from(ma)).unwrap_or(u32::MAX))
+            }
+            _ => {
+                let mut dev_uw: Option<u32> = None;
+                for p in &cand.power_inputs {
+                    if let Some(uw) = prof::time("power.ina_power", || read_cached_u32(p)) {
+                        dev_uw = Some(dev_uw.map_or(uw, |prev| prev.max(uw)));
+                    }
+                }
+                dev_uw
+            }
+        };
         if let Some(uw) = dev_uw {
             let should_replace = cand.priority > best_power_prio
                 || (cand.priority == best_power_prio
@@ -435,18 +458,6 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
                 best_power_uw = uw;
                 result.board_power_watts = Some(uw as f64 / 1_000_000.0);
                 result.power_device = Some(cand.device_name.clone());
-                let mut best_mv: Option<u32> = None;
-                for v in &cand.volt_inputs {
-                    if let Some(mv) = prof::time("power.ina_volt", || read_cached_u32(v)) {
-                        best_mv = Some(best_mv.map_or(mv, |prev| prev.max(mv)));
-                    }
-                }
-                let mut best_ma: Option<u32> = None;
-                for c in &cand.curr_inputs {
-                    if let Some(ma) = prof::time("power.ina_curr", || read_cached_u32(c)) {
-                        best_ma = Some(best_ma.map_or(ma, |prev| prev.max(ma)));
-                    }
-                }
                 result.board_voltage_v = best_mv.map(|mv| mv as f64 / 1_000.0);
                 result.board_current_a = best_ma.map(|ma| ma as f64 / 1_000.0);
             }
