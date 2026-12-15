@@ -1,0 +1,31 @@
+core2: section  x06 n amort | x25 n amort | delta amort
+  tick/collect                                             177    5984 |  177    5543 |    -442
+  tick                                                     177    6056 |  177    5614 |    -441
+  _process                                                   0    6234 |    0    5807 |    -428
+  tick/collect/npu/npu.fastrpc                             177     804 |  177     411 |    -392
+  tick/collect/npu                                         177     893 |  177     502 |    -392
+  tick/collect/npu/npu.fastrpc/proc_sweep                    8     599 |    4     296 |    -303
+  tick/collect/npu/npu.fastrpc/npu.rescan/npu.rescan.walk   24     167 |   11      77 |     -91
+  tick/collect/npu/npu.fastrpc/npu.rescan                   94     199 |   97     109 |     -90
+  tick/collect/power_fan                                   177    1362 |  177    1294 |     -68
+  tick/collect/gpu/gpu.rescan/gpu.rescan.walk               20     113 |    9      57 |     -56
+  tick/collect/gpu/gpu.rescan/gpu.rescan.relist             60     800 |   62     839 |     +40
+  tick/collect/npu/npu.fastrpc/npu.sweep_adopt               0       0 |    5       0 |      +0
+  tick/collect/gpu/gpu.sweep_adopt                           0       0 |    4       0 |      +0
+core5: section  x06 n amort | x25 n amort | delta amort
+  tick/collect                                             177   20394 |  177   17625 |   -2769
+  _process                                                   0   21077 |    0   18327 |   -2750
+  tick                                                     177   20622 |  177   17872 |   -2750
+  tick/collect/gpu/proc_sweep                                9    3569 |    3    1212 |   -2357
+  tick/collect/gpu                                         177    8151 |  177    6061 |   -2090
+  tick/collect/npu/npu.fastrpc                             177    3659 |  177    2866 |    -792
+  tick/collect/npu                                         177    3926 |  177    3145 |    -781
+  tick/collect/npu/npu.fastrpc/proc_sweep                    8    3090 |    6    2380 |    -709
+  tick/collect/gpu/gpu.rescan/gpu.rescan.relist             55    2528 |   62    2875 |    +347
+  tick/collect/gpu/gpu.rescan                               55    2977 |   62    3225 |    +248
+  tick/collect/gpu/gpu.rescan/gpu.rescan.walk               21     416 |   15     311 |    -105
+  tick/collect/power_fan                                   177    2860 |  177    2961 |    +102
+  tick/collect/npu/npu.fastrpc/npu.rescan/npu.rescan.walk   22     464 |   17     375 |     -89
+  tick/collect/npu/npu.fastrpc/npu.rescan                   92     553 |   97     469 |     -84
+  tick/collect/gpu/gpu.sweep_adopt                           0       0 |    6       1 |      +1
+  tick/collect/npu/npu.fastrpc/npu.sweep_adopt               0       0 |    3       0 |      +0
