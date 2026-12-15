@@ -204,13 +204,17 @@ fn build_snapshot_internal(
         (0.0, 0.0)
     };
 
-    let (user_pct, system_pct, iowait_pct, idle_pct) = prof::time("cpu.stat", || {
-        let cpu_stats = get_cpu_stats();
-        let mut lock = PREV_CPU_STATS.lock().unwrap();
-        let pcts = compute_cpu_pct_from_stats(&cpu_stats, lock.as_ref());
-        *lock = Some(cpu_stats);
-        pcts
-    });
+    let ((user_pct, system_pct, iowait_pct, idle_pct), cpu_total_ticks) =
+        prof::time("cpu.stat", || {
+            let cpu_stats = get_cpu_stats();
+            let mut lock = PREV_CPU_STATS.lock().unwrap();
+            let pcts = compute_cpu_pct_from_stats(&cpu_stats, lock.as_ref());
+            let window = lock
+                .as_ref()
+                .map(|prev| (prev.total_ticks(), cpu_stats.total_ticks()));
+            *lock = Some(cpu_stats);
+            (pcts, window)
+        });
 
     let cpu = CpuSnapshot {
         total_load_pct: (total_load_pct * 10.0).round() / 10.0,
@@ -278,6 +282,7 @@ fn build_snapshot_internal(
                 tracked_patterns,
                 is_ventuno_big_core,
                 include_threads,
+                cpu_total_ticks,
             )
         }))
     } else {
@@ -322,6 +327,7 @@ mod tests {
             iowait: 100,
             irq: 50,
             softirq: 20,
+            steal: 0,
         };
         let (u1, s1, io1, id1) = compute_cpu_pct_from_stats(&t1, None);
         let sum1 = u1 + s1 + io1 + id1;
@@ -339,6 +345,7 @@ mod tests {
             iowait: 150,
             irq: 90,
             softirq: 40,
+            steal: 0,
         };
         let (u2, s2, io2, id2) = compute_cpu_pct_from_stats(&t2, Some(&t1));
         let sum2 = u2 + s2 + io2 + id2;

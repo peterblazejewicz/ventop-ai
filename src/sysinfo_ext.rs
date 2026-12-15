@@ -251,6 +251,22 @@ pub struct CpuStats {
     pub iowait: u64,
     pub irq: u64,
     pub softirq: u64,
+    pub steal: u64,
+}
+
+impl CpuStats {
+    /// Sum of the time fields, the total that sysinfo divides process CPU time by
+    /// (guest time is already part of user and nice).
+    pub fn total_ticks(&self) -> u64 {
+        self.user
+            .saturating_add(self.nice)
+            .saturating_add(self.system)
+            .saturating_add(self.idle)
+            .saturating_add(self.iowait)
+            .saturating_add(self.irq)
+            .saturating_add(self.softirq)
+            .saturating_add(self.steal)
+    }
 }
 
 pub fn get_cpu_stats() -> CpuStats {
@@ -276,6 +292,7 @@ pub fn get_cpu_stats() -> CpuStats {
                         stats.iowait = io.parse().unwrap_or(0);
                         stats.irq = irq.parse().unwrap_or(0);
                         stats.softirq = si.parse().unwrap_or(0);
+                        stats.steal = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
                     }
                     break;
                 }
@@ -532,7 +549,8 @@ pub fn is_secondary_thread(pid: u32) -> bool {
     false
 }
 
-/// Fields that `--proc` tracking reads (name, exe, argv, CPU, RSS).
+/// Fields that `--proc` tracking reads through sysinfo (name, exe, argv, CPU, RSS), when the
+/// `/proc` fast path is off (fixture sysfs roots, non-Linux).
 fn tracked_refresh_kind() -> sysinfo::ProcessRefreshKind {
     // Threads are read from /proc/<pid>/task by get_process_threads_placement_with_predicate.
     sysinfo::ProcessRefreshKind::nothing()
@@ -544,67 +562,246 @@ fn tracked_refresh_kind() -> sysinfo::ProcessRefreshKind {
 }
 
 /// Name pre-filter result for one pid of the `--proc` scan.
+#[cfg(target_os = "linux")]
 struct KnownPid {
     may_match: bool,
     checked: Instant,
     /// `/proc/<pid>/comm` at the last check, lowercase. An `exec` changes it, so a re-check
     /// reads only this file and runs the full check only when it differs.
     comm: String,
+    /// Kernel thread (`PF_KTHREAD`). It can never `exec`, so it is not re-checked.
+    kthread: bool,
+    /// Scan generation in which the pid was last listed.
+    seen: u32,
 }
 
+/// Thread placement of a tracked process from its last `/proc/<pid>/task` scan.
+#[cfg(target_os = "linux")]
+struct CachedPlacement {
+    /// utime + stime and thread count of the process at the scan.
+    cpu_ticks: u64,
+    num_threads: u32,
+    at: Instant,
+    distribution: HashMap<String, usize>,
+    little_count: usize,
+    big_count: usize,
+    little_ticks: u64,
+    big_ticks: u64,
+}
+
+/// A process that the `--proc` fast path refreshes each tick: the fields that sysinfo kept for
+/// it, read from `/proc/<pid>/stat` and `statm`. Name, exe and argv are read when the process
+/// is first seen; exe and argv again while unset (as sysinfo with `UpdateKind::OnlyIfNotSet`).
+#[cfg(target_os = "linux")]
+struct TrackedProc {
+    pid: u32,
+    /// `stat` start time: a different value means that the pid was reused.
+    start_time: u64,
+    name: String,
+    /// Lowercase file name of the `exe` link; `None` while the link is unreadable.
+    exe_lower: Option<String>,
+    /// Arguments joined with spaces, and the lowercase file name of the first one.
+    cmdline: String,
+    argv0_lower: String,
+    has_cmd: bool,
+    is_thread: bool,
+    /// [`process_matches_patterns`] decision for the fields above.
+    reported: bool,
+    utime: u64,
+    stime: u64,
+    old_utime: u64,
+    old_stime: u64,
+    num_threads: u32,
+    rss_bytes: u64,
+    seen: u32,
+    placement: Option<CachedPlacement>,
+}
+
+#[cfg(target_os = "linux")]
 struct TrackScan {
     known: HashMap<u32, KnownPid>,
-    prev_matched: Vec<sysinfo::Pid>,
+    tracked: Vec<TrackedProc>,
+    generation: u32,
+    patterns: Vec<String>,
+    patterns_lower: Vec<String>,
+    matched: Vec<u32>,
+    dirent_buf: Vec<u8>,
+    page_size: u64,
+    /// The last refresh took the `/proc` fast path (false after a sysinfo fallback refresh).
+    direct: bool,
 }
 
+#[cfg(target_os = "linux")]
 static TRACK_SCAN: Mutex<Option<TrackScan>> = Mutex::new(None);
 
 /// A pid is name-checked again after this long, so that an `exec` into a tracked binary is seen.
+#[cfg(target_os = "linux")]
 const TRACK_RECHECK: Duration = Duration::from_secs(5);
 
-/// Cheap superset of [`process_matches_patterns`]: comm, exe basename or argv[0] basename
-/// contains a pattern. `patterns_lower` are lowercase.
-#[cfg(unix)]
-fn read_comm_lower_at_buf<'a>(
-    proc_dir_fd: i32,
-    pid_bytes: &[u8],
-    buf: &'a mut [u8; 64],
-) -> std::borrow::Cow<'a, str> {
-    let mut rel = [0u8; 32];
-    if pid_bytes.len() + 5 >= rel.len() {
-        return std::borrow::Cow::Borrowed("");
-    }
-    rel[..pid_bytes.len()].copy_from_slice(pid_bytes);
-    rel[pid_bytes.len()..pid_bytes.len() + 5].copy_from_slice(b"/comm");
-    let Some(bytes) =
-        crate::proc_scan::read_file_at_stack(proc_dir_fd, &rel[..pid_bytes.len() + 5], buf)
-    else {
-        return std::borrow::Cow::Borrowed("");
-    };
-    let n = bytes.len();
-    if buf[..n].is_ascii() {
-        let mut end = n;
-        while end > 0 && buf[end - 1].is_ascii_whitespace() {
+/// A tracked process whose utime + stime and thread count did not change since the last
+/// `/proc/<pid>/task` scan keeps that scan's thread placement for up to this long. Unchanged
+/// utime + stime means it ran less than 2 clock ticks (20 ms) of CPU since then.
+#[cfg(target_os = "linux")]
+const TRACK_PLACEMENT_MAX_AGE: Duration = Duration::from_secs(5);
+
+/// `PF_KTHREAD` in the `flags` field of `/proc/<pid>/stat`.
+#[cfg(target_os = "linux")]
+const PF_KTHREAD: u64 = 0x0020_0000;
+
+/// Lowercase `comm` with surrounding whitespace removed, in place for ASCII.
+fn lower_trimmed(bytes: &mut [u8]) -> std::borrow::Cow<'_, str> {
+    if bytes.is_ascii() {
+        let mut end = bytes.len();
+        while end > 0 && bytes[end - 1].is_ascii_whitespace() {
             end -= 1;
         }
         let mut start = 0usize;
-        while start < end && buf[start].is_ascii_whitespace() {
+        while start < end && bytes[start].is_ascii_whitespace() {
             start += 1;
         }
-        buf[start..end].make_ascii_lowercase();
-        std::borrow::Cow::Borrowed(std::str::from_utf8(&buf[start..end]).unwrap_or(""))
+        bytes[start..end].make_ascii_lowercase();
+        std::borrow::Cow::Borrowed(std::str::from_utf8(&bytes[start..end]).unwrap_or(""))
     } else {
-        std::borrow::Cow::Owned(String::from_utf8_lossy(&buf[..n]).trim().to_lowercase())
+        std::borrow::Cow::Owned(String::from_utf8_lossy(bytes).trim().to_lowercase())
     }
 }
 
-#[cfg(not(unix))]
-fn read_comm_lower(pid: u32) -> String {
-    fs::read_to_string(format!("/proc/{}/comm", pid))
-        .map(|c| c.trim().to_lowercase())
-        .unwrap_or_default()
+/// `<pid>/<file>` relative to a `/proc` directory descriptor, in a stack buffer.
+#[cfg(target_os = "linux")]
+fn pid_rel_path<'a>(pid: u32, file: &[u8], out: &'a mut [u8; 32]) -> &'a [u8] {
+    use std::io::Write;
+    let mut cur = std::io::Cursor::new(&mut out[..]);
+    // A u32 and a file name of at most 8 bytes fit into 32 bytes.
+    let _ = write!(cur, "{}", pid);
+    let _ = cur.write_all(b"/");
+    let _ = cur.write_all(file);
+    let n = cur.position() as usize;
+    &out[..n]
 }
 
+#[cfg(target_os = "linux")]
+fn read_comm_lower_at_buf<'a>(
+    proc_dir_fd: i32,
+    pid: u32,
+    buf: &'a mut [u8; 64],
+) -> std::borrow::Cow<'a, str> {
+    let mut rel = [0u8; 32];
+    let rel = pid_rel_path(pid, b"comm", &mut rel);
+    let n = match crate::proc_scan::read_file_at_stack(proc_dir_fd, rel, buf) {
+        Some(bytes) => bytes.len(),
+        None => return std::borrow::Cow::Borrowed(""),
+    };
+    lower_trimmed(&mut buf[..n])
+}
+
+/// The fields of `/proc/<pid>/stat` that `--proc` tracking reads.
+#[derive(Debug, PartialEq, Eq)]
+struct PidStat {
+    /// Byte range of `comm` in the parsed buffer.
+    comm: std::ops::Range<usize>,
+    flags: u64,
+    utime: u64,
+    stime: u64,
+    num_threads: u32,
+    start_time: u64,
+    rss_pages: u64,
+}
+
+/// Parse `/proc/<pid>/stat` as sysinfo does: `comm` is everything between `<pid> (` and the
+/// last `)`, the other fields are separated by whitespace.
+fn parse_pid_stat(stat: &[u8]) -> Option<PidStat> {
+    let sp = stat.iter().position(|&b| b == b' ')?;
+    let rparen = stat.iter().rposition(|&b| b == b')')?;
+    if rparen <= sp {
+        return None;
+    }
+    let comm_start = if stat[sp + 1] == b'(' { sp + 2 } else { sp + 1 };
+    let rest = std::str::from_utf8(&stat[rparen + 1..]).ok()?;
+    // fields[0] is field 3 (state) of proc(5).
+    let mut fields = [""; 22];
+    let mut n = 0usize;
+    for (slot, s) in fields.iter_mut().zip(rest.split_whitespace()) {
+        *slot = s;
+        n += 1;
+    }
+    if n < fields.len() {
+        return None;
+    }
+    let num = |i: usize| fields[i].parse::<u64>().unwrap_or(0);
+    Some(PidStat {
+        comm: comm_start..rparen,
+        flags: num(6),
+        utime: num(11),
+        stime: num(12),
+        num_threads: num(17).min(u32::MAX as u64) as u32,
+        start_time: num(19),
+        rss_pages: num(21),
+    })
+}
+
+/// Resident pages from `/proc/<pid>/statm` (second field), as sysinfo reads them.
+fn parse_statm_resident(statm: &[u8]) -> Option<u64> {
+    let field = statm.split(|&b| b == b' ').nth(1)?;
+    let field = field.strip_suffix(b"\n").unwrap_or(field);
+    if field.is_empty() || !field.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    std::str::from_utf8(field).ok()?.parse().ok()
+}
+
+/// Call `f` with the name of each entry of the directory open as `dir_fd`, read with
+/// `getdents64` into `buf`, without an allocation per entry. Returns false on a read error.
+#[cfg(target_os = "linux")]
+fn for_each_dirent(dir_fd: i32, buf: &mut [u8], mut f: impl FnMut(&[u8])) -> bool {
+    // struct linux_dirent64: u64 d_ino, i64 d_off, u16 d_reclen, u8 d_type, char d_name[].
+    const NAME_OFF: usize = 19;
+    loop {
+        // SAFETY: `buf` is writable memory of `buf.len()` bytes and `dir_fd` an open directory.
+        let n = unsafe {
+            libc::syscall(
+                libc::SYS_getdents64,
+                dir_fd,
+                buf.as_mut_ptr() as *mut libc::c_void,
+                buf.len(),
+            )
+        };
+        if n < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            return false;
+        }
+        if n == 0 {
+            return true;
+        }
+        let filled = &buf[..(n as usize).min(buf.len())];
+        let mut off = 0usize;
+        while off + NAME_OFF <= filled.len() {
+            let reclen = u16::from_ne_bytes([filled[off + 16], filled[off + 17]]) as usize;
+            if reclen <= NAME_OFF || off + reclen > filled.len() {
+                return false;
+            }
+            let name = &filled[off + NAME_OFF..off + reclen];
+            let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
+            f(&name[..end]);
+            off += reclen;
+        }
+    }
+}
+
+/// Lowercase file name of a path, or of the whole string when it has none (argv[0] rule of
+/// [`process_matches_patterns`]).
+fn arg_basename_lower(s: &str) -> String {
+    std::path::Path::new(s)
+        .file_name()
+        .map(|f| f.to_string_lossy().to_string())
+        .unwrap_or_else(|| s.to_string())
+        .to_lowercase()
+}
+
+/// Cheap superset of [`process_matches_patterns`]: comm, exe basename or argv[0] basename
+/// contains a pattern. `patterns_lower` are lowercase.
+#[cfg(target_os = "linux")]
 fn pid_may_match(pid: u32, comm: &str, patterns_lower: &[String]) -> bool {
     let base = |s: &str| -> String {
         std::path::Path::new(s)
@@ -634,132 +831,309 @@ fn pid_may_match(pid: u32, comm: &str, patterns_lower: &[String]) -> bool {
 ///
 /// A full sysinfo refresh reads every process and every thread (385 processes and 818 tasks on
 /// an idle Ventuno Q desktop) on each tick. Here the pids are listed from `/proc`, name-checked
-/// once (and again after [`TRACK_RECHECK`]), and only the candidates (plus last tick's, so that
-/// exits are seen) are refreshed. [`process_matches_patterns`] still makes the final decision.
+/// once (and again after [`TRACK_RECHECK`], except kernel threads), and only the candidates are
+/// read: `stat` each tick, `statm` for the reported ones, exe and argv once.
+/// [`process_matches_patterns`] makes the final decision, as before.
 pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
-    if !crate::file_cache::is_default_sysfs_root() || patterns.is_empty() {
-        sys.refresh_processes_specifics(
-            sysinfo::ProcessesToUpdate::All,
-            true,
-            tracked_refresh_kind(),
-        );
+    #[cfg(target_os = "linux")]
+    if crate::file_cache::is_default_sysfs_root() && !patterns.is_empty() {
+        let mut guard = TRACK_SCAN.lock().unwrap_or_else(|e| e.into_inner());
+        let scan = guard.get_or_insert_with(|| TrackScan {
+            known: HashMap::new(),
+            tracked: Vec::new(),
+            generation: 0,
+            patterns: Vec::new(),
+            patterns_lower: Vec::new(),
+            matched: Vec::new(),
+            dirent_buf: vec![0u8; 32 * 1024],
+            // SAFETY: sysconf has no preconditions.
+            page_size: u64::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).unwrap_or(4096),
+            direct: true,
+        });
+        refresh_tracked_direct(scan, patterns);
         return;
     }
-    let prefilter_section = edgetop_core::prof::section("proc.prefilter");
-    let patterns_lower: Vec<String> = patterns.iter().map(|p| p.to_lowercase()).collect();
-    let me = std::process::id();
-    let now = Instant::now();
-    let mut guard = TRACK_SCAN.lock().unwrap_or_else(|e| e.into_inner());
-    let scan = guard.get_or_insert_with(|| TrackScan {
-        known: HashMap::new(),
-        prev_matched: Vec::new(),
-    });
-
-    let mut present = std::collections::HashSet::with_capacity(scan.known.len().max(256));
-    let mut matched = Vec::new();
-    #[cfg(unix)]
-    let proc_dir_file = fs::File::open("/proc").ok();
-    #[cfg(unix)]
-    let mut comm_buf = [0u8; 64];
-
-    if let Ok(entries) = fs::read_dir("/proc") {
-        for entry in entries.flatten() {
-            let fname = entry.file_name();
-            let Some(pid_str) = fname.to_str() else {
-                continue;
-            };
-            let Ok(pid) = pid_str.parse::<u32>() else {
-                continue;
-            };
-            present.insert(pid);
-            let may_match = match scan.known.get_mut(&pid) {
-                Some(k) if now.duration_since(k.checked) < TRACK_RECHECK => k.may_match,
-                Some(k) => {
-                    #[cfg(unix)]
-                    let comm = match proc_dir_file {
-                        Some(ref df) => {
-                            use std::os::unix::io::AsRawFd;
-                            read_comm_lower_at_buf(
-                                df.as_raw_fd(),
-                                pid_str.as_bytes(),
-                                &mut comm_buf,
-                            )
-                        }
-                        None => std::borrow::Cow::Borrowed(""),
-                    };
-                    #[cfg(not(unix))]
-                    let comm = std::borrow::Cow::Owned(read_comm_lower(pid));
-
-                    if comm.as_ref() != k.comm {
-                        k.may_match =
-                            pid != me && pid_may_match(pid, comm.as_ref(), &patterns_lower);
-                        k.comm.clear();
-                        k.comm.push_str(comm.as_ref());
-                    }
-                    k.checked = now;
-                    k.may_match
-                }
-                None => {
-                    #[cfg(unix)]
-                    let comm = match proc_dir_file {
-                        Some(ref df) => {
-                            use std::os::unix::io::AsRawFd;
-                            read_comm_lower_at_buf(
-                                df.as_raw_fd(),
-                                pid_str.as_bytes(),
-                                &mut comm_buf,
-                            )
-                        }
-                        None => std::borrow::Cow::Borrowed(""),
-                    };
-                    #[cfg(not(unix))]
-                    let comm = std::borrow::Cow::Owned(read_comm_lower(pid));
-
-                    let may_match = pid != me && pid_may_match(pid, comm.as_ref(), &patterns_lower);
-                    scan.known.insert(
-                        pid,
-                        KnownPid {
-                            may_match,
-                            checked: now,
-                            comm: comm.into_owned(),
-                        },
-                    );
-                    may_match
-                }
-            };
-            if may_match {
-                matched.push(sysinfo::Pid::from_u32(pid));
-            }
-        }
+    #[cfg(target_os = "linux")]
+    if let Some(scan) = TRACK_SCAN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+    {
+        scan.direct = false;
     }
-    scan.known.retain(|pid, _| present.contains(pid));
-
-    let mut to_update = matched.clone();
-    for pid in &scan.prev_matched {
-        if !to_update.contains(pid) {
-            to_update.push(*pid);
-        }
-    }
-    scan.prev_matched = matched;
-    drop(guard);
-    drop(prefilter_section);
-
-    let _s = edgetop_core::prof::section("proc.sysinfo");
     sys.refresh_processes_specifics(
-        sysinfo::ProcessesToUpdate::Some(&to_update),
+        sysinfo::ProcessesToUpdate::All,
         true,
         tracked_refresh_kind(),
     );
 }
 
-pub fn process_matches_patterns(process: &Process, patterns: &[String], current_pid: u32) -> bool {
-    let pid_u32 = process.pid().as_u32();
-
-    if pid_u32 == current_pid {
-        return false;
+#[cfg(target_os = "linux")]
+fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
+    use std::os::unix::io::AsRawFd;
+    scan.direct = true;
+    if scan.patterns != patterns {
+        scan.patterns = patterns.to_vec();
+        scan.patterns_lower = patterns.iter().map(|p| p.to_lowercase()).collect();
+        scan.known.clear();
+        scan.tracked.clear();
     }
+    let Ok(proc_dir) = fs::File::open("/proc") else {
+        scan.known.clear();
+        scan.tracked.clear();
+        return;
+    };
+    let proc_fd = proc_dir.as_raw_fd();
+    scan.generation = scan.generation.wrapping_add(1);
+    let generation = scan.generation;
 
-    let name = process.name().to_string_lossy();
+    let prefilter_section = edgetop_core::prof::section("proc.prefilter");
+    let me = std::process::id();
+    let now = Instant::now();
+    let TrackScan {
+        known,
+        patterns_lower,
+        matched,
+        dirent_buf,
+        ..
+    } = scan;
+    matched.clear();
+    let mut comm_buf = [0u8; 64];
+    let mut stat_buf = [0u8; 1024];
+    let listed = for_each_dirent(proc_fd, dirent_buf, |name| {
+        let Some(pid) = std::str::from_utf8(name)
+            .ok()
+            .and_then(|s| s.parse::<u32>().ok())
+        else {
+            return;
+        };
+        let may_match = match known.get_mut(&pid) {
+            Some(k) => {
+                k.seen = generation;
+                if !k.kthread && now.duration_since(k.checked) >= TRACK_RECHECK {
+                    let comm = read_comm_lower_at_buf(proc_fd, pid, &mut comm_buf);
+                    if comm.as_ref() != k.comm {
+                        k.may_match =
+                            pid != me && pid_may_match(pid, comm.as_ref(), patterns_lower);
+                        k.comm.clear();
+                        k.comm.push_str(comm.as_ref());
+                    }
+                    k.checked = now;
+                }
+                k.may_match
+            }
+            None => {
+                // First sight: `stat` gives comm and the kernel-thread flag in one read.
+                let mut rel = [0u8; 32];
+                let rel = pid_rel_path(pid, b"stat", &mut rel);
+                let (comm, kthread) =
+                    match crate::proc_scan::read_file_at_stack(proc_fd, rel, &mut stat_buf) {
+                        Some(bytes) => {
+                            let n = bytes.len();
+                            match parse_pid_stat(&stat_buf[..n]) {
+                                Some(st) => (
+                                    lower_trimmed(&mut stat_buf[st.comm]),
+                                    st.flags & PF_KTHREAD != 0,
+                                ),
+                                None => (std::borrow::Cow::Borrowed(""), false),
+                            }
+                        }
+                        None => (std::borrow::Cow::Borrowed(""), false),
+                    };
+                // A kernel thread has no exe link and an empty cmdline: only comm can match.
+                let may_match = pid != me
+                    && if kthread {
+                        !comm.is_empty() && patterns_lower.iter().any(|p| comm.contains(p.as_str()))
+                    } else {
+                        pid_may_match(pid, comm.as_ref(), patterns_lower)
+                    };
+                known.insert(
+                    pid,
+                    KnownPid {
+                        may_match,
+                        checked: now,
+                        comm: comm.into_owned(),
+                        kthread,
+                        seen: generation,
+                    },
+                );
+                may_match
+            }
+        };
+        if may_match {
+            matched.push(pid);
+        }
+    });
+    if listed {
+        known.retain(|_, k| k.seen == generation);
+    }
+    drop(prefilter_section);
+
+    let _s = edgetop_core::prof::section("proc.read");
+    if !listed {
+        // Keep what is tracked when /proc could not be listed in full.
+        for t in scan.tracked.iter() {
+            if !scan.matched.contains(&t.pid) {
+                scan.matched.push(t.pid);
+            }
+        }
+    }
+    let TrackScan {
+        tracked,
+        matched,
+        patterns,
+        page_size,
+        ..
+    } = scan;
+    let mut statm_buf = [0u8; 128];
+    for &pid in matched.iter() {
+        let mut rel = [0u8; 32];
+        let rel = pid_rel_path(pid, b"stat", &mut rel);
+        let Some(bytes) = crate::proc_scan::read_file_at_stack(proc_fd, rel, &mut stat_buf) else {
+            continue;
+        };
+        let Some(st) = parse_pid_stat(bytes) else {
+            continue;
+        };
+        let idx = match tracked.iter().position(|t| t.pid == pid) {
+            Some(i) if tracked[i].start_time == st.start_time => {
+                let t = &mut tracked[i];
+                // sysinfo `set_time`: the previous sample becomes the old one.
+                t.old_utime = t.utime;
+                t.old_stime = t.stime;
+                t.utime = st.utime;
+                t.stime = st.stime;
+                t.num_threads = st.num_threads;
+                let mut changed = false;
+                if t.exe_lower.is_none() {
+                    t.exe_lower = read_exe_lower(pid);
+                    changed |= t.exe_lower.is_some();
+                }
+                if !t.has_cmd {
+                    read_cmd_into(pid, t);
+                    changed |= t.has_cmd;
+                }
+                if changed {
+                    t.reported = tracked_matches(t, patterns, me);
+                }
+                i
+            }
+            found => {
+                let mut t = TrackedProc {
+                    pid,
+                    start_time: st.start_time,
+                    name: String::from_utf8_lossy(&bytes[st.comm.clone()]).into_owned(),
+                    exe_lower: read_exe_lower(pid),
+                    cmdline: String::new(),
+                    argv0_lower: String::new(),
+                    has_cmd: false,
+                    is_thread: is_secondary_thread(pid),
+                    reported: false,
+                    // A new process has no previous sample: CPU 0 until the next tick.
+                    utime: st.utime,
+                    stime: st.stime,
+                    old_utime: 0,
+                    old_stime: 0,
+                    num_threads: st.num_threads,
+                    rss_bytes: 0,
+                    seen: generation,
+                    placement: None,
+                };
+                read_cmd_into(pid, &mut t);
+                t.reported = tracked_matches(&t, patterns, me);
+                match found {
+                    Some(i) => {
+                        tracked[i] = t;
+                        i
+                    }
+                    None => {
+                        tracked.push(t);
+                        tracked.len() - 1
+                    }
+                }
+            }
+        };
+        let rss_pages_stat = st.rss_pages;
+        let t = &mut tracked[idx];
+        t.seen = generation;
+        if t.reported {
+            let mut rel = [0u8; 32];
+            let rel = pid_rel_path(pid, b"statm", &mut rel);
+            let resident = crate::proc_scan::read_file_at_stack(proc_fd, rel, &mut statm_buf)
+                .and_then(parse_statm_resident)
+                .unwrap_or(rss_pages_stat);
+            t.rss_bytes = resident.saturating_mul(*page_size);
+        }
+    }
+    tracked.retain(|t| t.seen == generation);
+}
+
+/// Lowercase file name of `/proc/<pid>/exe`, without the ` (deleted)` suffix (as sysinfo).
+#[cfg(target_os = "linux")]
+fn read_exe_lower(pid: u32) -> Option<String> {
+    let mut exe = fs::read_link(format!("/proc/{}/exe", pid)).ok()?;
+    let deleted = b" (deleted)";
+    if let Some(file_name) = exe.file_name() {
+        let bytes = file_name.as_encoded_bytes();
+        if bytes.ends_with(deleted) {
+            let trimmed = bytes[..bytes.len() - deleted.len()].to_vec();
+            // SAFETY: a prefix of valid encoded bytes that ends before an ASCII byte.
+            exe.set_file_name(unsafe { std::ffi::OsString::from_encoded_bytes_unchecked(trimmed) });
+        }
+    }
+    Some(
+        exe.file_name()
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .unwrap_or_default(),
+    )
+}
+
+/// Read `/proc/<pid>/cmdline` into `t` with sysinfo's splitting: arguments are separated by
+/// NUL, trimmed, and empty ones dropped.
+#[cfg(target_os = "linux")]
+fn read_cmd_into(pid: u32, t: &mut TrackedProc) {
+    let Ok(data) = fs::read(format!("/proc/{}/cmdline", pid)) else {
+        return;
+    };
+    let mut first = true;
+    t.cmdline.clear();
+    for arg in data.split(|&b| b == 0) {
+        let arg = arg.trim_ascii();
+        if arg.is_empty() {
+            continue;
+        }
+        let arg = String::from_utf8_lossy(arg);
+        if first {
+            t.argv0_lower = arg_basename_lower(&arg);
+            first = false;
+        } else {
+            t.cmdline.push(' ');
+        }
+        t.cmdline.push_str(&arg);
+    }
+    t.has_cmd = !first;
+}
+
+#[cfg(target_os = "linux")]
+fn tracked_matches(t: &TrackedProc, patterns: &[String], current_pid: u32) -> bool {
+    t.pid != current_pid
+        && names_match_patterns(
+            &t.name,
+            t.exe_lower.as_deref().unwrap_or(""),
+            &t.argv0_lower,
+            patterns,
+        )
+        && !t.is_thread
+}
+
+/// The name test of [`process_matches_patterns`] on extracted fields: `name` (comm),
+/// `exe_lower` (lowercase exe file name) and `argv0_lower` (lowercase argv[0] file name).
+fn names_match_patterns(
+    name: &str,
+    exe_lower: &str,
+    argv0_lower: &str,
+    patterns: &[String],
+) -> bool {
     let name_lower = name.to_lowercase();
 
     if name_lower == "sudo"
@@ -770,27 +1144,6 @@ pub fn process_matches_patterns(process: &Process, patterns: &[String], current_
         return false;
     }
 
-    let exe_name = process
-        .exe()
-        .and_then(|p| p.file_name())
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let exe_lower = exe_name.to_lowercase();
-
-    // Extract basename of first cmdline token (argv[0])
-    let first_cmd = process
-        .cmd()
-        .first()
-        .map(|arg| {
-            let s = arg.to_string_lossy();
-            std::path::Path::new(s.as_ref())
-                .file_name()
-                .map(|f| f.to_string_lossy().to_string())
-                .unwrap_or_else(|| s.to_string())
-        })
-        .unwrap_or_default()
-        .to_lowercase();
-
     // Check if this process is an interactive or script shell (bash, sh, zsh, etc.)
     let is_shell = name_lower == "bash"
         || name_lower == "sh"
@@ -798,7 +1151,7 @@ pub fn process_matches_patterns(process: &Process, patterns: &[String], current_
         || name_lower == "zsh"
         || exe_lower == "bash";
 
-    let matched = patterns.iter().any(|pat| {
+    patterns.iter().any(|pat| {
         let pat_lower = pat.to_lowercase();
 
         // Unless the user explicitly asked to track "bash" or "sh", do not match shells
@@ -808,11 +1161,32 @@ pub fn process_matches_patterns(process: &Process, patterns: &[String], current_
 
         name_lower.contains(&pat_lower)
             || exe_lower.contains(&pat_lower)
-            || first_cmd.contains(&pat_lower)
-    });
+            || argv0_lower.contains(&pat_lower)
+    })
+}
+
+pub fn process_matches_patterns(process: &Process, patterns: &[String], current_pid: u32) -> bool {
+    let pid_u32 = process.pid().as_u32();
+
+    if pid_u32 == current_pid {
+        return false;
+    }
+
+    let name = process.name().to_string_lossy();
+    let exe_lower = process
+        .exe()
+        .and_then(|p| p.file_name())
+        .map(|s| s.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    // Basename of the first cmdline token (argv[0])
+    let first_cmd = process
+        .cmd()
+        .first()
+        .map(|arg| arg_basename_lower(&arg.to_string_lossy()))
+        .unwrap_or_default();
 
     // Reading /proc/<pid>/status is the expensive check: do it only for name matches.
-    matched && !is_secondary_thread(pid_u32)
+    names_match_patterns(&name, &exe_lower, &first_cmd, patterns) && !is_secondary_thread(pid_u32)
 }
 
 /// Order of tracked processes: highest CPU first, then largest RSS, then lowest pid.
@@ -827,11 +1201,109 @@ pub fn busiest_first(a: &ProcessAffinityProfile, b: &ProcessAffinityProfile) -> 
         .then(a.pid.cmp(&b.pid))
 }
 
+/// sysinfo's process CPU usage: utime + stime delta over the CPU time of one core in the same
+/// window (the `/proc/stat` total delta over the number of CPUs), capped at `ncpus * 100`, and
+/// 0 until the process has a previous sample.
+fn sysinfo_cpu_usage(
+    utime: u64,
+    stime: u64,
+    old_utime: u64,
+    old_stime: u64,
+    cpu_total_ticks: Option<(u64, u64)>,
+    ncpus: usize,
+) -> f32 {
+    let Some((old_total, new_total)) = cpu_total_ticks else {
+        return 0.0;
+    };
+    if ncpus == 0 || (old_utime == 0 && old_stime == 0) {
+        return 0.0;
+    }
+    let total_time = if old_total > new_total {
+        1
+    } else {
+        new_total - old_total
+    };
+    let total_time = total_time as f32 / ncpus as f32;
+    (utime
+        .saturating_sub(old_utime)
+        .saturating_add(stime.saturating_sub(old_stime)) as f32
+        / total_time
+        * 100.)
+        .min(ncpus as f32 * 100.)
+}
+
+/// One tracked-process record from its CPU %, RSS and thread placement.
+#[allow(clippy::too_many_arguments)]
+fn affinity_profile(
+    pid: u32,
+    name: String,
+    cmdline: String,
+    total_cpu: f32,
+    rss_bytes: u64,
+    placement: (
+        Vec<ThreadPlacement>,
+        HashMap<String, usize>,
+        usize,
+        usize,
+        u64,
+        u64,
+    ),
+    include_threads: bool,
+) -> ProcessAffinityProfile {
+    let (threads, core_distribution, little_cores_count, big_cores_count, little_ticks, big_ticks) =
+        placement;
+    let total_threads = little_cores_count + big_cores_count;
+    let thread_count = if total_threads > 0 { total_threads } else { 1 };
+    let rss_mb = rss_bytes / (1024 * 1024);
+
+    let total_ticks = little_ticks + big_ticks;
+    let (big_ratio, little_ratio) = if total_ticks > 0 {
+        (
+            big_ticks as f32 / total_ticks as f32,
+            little_ticks as f32 / total_ticks as f32,
+        )
+    } else if big_cores_count + little_cores_count > 0 {
+        let total = (big_cores_count + little_cores_count) as f32;
+        (
+            big_cores_count as f32 / total,
+            little_cores_count as f32 / total,
+        )
+    } else {
+        (0.0, 0.0)
+    };
+    let big_cores_cpu_pct = ((total_cpu * big_ratio) * 10.0).round() / 10.0;
+    let little_cores_cpu_pct = ((total_cpu * little_ratio) * 10.0).round() / 10.0;
+
+    let stored_threads = if include_threads { threads } else { Vec::new() };
+
+    ProcessAffinityProfile {
+        pid,
+        name,
+        cmdline,
+        cpu_pct: total_cpu,
+        big_cores_cpu_pct,
+        little_cores_cpu_pct,
+        rss_bytes,
+        rss_mb,
+        thread_count,
+        little_cores_count,
+        big_cores_count,
+        core_distribution,
+        threads: stored_threads,
+    }
+}
+
+/// Tracked processes with their CPU and thread placement.
+///
+/// `cpu_total_ticks` is the `/proc/stat` total (all CPU time fields) at the previous and the
+/// current snapshot; with the `/proc` fast path the CPU % of a process is its utime + stime
+/// delta over that window, as sysinfo computes it from its own CPU refresh.
 pub fn get_tracked_processes_with_predicate_opts<F>(
     sys: &System,
     patterns: &[String],
     is_big_core: F,
     include_threads: bool,
+    cpu_total_ticks: Option<(u64, u64)>,
 ) -> Vec<ProcessAffinityProfile>
 where
     F: Fn(u32) -> bool + Copy,
@@ -839,6 +1311,23 @@ where
     if patterns.is_empty() {
         return Vec::new();
     }
+
+    #[cfg(target_os = "linux")]
+    {
+        let mut guard = TRACK_SCAN.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(scan) = guard.as_mut().filter(|s| s.direct) {
+            let mut profiles = tracked_profiles_direct(
+                scan,
+                sys.cpus().len(),
+                cpu_total_ticks,
+                is_big_core,
+                include_threads,
+            );
+            profiles.sort_by(busiest_first);
+            return profiles;
+        }
+    }
+    let _ = cpu_total_ticks;
 
     let mut profiles = Vec::new();
     let current_pid = std::process::id();
@@ -853,65 +1342,98 @@ where
                 .map(|s| s.to_string_lossy())
                 .collect::<Vec<_>>()
                 .join(" ");
-            let (
-                threads,
-                core_distribution,
-                little_cores_count,
-                big_cores_count,
-                little_ticks,
-                big_ticks,
-            ) = edgetop_core::prof::time("proc.threads", || {
+            let placement = edgetop_core::prof::time("proc.threads", || {
                 get_process_threads_placement_with_predicate_opts(
                     pid_u32,
                     is_big_core,
                     include_threads,
                 )
             });
-            let total_threads = little_cores_count + big_cores_count;
-            let thread_count = if total_threads > 0 { total_threads } else { 1 };
-            let rss_bytes = process.memory();
-            let rss_mb = rss_bytes / (1024 * 1024);
-
-            let total_cpu = process.cpu_usage();
-            let total_ticks = little_ticks + big_ticks;
-            let (big_ratio, little_ratio) = if total_ticks > 0 {
-                (
-                    big_ticks as f32 / total_ticks as f32,
-                    little_ticks as f32 / total_ticks as f32,
-                )
-            } else if big_cores_count + little_cores_count > 0 {
-                let total = (big_cores_count + little_cores_count) as f32;
-                (
-                    big_cores_count as f32 / total,
-                    little_cores_count as f32 / total,
-                )
-            } else {
-                (0.0, 0.0)
-            };
-            let big_cores_cpu_pct = ((total_cpu * big_ratio) * 10.0).round() / 10.0;
-            let little_cores_cpu_pct = ((total_cpu * little_ratio) * 10.0).round() / 10.0;
-
-            let stored_threads = if include_threads { threads } else { Vec::new() };
-
-            profiles.push(ProcessAffinityProfile {
-                pid: pid_u32,
+            profiles.push(affinity_profile(
+                pid_u32,
                 name,
                 cmdline,
-                cpu_pct: total_cpu,
-                big_cores_cpu_pct,
-                little_cores_cpu_pct,
-                rss_bytes,
-                rss_mb,
-                thread_count,
-                little_cores_count,
-                big_cores_count,
-                core_distribution,
-                threads: stored_threads,
-            });
+                process.cpu_usage(),
+                process.memory(),
+                placement,
+                include_threads,
+            ));
         }
     }
 
     profiles.sort_by(busiest_first);
+    profiles
+}
+
+#[cfg(target_os = "linux")]
+fn tracked_profiles_direct<F>(
+    scan: &mut TrackScan,
+    ncpus: usize,
+    cpu_total_ticks: Option<(u64, u64)>,
+    is_big_core: F,
+    include_threads: bool,
+) -> Vec<ProcessAffinityProfile>
+where
+    F: Fn(u32) -> bool + Copy,
+{
+    let now = Instant::now();
+    let mut profiles = Vec::new();
+    for t in scan.tracked.iter_mut().filter(|t| t.reported) {
+        let cpu_ticks = t.utime.saturating_add(t.stime);
+        let cached = t.placement.as_ref().filter(|p| {
+            !include_threads
+                && p.cpu_ticks == cpu_ticks
+                && p.num_threads == t.num_threads
+                && now.duration_since(p.at) < TRACK_PLACEMENT_MAX_AGE
+        });
+        let placement = match cached {
+            Some(p) => (
+                Vec::new(),
+                p.distribution.clone(),
+                p.little_count,
+                p.big_count,
+                p.little_ticks,
+                p.big_ticks,
+            ),
+            None => {
+                let placement = edgetop_core::prof::time("proc.threads", || {
+                    get_process_threads_placement_with_predicate_opts(
+                        t.pid,
+                        is_big_core,
+                        include_threads,
+                    )
+                });
+                t.placement = (!include_threads).then(|| CachedPlacement {
+                    cpu_ticks,
+                    num_threads: t.num_threads,
+                    at: now,
+                    distribution: placement.1.clone(),
+                    little_count: placement.2,
+                    big_count: placement.3,
+                    little_ticks: placement.4,
+                    big_ticks: placement.5,
+                });
+                placement
+            }
+        };
+        let total_cpu = sysinfo_cpu_usage(
+            t.utime,
+            t.stime,
+            t.old_utime,
+            t.old_stime,
+            cpu_total_ticks,
+            ncpus,
+        );
+        profiles.push(affinity_profile(
+            t.pid,
+            t.name.clone(),
+            t.cmdline.clone(),
+            total_cpu,
+            t.rss_bytes,
+            placement,
+            include_threads,
+        ));
+    }
     profiles
 }
 
@@ -1033,6 +1555,179 @@ mod tests {
         assert!(!json.contains("\"threads\":"));
         assert!(json.contains("\"thread_count\":89"));
         assert!(json.contains("\"big_cores_count\":47"));
+    }
+
+    #[test]
+    fn test_parse_pid_stat_fields() {
+        let sample = b"8812 (llama (worker) 0) R 8800 8812 8812 0 -1 4194304 50 0 0 0 150 20 0 0 10 -5 8 0 50000 90000 500 18446744073709551615 0 0";
+        let st = parse_pid_stat(sample).unwrap();
+        assert_eq!(&sample[st.comm.clone()], b"llama (worker) 0");
+        assert_eq!(st.flags, 4194304);
+        assert_eq!((st.utime, st.stime), (150, 20));
+        assert_eq!(st.num_threads, 8);
+        assert_eq!(st.start_time, 50000);
+        assert_eq!(st.rss_pages, 500);
+
+        let kworker = b"77 (kworker/u16:3-events_unbound) I 2 0 0 0 -1 69238880 0 0 0 0 0 31 0 0 20 0 1 0 290 0 0 18446744073709551615 0";
+        let st = parse_pid_stat(kworker).unwrap();
+        assert_eq!(&kworker[st.comm.clone()], b"kworker/u16:3-events_unbound");
+        assert_ne!(st.flags & PF_KTHREAD, 0);
+
+        assert!(parse_pid_stat(b"12 (short) S 1 2 3").is_none());
+        assert!(parse_pid_stat(b"no parens at all").is_none());
+    }
+
+    #[test]
+    fn test_parse_statm_resident() {
+        assert_eq!(
+            parse_statm_resident(b"98822 65324 9184 3 0 28117 0\n"),
+            Some(65324)
+        );
+        assert_eq!(parse_statm_resident(b"1 2\n"), Some(2));
+        assert_eq!(parse_statm_resident(b"1"), None);
+        assert_eq!(parse_statm_resident(b"1 x 3"), None);
+    }
+
+    #[test]
+    fn test_lower_trimmed() {
+        let mut a = *b" Gnome-Shell\n";
+        assert_eq!(lower_trimmed(&mut a), "gnome-shell");
+        let mut b = b"\xffWorker ".to_vec();
+        assert_eq!(lower_trimmed(&mut b), "\u{FFFD}worker");
+    }
+
+    #[test]
+    fn test_sysinfo_cpu_usage_formula() {
+        // 8 CPUs, 800 ticks of /proc/stat total = 100 ticks per CPU; 25 ticks of process time.
+        let w = Some((10_000, 10_800));
+        assert_eq!(sysinfo_cpu_usage(115, 10, 100, 0, w, 8), 25.0);
+        // No previous sample (new process) or no window: 0.
+        assert_eq!(sysinfo_cpu_usage(115, 10, 0, 0, w, 8), 0.0);
+        assert_eq!(sysinfo_cpu_usage(115, 10, 100, 0, None, 8), 0.0);
+        assert_eq!(sysinfo_cpu_usage(115, 10, 100, 0, w, 0), 0.0);
+        // Capped at ncpus * 100; a backwards total counts as 1 tick.
+        assert_eq!(sysinfo_cpu_usage(10_000, 0, 1, 0, w, 8), 800.0);
+        assert_eq!(sysinfo_cpu_usage(101, 0, 100, 0, Some((5, 4)), 8), 800.0);
+    }
+
+    #[test]
+    fn test_names_match_patterns_rules() {
+        let pats = |p: &[&str]| p.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(names_match_patterns(
+            "gnome-shell",
+            "gnome-shell",
+            "gnome-shell",
+            &pats(&["Gnome-Shell"])
+        ));
+        assert!(names_match_patterns(
+            "python3",
+            "python3.12",
+            "train.py",
+            &pats(&["train"])
+        ));
+        // Shells only when asked for, and never sudo/timeout/ventop-ai/grep.
+        assert!(!names_match_patterns(
+            "bash",
+            "bash",
+            "bash",
+            &pats(&["ba"])
+        ));
+        assert!(names_match_patterns(
+            "bash",
+            "bash",
+            "bash",
+            &pats(&["bash"])
+        ));
+        assert!(!names_match_patterns(
+            "sudo",
+            "sudo",
+            "llama",
+            &pats(&["llama"])
+        ));
+        assert_eq!(arg_basename_lower("/usr/bin/Llama-Server"), "llama-server");
+        assert_eq!(arg_basename_lower("/"), "/");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_for_each_dirent_lists_all_entries() {
+        use std::os::unix::io::AsRawFd;
+        let dir = std::env::temp_dir().join(format!("ventop-dirent-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        for i in 0..300 {
+            fs::write(dir.join(format!("{}", 100_000 + i)), b"").unwrap();
+        }
+        let d = fs::File::open(&dir).unwrap();
+        // A small buffer forces several getdents64 calls.
+        let mut buf = vec![0u8; 512];
+        let mut names = Vec::new();
+        assert!(for_each_dirent(d.as_raw_fd(), &mut buf, |n| {
+            names.push(String::from_utf8(n.to_vec()).unwrap())
+        }));
+        let _ = fs::remove_dir_all(&dir);
+        names.retain(|n| n != "." && n != "..");
+        names.sort();
+        let expected: Vec<String> = (0..300).map(|i| format!("{}", 100_000 + i)).collect();
+        assert_eq!(names, expected);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_direct_tracking_matches_sysinfo_fields() {
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .expect("spawn sleep");
+        let pid = child.id();
+        let pats = vec!["sleep".to_string()];
+        let mut sys = System::new();
+        refresh_tracked_processes(&mut sys, &pats);
+        refresh_tracked_processes(&mut sys, &pats);
+        let got = get_tracked_processes_with_predicate_opts(
+            &sys,
+            &pats,
+            is_ventuno_big_core,
+            false,
+            Some((0, 800)),
+        );
+        let p = got.iter().find(|p| p.pid == pid).expect("child tracked");
+
+        let mut reference = System::new();
+        let spid = sysinfo::Pid::from_u32(pid);
+        reference.refresh_processes_specifics(
+            sysinfo::ProcessesToUpdate::Some(&[spid]),
+            true,
+            tracked_refresh_kind(),
+        );
+        let r = reference.process(spid).expect("sysinfo sees the child");
+        assert_eq!(p.name, r.name().to_string_lossy());
+        let r_cmd = r
+            .cmd()
+            .iter()
+            .map(|s| s.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert_eq!(p.cmdline, r_cmd);
+        assert_eq!(p.rss_bytes, r.memory());
+        assert!(process_matches_patterns(r, &pats, std::process::id()));
+        assert_eq!(p.thread_count, 1);
+        assert_eq!(p.cpu_pct, 0.0);
+
+        child.kill().unwrap();
+        child.wait().unwrap();
+        refresh_tracked_processes(&mut sys, &pats);
+        let got = get_tracked_processes_with_predicate_opts(
+            &sys,
+            &pats,
+            is_ventuno_big_core,
+            false,
+            Some((800, 1600)),
+        );
+        assert!(
+            got.iter().all(|p| p.pid != pid),
+            "exited child still tracked"
+        );
     }
 
     #[test]

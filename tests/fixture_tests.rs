@@ -615,6 +615,7 @@ fn test_suite6_interval_delta_cpu_percentages_sum() {
         iowait: 100,
         irq: 50,
         softirq: 20,
+        steal: 0,
     };
 
     let s1 = CpuStats {
@@ -625,6 +626,7 @@ fn test_suite6_interval_delta_cpu_percentages_sum() {
         iowait: 150,   // +50 iowait
         irq: 90,       // +40 irq (allocated to system)
         softirq: 40,   // +20 softirq (allocated to system)
+        steal: 0,
     };
 
     let (u1, s_pct1, io1, id1) = compute_cpu_pct_from_stats(&s1, Some(&s0));
@@ -658,6 +660,7 @@ fn test_suite6_interval_delta_cpu_percentages_sum() {
         iowait: 450,   // +300
         irq: 190,      // +100
         softirq: 90,   // +50
+        steal: 0,
     };
     let (u2, s_pct2, io2, id2) = compute_cpu_pct_from_stats(&s2, Some(&s1));
     let sum2 = u2 + s_pct2 + io2 + id2;
