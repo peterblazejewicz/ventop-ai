@@ -47,26 +47,38 @@ struct ProcStatInfo {
     cpu_core: u32,
 }
 
+fn parse_stat_summary(stat_bytes: &[u8]) -> Option<(char, i32, u32, u32)> {
+    let rparen = stat_bytes.iter().rposition(|&b| b == b')')?;
+    let rest = std::str::from_utf8(&stat_bytes[rparen + 1..]).ok()?;
+    let mut fields = rest.split_whitespace();
+    let state = fields.next()?.chars().next().unwrap_or('U');
+    let nice = fields.nth(15).and_then(|s| s.parse::<i32>().ok()).unwrap_or(0);
+    let num_threads = fields
+        .next()
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(1)
+        .max(1);
+    let cpu_core = fields.nth(18).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    Some((state, nice, num_threads, cpu_core))
+}
+
 fn parse_proc_stat(pid: u32) -> ProcStatInfo {
     let stat_path = format!("/proc/{}/stat", pid);
-    if let Ok(content) = fs::read_to_string(&stat_path) {
-        if let Some(fields) = parse_stat_after_comm(&content) {
-            let state = fields.first().and_then(|f| f.chars().next()).unwrap_or('U');
-            let nice = if fields.len() > 16 {
-                fields[16].parse::<i32>().unwrap_or(0)
-            } else {
-                0
-            };
-            let num_threads = if fields.len() > 17 {
-                fields[17].parse::<u32>().unwrap_or(1).max(1)
-            } else {
-                1
-            };
-            let cpu_core = if fields.len() > 36 {
-                fields[36].parse::<u32>().unwrap_or(0)
-            } else {
-                0
-            };
+    const STAT_BUF_LEN: usize = 1024;
+    let mut buf = [0u8; STAT_BUF_LEN];
+    let fallback;
+    let bytes_opt = match crate::proc_scan::read_small_file_stack(
+        std::path::Path::new(&stat_path),
+        &mut buf,
+    ) {
+        Some(b) if b.len() < STAT_BUF_LEN => Some(b),
+        _ => {
+            fallback = fs::read(&stat_path).ok();
+            fallback.as_deref()
+        }
+    };
+    if let Some(bytes) = bytes_opt {
+        if let Some((state, nice, num_threads, cpu_core)) = parse_stat_summary(bytes) {
             return ProcStatInfo {
                 state,
                 nice,
@@ -301,9 +313,38 @@ pub fn is_ventuno_big_core(core: u32) -> bool {
     crate::hardware::is_big_core(core)
 }
 
+/// Extract `(comm_name, utime + stime, cpu_core)` from `/proc/<pid>/task/<tid>/stat` bytes
+/// without allocating a `Vec<&str>`, handling arbitrary/non-UTF8 `comm` bytes safely.
+fn parse_task_stat_bytes<'a>(
+    stat_bytes: &'a [u8],
+    need_name: bool,
+) -> Option<(Option<std::borrow::Cow<'a, str>>, u64, u32)> {
+    let rparen = stat_bytes.iter().rposition(|&b| b == b')')?;
+    let name = if need_name {
+        let lparen = stat_bytes[..rparen].iter().position(|&b| b == b'(')?;
+        let raw_name = &stat_bytes[lparen + 1..rparen];
+        let decoded = match std::str::from_utf8(raw_name) {
+            Ok(s) => std::borrow::Cow::Borrowed(s.trim()),
+            Err(_) => std::borrow::Cow::Owned(
+                String::from_utf8_lossy(raw_name).trim().to_string(),
+            ),
+        };
+        Some(decoded)
+    } else {
+        None
+    };
+
+    let rest = std::str::from_utf8(&stat_bytes[rparen + 1..]).ok()?;
+    let mut fields = rest.split_whitespace();
+    let utime = fields.nth(11).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    let stime = fields.next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    let cpu_core = fields.nth(23).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+    Some((name, utime.saturating_add(stime), cpu_core))
+}
+
 /// Read thread-level placement and affinity for a specific PID.
 /// `is_big_core` is a predicate determining if core index belongs to the big cluster.
-/// Returns (threads, distribution, little_count, big_count, little_ticks, big_ticks)
+/// Returns `(threads, distribution, little_count, big_count, little_ticks, big_ticks)`.
 pub fn get_process_threads_placement_with_predicate<F>(
     pid: u32,
     is_big_core: F,
@@ -318,63 +359,130 @@ pub fn get_process_threads_placement_with_predicate<F>(
 where
     F: Fn(u32) -> bool,
 {
+    get_process_threads_placement_with_predicate_opts(pid, is_big_core, true)
+}
+
+/// Read thread-level placement and affinity for a specific PID, optionally collecting
+/// per-thread entries (`include_threads`). Never opens `task/<tid>/comm` since thread names
+/// live inside `task/<tid>/stat`.
+pub fn get_process_threads_placement_with_predicate_opts<F>(
+    pid: u32,
+    is_big_core: F,
+    include_threads: bool,
+) -> (
+    Vec<ThreadPlacement>,
+    HashMap<String, usize>,
+    usize,
+    usize,
+    u64,
+    u64,
+)
+where
+    F: Fn(u32) -> bool,
+{
     let mut threads = Vec::new();
     let mut distribution = HashMap::new();
+    let mut core_counts = [0usize; 32];
     let mut little_count = 0;
     let mut big_count = 0;
     let mut little_ticks = 0u64;
     let mut big_ticks = 0u64;
 
     let task_dir = format!("/proc/{}/task", pid);
-    if let Ok(entries) = fs::read_dir(task_dir) {
+    #[cfg(unix)]
+    let task_dir_file = fs::File::open(&task_dir).ok();
+    let mut stat_buf = [0u8; 1024];
+
+    if let Ok(entries) = fs::read_dir(&task_dir) {
         for entry in entries.flatten() {
             let file_name = entry.file_name();
             let tid_str = file_name.to_string_lossy();
-            if let Ok(tid) = tid_str.parse::<u32>() {
-                let comm_path = entry.path().join("comm");
-                let name = fs::read_to_string(&comm_path)
-                    .map(|s| s.trim().to_string())
-                    .unwrap_or_else(|_| "unknown".to_string());
+            let Ok(tid) = tid_str.parse::<u32>() else {
+                continue;
+            };
 
-                let stat_path = entry.path().join("stat");
-                let mut cpu_core = 0;
-                let mut thread_ticks = 0u64;
-                if let Ok(stat_content) = fs::read_to_string(&stat_path) {
-                    if let Some(fields) = parse_stat_after_comm(&stat_content) {
-                        if fields.len() > 12 {
-                            let utime: u64 = fields[11].parse().unwrap_or(0);
-                            let stime: u64 = fields[12].parse().unwrap_or(0);
-                            thread_ticks = utime + stime;
-                        }
-                        if fields.len() > 36 {
-                            if let Ok(core) = fields[36].parse::<u32>() {
-                                cpu_core = core;
-                            }
+            let fallback;
+            #[cfg(unix)]
+            let stat_bytes_opt = if let Some(ref df) = task_dir_file {
+                use std::os::unix::io::AsRawFd;
+                let mut rel = [0u8; 32];
+                let tid_bytes = tid_str.as_bytes();
+                if tid_bytes.len() + 5 < rel.len() {
+                    rel[..tid_bytes.len()].copy_from_slice(tid_bytes);
+                    rel[tid_bytes.len()..tid_bytes.len() + 5].copy_from_slice(b"/stat");
+                    match crate::proc_scan::read_file_at_stack(
+                        df.as_raw_fd(),
+                        &rel[..tid_bytes.len() + 5],
+                        &mut stat_buf,
+                    ) {
+                        Some(b) => Some(b),
+                        None => {
+                            fallback = fs::read(entry.path().join("stat")).ok();
+                            fallback.as_deref()
                         }
                     }
-                }
-
-                if is_big_core(cpu_core) {
-                    big_count += 1;
-                    big_ticks += thread_ticks;
                 } else {
-                    little_count += 1;
-                    little_ticks += thread_ticks;
+                    fallback = fs::read(entry.path().join("stat")).ok();
+                    fallback.as_deref()
                 }
+            } else {
+                fallback = fs::read(entry.path().join("stat")).ok();
+                fallback.as_deref()
+            };
+            #[cfg(not(unix))]
+            let stat_buf_len = stat_buf.len();
+            #[cfg(not(unix))]
+            let stat_bytes_opt = match crate::proc_scan::read_small_file_stack(
+                &entry.path().join("stat"),
+                &mut stat_buf,
+            ) {
+                Some(b) if b.len() < stat_buf_len => Some(b),
+                _ => {
+                    fallback = fs::read(entry.path().join("stat")).ok();
+                    fallback.as_deref()
+                }
+            };
 
+            let (name_opt, thread_ticks, cpu_core) = stat_bytes_opt
+                .and_then(|b| parse_task_stat_bytes(b, include_threads))
+                .unwrap_or((None, 0, 0));
+
+            if is_big_core(cpu_core) {
+                big_count += 1;
+                big_ticks += thread_ticks;
+            } else {
+                little_count += 1;
+                little_ticks += thread_ticks;
+            }
+
+            if (cpu_core as usize) < core_counts.len() {
+                core_counts[cpu_core as usize] += 1;
+            } else {
                 let core_key = format!("core{}", cpu_core);
                 *distribution.entry(core_key).or_insert(0) += 1;
+            }
 
+            if include_threads {
                 threads.push(ThreadPlacement {
                     tid,
-                    name,
+                    name: name_opt
+                        .map(|c| c.into_owned())
+                        .unwrap_or_else(|| "unknown".to_string()),
                     cpu_core,
                 });
             }
         }
     }
 
-    threads.sort_by_key(|t| t.tid);
+    for (core_idx, &count) in core_counts.iter().enumerate() {
+        if count > 0 {
+            distribution.insert(format!("core{}", core_idx), count);
+        }
+    }
+
+    if include_threads {
+        threads.sort_by_key(|t| t.tid);
+    }
     (
         threads,
         distribution,
@@ -402,8 +510,13 @@ pub fn parse_tgid_is_thread(status_content: &str, pid: u32) -> bool {
 
 pub fn is_secondary_thread(pid: u32) -> bool {
     let status_path = format!("/proc/{}/status", pid);
-    if let Ok(content) = fs::read_to_string(&status_path) {
-        return parse_tgid_is_thread(&content, pid);
+    let mut buf = [0u8; 512];
+    if let Some(bytes) =
+        crate::proc_scan::read_small_file_stack(std::path::Path::new(&status_path), &mut buf)
+    {
+        if let Ok(content) = std::str::from_utf8(bytes) {
+            return parse_tgid_is_thread(content, pid);
+        }
     }
     false
 }
@@ -440,6 +553,43 @@ const TRACK_RECHECK: Duration = Duration::from_secs(5);
 
 /// Cheap superset of [`process_matches_patterns`]: comm, exe basename or argv[0] basename
 /// contains a pattern. `patterns_lower` are lowercase.
+#[cfg(unix)]
+fn read_comm_lower_at_buf<'a>(
+    proc_dir_fd: i32,
+    pid_bytes: &[u8],
+    buf: &'a mut [u8; 64],
+) -> std::borrow::Cow<'a, str> {
+    let mut rel = [0u8; 32];
+    if pid_bytes.len() + 5 >= rel.len() {
+        return std::borrow::Cow::Borrowed("");
+    }
+    rel[..pid_bytes.len()].copy_from_slice(pid_bytes);
+    rel[pid_bytes.len()..pid_bytes.len() + 5].copy_from_slice(b"/comm");
+    let Some(bytes) = crate::proc_scan::read_file_at_stack(
+        proc_dir_fd,
+        &rel[..pid_bytes.len() + 5],
+        buf,
+    ) else {
+        return std::borrow::Cow::Borrowed("");
+    };
+    let n = bytes.len();
+    if buf[..n].is_ascii() {
+        let mut end = n;
+        while end > 0 && buf[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+        let mut start = 0usize;
+        while start < end && buf[start].is_ascii_whitespace() {
+            start += 1;
+        }
+        buf[start..end].make_ascii_lowercase();
+        std::borrow::Cow::Borrowed(std::str::from_utf8(&buf[start..end]).unwrap_or(""))
+    } else {
+        std::borrow::Cow::Owned(String::from_utf8_lossy(&buf[..n]).trim().to_lowercase())
+    }
+}
+
+#[cfg(not(unix))]
 fn read_comm_lower(pid: u32) -> String {
     fs::read_to_string(format!("/proc/{}/comm", pid))
         .map(|c| c.trim().to_lowercase())
@@ -495,34 +645,66 @@ pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
         prev_matched: Vec::new(),
     });
 
-    let mut present = std::collections::HashSet::new();
+    let mut present = std::collections::HashSet::with_capacity(scan.known.len().max(256));
     let mut matched = Vec::new();
+    #[cfg(unix)]
+    let proc_dir_file = fs::File::open("/proc").ok();
+    #[cfg(unix)]
+    let mut comm_buf = [0u8; 64];
+
     if let Ok(entries) = fs::read_dir("/proc") {
         for entry in entries.flatten() {
-            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
+            let fname = entry.file_name();
+            let Some(pid_str) = fname.to_str() else {
+                continue;
+            };
+            let Ok(pid) = pid_str.parse::<u32>() else {
                 continue;
             };
             present.insert(pid);
             let may_match = match scan.known.get_mut(&pid) {
                 Some(k) if now.duration_since(k.checked) < TRACK_RECHECK => k.may_match,
                 Some(k) => {
-                    let comm = read_comm_lower(pid);
-                    if comm != k.comm {
-                        k.may_match = pid != me && pid_may_match(pid, &comm, &patterns_lower);
-                        k.comm = comm;
+                    #[cfg(unix)]
+                    let comm = match proc_dir_file {
+                        Some(ref df) => {
+                            use std::os::unix::io::AsRawFd;
+                            read_comm_lower_at_buf(df.as_raw_fd(), pid_str.as_bytes(), &mut comm_buf)
+                        }
+                        None => std::borrow::Cow::Borrowed(""),
+                    };
+                    #[cfg(not(unix))]
+                    let comm = std::borrow::Cow::Owned(read_comm_lower(pid));
+
+                    if comm.as_ref() != k.comm {
+                        k.may_match =
+                            pid != me && pid_may_match(pid, comm.as_ref(), &patterns_lower);
+                        k.comm.clear();
+                        k.comm.push_str(comm.as_ref());
                     }
                     k.checked = now;
                     k.may_match
                 }
                 None => {
-                    let comm = read_comm_lower(pid);
-                    let may_match = pid != me && pid_may_match(pid, &comm, &patterns_lower);
+                    #[cfg(unix)]
+                    let comm = match proc_dir_file {
+                        Some(ref df) => {
+                            use std::os::unix::io::AsRawFd;
+                            read_comm_lower_at_buf(df.as_raw_fd(), pid_str.as_bytes(), &mut comm_buf)
+                        }
+                        None => std::borrow::Cow::Borrowed(""),
+                    };
+                    #[cfg(not(unix))]
+                    let comm = std::borrow::Cow::Owned(read_comm_lower(pid));
+
+                    let may_match =
+                        pid != me && pid_may_match(pid, comm.as_ref(), &patterns_lower);
                     scan.known.insert(
                         pid,
                         KnownPid {
                             may_match,
                             checked: now,
-                            comm,
+                            comm: comm.into_owned(),
                         },
                     );
                     may_match
@@ -659,12 +841,13 @@ where
                 big_cores_count,
                 little_ticks,
                 big_ticks,
-            ) = get_process_threads_placement_with_predicate(pid_u32, is_big_core);
-            let thread_count = if !threads.is_empty() {
-                threads.len()
-            } else {
-                1
-            };
+            ) = get_process_threads_placement_with_predicate_opts(
+                pid_u32,
+                is_big_core,
+                include_threads,
+            );
+            let total_threads = little_cores_count + big_cores_count;
+            let thread_count = if total_threads > 0 { total_threads } else { 1 };
             let rss_bytes = process.memory();
             let rss_mb = rss_bytes / (1024 * 1024);
 
@@ -829,5 +1012,41 @@ mod tests {
         assert!(!json.contains("\"threads\":"));
         assert!(json.contains("\"thread_count\":89"));
         assert!(json.contains("\"big_cores_count\":47"));
+    }
+
+    #[test]
+    fn test_parse_stat_summary_and_task_stat_bytes_parity() {
+        let samples = [
+            b"12345 (bash) S 1234 12345 12345 34816 12345 4194304 382 0 0 0 2 1 0 0 20 0 4 0 123456 1234567 123 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 6 0 0 0 0 0 0 0 0 0 0 0 0 0".as_slice(),
+            b"8812 (llama (worker) 0) R 8800 8812 8812 0 -1 4194304 50 0 0 0 150 20 0 0 10 -5 8 0 50000 90000 500 18446744073709551615 0 0 0 0 0 0 0 2147483647 0 0 0 0 17 5 0 0 0 0 0 0 0 0 0 0 0 0 0".as_slice(),
+        ];
+        for bytes in samples {
+            let s = std::str::from_utf8(bytes).unwrap();
+            let fields = parse_stat_after_comm(s).unwrap();
+            let exp_state = fields[0].chars().next().unwrap();
+            let exp_nice: i32 = fields[16].parse().unwrap();
+            let exp_threads: u32 = fields[17].parse().unwrap();
+            let exp_utime: u64 = fields[11].parse().unwrap();
+            let exp_stime: u64 = fields[12].parse().unwrap();
+            let exp_core: u32 = fields[36].parse().unwrap();
+
+            assert_eq!(
+                parse_stat_summary(bytes),
+                Some((exp_state, exp_nice, exp_threads, exp_core))
+            );
+            let (name, ticks, core) = parse_task_stat_bytes(bytes, true).unwrap();
+            assert_eq!(ticks, exp_utime + exp_stime);
+            assert_eq!(core, exp_core);
+            assert!(name.is_some());
+            assert_eq!(parse_task_stat_bytes(bytes, false), Some((None, ticks, core)));
+        }
+
+        // Non-UTF8 comm bytes, leading/trailing spaces, and u64::MAX saturation
+        let non_utf8 = b"99 ( \xffworker ) S 1 99 99 0 -1 4194304 0 0 0 0 18446744073709551615 5 0 0 20 -3 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 17 3 0 0";
+        assert_eq!(parse_stat_summary(non_utf8), Some(('S', -3, 2, 3)));
+        let (name_u, ticks_u, core_u) = parse_task_stat_bytes(non_utf8, true).unwrap();
+        assert_eq!(name_u.as_deref(), Some("\u{FFFD}worker"));
+        assert_eq!(ticks_u, u64::MAX);
+        assert_eq!(core_u, 3);
     }
 }

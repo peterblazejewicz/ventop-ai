@@ -12,7 +12,7 @@ use crate::proc_scan::readlink_at_stack;
 use crate::proc_scan::{
     contains_ascii_icase, get_or_run_unified_sweep, is_empty_cmdline, read_small_file_stack,
 };
-use crate::sysinfo_ext::get_process_threads_placement_with_predicate;
+use crate::sysinfo_ext::get_process_threads_placement_with_predicate_opts;
 use std::collections::HashMap;
 #[cfg(unix)]
 use std::fs::File;
@@ -78,7 +78,7 @@ fn refresh_fastrpc_process(mut proc: FastRpcProcess) -> Option<FastRpcProcess> {
     proc.polling_cpu_pct = compute_process_cpu_pct(proc.pid);
 
     let (_, _, _, _, little_ticks, big_ticks) =
-        get_process_threads_placement_with_predicate(proc.pid, is_big_core);
+        get_process_threads_placement_with_predicate_opts(proc.pid, is_big_core, false);
     let total_ticks = little_ticks + big_ticks;
     let (big_ratio, little_ratio) = if total_ticks > 0 {
         (
@@ -185,7 +185,7 @@ fn build_fastrpc_process(
     let polling_cpu_pct = compute_process_cpu_pct(pid);
 
     let (_, _, _, _, little_ticks, big_ticks) =
-        get_process_threads_placement_with_predicate(pid, is_big_core);
+        get_process_threads_placement_with_predicate_opts(pid, is_big_core, false);
     let total_ticks = little_ticks + big_ticks;
     let (big_ratio, little_ratio) = if total_ticks > 0 {
         (
