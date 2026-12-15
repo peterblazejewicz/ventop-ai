@@ -11,7 +11,7 @@ use crate::hexagon::inference::{
 use crate::proc_scan::readlink_at_stack;
 use crate::proc_scan::{
     contains_ascii_icase, get_or_run_unified_sweep, is_empty_cmdline, new_pid_walk_needed,
-    read_last_pid, read_small_file_stack,
+    newer_unified_sweep, read_last_pid, read_small_file_stack,
 };
 use crate::sysinfo_ext::get_process_threads_placement_with_predicate_opts;
 use std::collections::HashMap;
@@ -234,11 +234,14 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
     let now = Instant::now();
 
     let mut found_map: HashMap<u32, FastRpcProcess> = HashMap::new();
+    // A 15 s sweep that gpu ran since ours, adopted in place of our own next one.
+    let mut adopted = None;
 
     if is_default_root {
         if let Ok(mut cache_guard) = DISCOVERY_CACHE.lock() {
             if let Some(ref mut cache) = *cache_guard {
-                if cache.last_scan.elapsed().as_millis() < 1000 {
+                adopted = newer_unified_sweep(cache.last_full_sweep);
+                if adopted.is_none() && cache.last_scan.elapsed().as_millis() < 1000 {
                     let refreshed: Vec<FastRpcProcess> = cache
                         .processes
                         .drain(..)
@@ -247,7 +250,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                     cache.processes = refreshed.clone();
                     return refreshed;
                 }
-                if cache.last_full_sweep.elapsed().as_secs() < 15 {
+                if adopted.is_none() && cache.last_full_sweep.elapsed().as_secs() < 15 {
                     let _s = edgetop_core::prof::section("npu.rescan");
                     let mut refreshed = Vec::with_capacity(cache.processes.len());
                     for p in cache.processes.drain(..) {
@@ -314,7 +317,12 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
     }
 
     if is_default_root {
-        let sweep = get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client);
+        // An adopted sweep is at most ~1 tick old; the 1 s refresh TTL counts from the sweep.
+        let is_adopted = adopted.is_some();
+        let _adopt_section = is_adopted.then(|| edgetop_core::prof::section("npu.sweep_adopt"));
+        let (sweep, last_pid) = adopted
+            .unwrap_or_else(|| get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client));
+        let last_scan = if is_adopted { sweep.timestamp } else { now };
         for cand in sweep.fastrpc_candidates {
             let proc =
                 build_fastrpc_process(cand.pid, cand.name, cand.cmdline, cand.open_fastrpc_nodes);
@@ -331,11 +339,12 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
         processes.sort_by_key(|p| std::cmp::Reverse(p.rss_mb));
         if let Ok(mut cache_guard) = DISCOVERY_CACHE.lock() {
             *cache_guard = Some(FastRpcDiscoveryCache {
-                last_scan: now,
+                last_scan,
                 last_full_sweep: sweep.timestamp,
                 processes: processes.clone(),
                 known_non_client_pids: sweep.non_fastrpc_pids,
-                walk_last_pid: None,
+                // The sweep's pre-walk last pid: the first rescan walks only if it changed.
+                walk_last_pid: last_pid,
             });
         }
         return processes;

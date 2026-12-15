@@ -6,7 +6,7 @@ use crate::file_cache::{read_cached_file, read_cached_u32, resolve_sysfs_path};
 use crate::proc_scan::read_small_file_stack;
 use crate::proc_scan::{
     filter_and_dedup_drm_fds, get_or_run_unified_sweep, is_empty_cmdline, new_pid_walk_needed,
-    read_last_pid, reset_unified_proc_sweep,
+    newer_unified_sweep, read_last_pid, reset_unified_proc_sweep,
 };
 #[cfg(unix)]
 use crate::proc_scan::{read_file_at_stack, readlink_at_stack};
@@ -250,7 +250,19 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     if is_default_root {
         if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
             if let Some(ref mut cache) = *guard {
-                if now.duration_since(cache.last_scan).as_millis() < 2000 {
+                if let Some((sweep, last_pid)) = newer_unified_sweep(cache.last_full_sweep) {
+                    // fastrpc ran the 15 s sweep since ours: adopt it instead of running our own
+                    // later, so that both consumers share one sweep. It is at most ~1 tick old,
+                    // and the 2 s client TTL counts from the sweep.
+                    let _s = edgetop_core::prof::section("gpu.sweep_adopt");
+                    cache.clients = sweep.drm_clients;
+                    cache.known_non_drm_pids = sweep.non_drm_pids;
+                    cache.last_scan = sweep.timestamp;
+                    cache.last_full_sweep = sweep.timestamp;
+                    cache.walk_last_pid = last_pid;
+                    candidate_pids = cache.clients.clone();
+                    use_cached = true;
+                } else if now.duration_since(cache.last_scan).as_millis() < 2000 {
                     candidate_pids = cache.clients.clone();
                     use_cached = true;
                 } else if now.duration_since(cache.last_full_sweep).as_secs() < 15 {
@@ -323,7 +335,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
 
     if !use_cached {
         if is_default_root && needs_full_sweep {
-            let sweep = get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client);
+            let (sweep, last_pid) = get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client);
             candidate_pids = sweep.drm_clients;
             if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
                 *guard = Some(GpuClientPidCache {
@@ -331,7 +343,8 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     known_non_drm_pids: sweep.non_drm_pids,
                     last_scan: now,
                     last_full_sweep: sweep.timestamp,
-                    walk_last_pid: None,
+                    // The sweep's pre-walk last pid: the first rescan walks only if it changed.
+                    walk_last_pid: last_pid,
                 });
             }
         } else {

@@ -212,9 +212,14 @@ pub struct UnifiedProcSweep {
     pub non_fastrpc_pids: HashSet<u32>,
 }
 
-static UNIFIED_SWEEP: Mutex<Option<UnifiedProcSweep>> = Mutex::new(None);
+/// The shared sweep and the last pid read just before its walk (the X06 gate value).
+static UNIFIED_SWEEP: Mutex<Option<(UnifiedProcSweep, Option<u32>)>> = Mutex::new(None);
 
 const UNIFIED_SWEEP_COALESCE_TTL: Duration = Duration::from_millis(1500);
+
+/// A consumer adopts a shared sweep that is newer than its own and at most this old (about two
+/// 1 s ticks), so the gpu and fastrpc 15 s sweeps stay in phase.
+const UNIFIED_SWEEP_ADOPT_MAX_AGE: Duration = Duration::from_millis(2500);
 
 /// Reset the shared `/proc` sweep cache (used in tests and tracker resets).
 pub fn reset_unified_proc_sweep() {
@@ -226,28 +231,50 @@ pub fn reset_unified_proc_sweep() {
 /// Scan `/proc` once and extract both DRM GPU clients and FastRPC NPU clients.
 ///
 /// Within `UNIFIED_SWEEP_COALESCE_TTL`, concurrent/same-tick callers (`gpu` and `hexagon::fastrpc`)
-/// reuse the same sweep without walking `/proc` twice.
-pub fn get_or_run_unified_sweep<F>(force_refresh: bool, parse_drm_fdinfo: F) -> UnifiedProcSweep
+/// reuse the same sweep without walking `/proc` twice. Also returns the last pid read just before
+/// the walk, for the new-pid walk gate of the caller.
+pub fn get_or_run_unified_sweep<F>(
+    force_refresh: bool,
+    parse_drm_fdinfo: F,
+) -> (UnifiedProcSweep, Option<u32>)
 where
     F: Fn(&str) -> Option<(Option<u64>, u64, u64)>,
 {
     if !force_refresh {
         if let Ok(guard) = UNIFIED_SWEEP.lock() {
-            if let Some(ref cached) = *guard {
+            if let Some((ref cached, last_pid)) = *guard {
                 if cached.timestamp.elapsed() < UNIFIED_SWEEP_COALESCE_TTL {
-                    return cached.clone();
+                    return (cached.clone(), last_pid);
                 }
             }
         }
     }
 
-    let fresh = edgetop_core::prof::time("proc_sweep", || {
-        run_unified_sweep(Path::new("/proc"), &parse_drm_fdinfo)
+    let (fresh, last_pid) = edgetop_core::prof::time("proc_sweep", || {
+        let last_pid = read_last_pid();
+        let sweep = run_unified_sweep(Path::new("/proc"), &parse_drm_fdinfo);
+        (sweep, last_pid)
     });
     if let Ok(mut guard) = UNIFIED_SWEEP.lock() {
-        *guard = Some(fresh.clone());
+        *guard = Some((fresh.clone(), last_pid));
     }
-    fresh
+    (fresh, last_pid)
+}
+
+/// Whether a consumer whose own last full sweep is `own_full_sweep` adopts a shared sweep taken
+/// at `shared`: the shared one is newer and at most `UNIFIED_SWEEP_ADOPT_MAX_AGE` old at `now`.
+fn unified_sweep_adoptable(shared: Instant, own_full_sweep: Instant, now: Instant) -> bool {
+    shared > own_full_sweep && now.saturating_duration_since(shared) <= UNIFIED_SWEEP_ADOPT_MAX_AGE
+}
+
+/// The shared sweep (with its pre-walk last pid) if it is newer than `own_full_sweep` and at most
+/// `UNIFIED_SWEEP_ADOPT_MAX_AGE` old. A consumer calls this on every call, before its own TTL
+/// tests, and adopts the result in place of its own next full sweep.
+pub fn newer_unified_sweep(own_full_sweep: Instant) -> Option<(UnifiedProcSweep, Option<u32>)> {
+    let guard = UNIFIED_SWEEP.lock().ok()?;
+    let (cached, last_pid) = guard.as_ref()?;
+    unified_sweep_adoptable(cached.timestamp, own_full_sweep, Instant::now())
+        .then(|| (cached.clone(), *last_pid))
 }
 
 fn is_shell_name(name_lower: &str) -> bool {
@@ -595,6 +622,28 @@ mod tests {
         assert!(new_pid_walk_needed(None, Some(100)));
         assert!(new_pid_walk_needed(Some(100), None));
         assert!(new_pid_walk_needed(None, None));
+    }
+
+    #[test]
+    fn test_unified_sweep_adoptable() {
+        let own = Instant::now();
+        let shared = own + Duration::from_millis(2000);
+        // Newer and fresh: adopt.
+        assert!(unified_sweep_adoptable(shared, own, shared));
+        assert!(unified_sweep_adoptable(
+            shared,
+            own,
+            shared + UNIFIED_SWEEP_ADOPT_MAX_AGE
+        ));
+        // Too old.
+        assert!(!unified_sweep_adoptable(
+            shared,
+            own,
+            shared + UNIFIED_SWEEP_ADOPT_MAX_AGE + Duration::from_millis(1)
+        ));
+        // The consumer's own sweep (same timestamp) or an older one: keep own.
+        assert!(!unified_sweep_adoptable(own, own, own));
+        assert!(!unified_sweep_adoptable(own, shared, shared));
     }
 
     #[test]
