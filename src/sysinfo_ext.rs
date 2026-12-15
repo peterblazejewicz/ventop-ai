@@ -632,6 +632,7 @@ struct TrackScan {
     page_size: u64,
     /// The last refresh took the `/proc` fast path (false after a sysinfo fallback refresh).
     direct: bool,
+    listing: PidListing,
 }
 
 #[cfg(target_os = "linux")]
@@ -833,10 +834,16 @@ fn parse_statm_resident(statm: &[u8]) -> Option<u64> {
     std::str::from_utf8(field).ok()?.parse().ok()
 }
 
-/// Call `f` with the name of each entry of the directory open as `dir_fd`, read with
-/// `getdents64` into `buf`, without an allocation per entry. Returns false on a read error.
+/// Call `f(name, d_off, batch_start)` for each entry of the directory open as `dir_fd`, from its
+/// current position, read with `getdents64` into `buf`, without an allocation per entry.
+/// `batch_start` is true for the first entry of each `getdents64` call. Stops when `f` returns
+/// false. Returns false on a read error.
 #[cfg(target_os = "linux")]
-fn for_each_dirent(dir_fd: i32, buf: &mut [u8], mut f: impl FnMut(&[u8])) -> bool {
+fn for_each_dirent(
+    dir_fd: i32,
+    buf: &mut [u8],
+    mut f: impl FnMut(&[u8], i64, bool) -> bool,
+) -> bool {
     // struct linux_dirent64: u64 d_ino, i64 d_off, u16 d_reclen, u8 d_type, char d_name[].
     const NAME_OFF: usize = 19;
     loop {
@@ -865,12 +872,383 @@ fn for_each_dirent(dir_fd: i32, buf: &mut [u8], mut f: impl FnMut(&[u8])) -> boo
             if reclen <= NAME_OFF || off + reclen > filled.len() {
                 return false;
             }
+            let mut d_off = [0u8; 8];
+            d_off.copy_from_slice(&filled[off + 8..off + 16]);
             let name = &filled[off + NAME_OFF..off + reclen];
             let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
-            f(&name[..end]);
+            if !f(&name[..end], i64::from_ne_bytes(d_off), off == 0) {
+                return true;
+            }
             off += reclen;
         }
     }
+}
+
+/// A `/proc` entry name that is a pid.
+fn parse_pid_name(name: &[u8]) -> Option<u32> {
+    std::str::from_utf8(name).ok()?.parse().ok()
+}
+
+/// All of `/proc` is listed at least this often, which drops the known pids that exited (X30).
+const TRACK_FULL_RELIST: Duration = Duration::from_secs(15);
+
+/// How the directory position of a `/proc` pid entry is known (X30).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PidSeek {
+    /// Not calibrated yet: full listings only.
+    Unknown,
+    /// The entry of tgid `p` is at position `p + offset`.
+    Offset(i64),
+    /// A listing did not follow the calibrated encoding: full listings only, until exit.
+    Disabled,
+}
+
+/// The `/proc` listing of one `--proc` tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ListPlan {
+    /// No pid was handed out since the previous listing: list nothing.
+    Skip,
+    /// List the pids from this one up (seek to its position).
+    From(u32),
+    /// List all of `/proc`.
+    Full,
+}
+
+/// What [`PidListing::list`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Listed {
+    Skipped,
+    Partial,
+    /// All of `/proc`: a known pid that was not listed has exited.
+    Full,
+    /// A read error: the pids listed before it were reported.
+    Failed,
+}
+
+/// The pids that the kernel may have handed out since the previous listing, whose last pid was
+/// `cursor`. A known pid in it can be another process now, because a pid that exited stays known
+/// until the next full listing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReuseWindow {
+    /// The previous listing listed all of `/proc` (no last pid): as before X30, no check.
+    Nothing,
+    /// Last pid unknown now: every pid.
+    All,
+    /// `after < pid <= upto`.
+    After { after: u32, upto: u32 },
+    /// The pid counter wrapped: `pid > after` or `pid <= upto`.
+    Wrapped { after: u32, upto: u32 },
+}
+
+impl ReuseWindow {
+    fn new(cursor: Option<u32>, last_pid: Option<u32>) -> Self {
+        match (cursor, last_pid) {
+            (None, _) => Self::Nothing,
+            (Some(_), None) => Self::All,
+            (Some(after), Some(upto)) if upto >= after => Self::After { after, upto },
+            (Some(after), Some(upto)) => Self::Wrapped { after, upto },
+        }
+    }
+
+    fn contains(self, pid: u32) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::All => true,
+            Self::After { after, upto } => pid > after && pid <= upto,
+            Self::Wrapped { after, upto } => pid > after || pid <= upto,
+        }
+    }
+}
+
+/// Result of [`OffsetCheck`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Calibration {
+    Offset(i64),
+    /// Fewer than 2 pid pairs in one `getdents64` batch.
+    TooFew,
+    Mismatch,
+}
+
+/// Checks a `/proc` listing for `d_off(pid entry) == next listed tgid + offset`.
+///
+/// In one `getdents64` call, the `d_off` of an entry is the directory position of the next entry
+/// (`filldir64`), and `proc_pid_readdir` (fs/proc/base.c) puts tgid `p` at `p + TGID_OFFSET`
+/// (258 since Linux 3.17). Only pairs inside one call are compared: between two calls a pid can
+/// exit, and the next call then starts at a later pid.
+#[derive(Debug, Default)]
+struct OffsetCheck {
+    /// The previous pid entry of this batch and its `d_off`.
+    prev: Option<(u32, i64)>,
+    offset: Option<i64>,
+    pairs: u32,
+    mismatch: bool,
+    /// The first pair of consecutive listed tgids `(a, b)` with `b > a + 1`.
+    gap: Option<(u32, u32)>,
+}
+
+impl OffsetCheck {
+    fn entry(&mut self, pid: u32, d_off: i64, batch_start: bool) {
+        if batch_start {
+            self.prev = None;
+        }
+        if let Some((a, a_off)) = self.prev {
+            if pid <= a {
+                self.mismatch = true;
+            }
+            let k = a_off - i64::from(pid);
+            match self.offset {
+                None => self.offset = Some(k),
+                Some(k0) if k0 != k => self.mismatch = true,
+                Some(_) => {}
+            }
+            self.pairs += 1;
+            if self.gap.is_none() && pid > a.saturating_add(1) {
+                self.gap = Some((a, pid));
+            }
+        }
+        self.prev = Some((pid, d_off));
+    }
+
+    fn non_pid(&mut self) {
+        self.prev = None;
+    }
+
+    fn result(&self) -> Calibration {
+        match self.offset {
+            _ if self.mismatch => Calibration::Mismatch,
+            Some(k) if self.pairs >= 2 && k > 0 => Calibration::Offset(k),
+            Some(_) if self.pairs >= 2 => Calibration::Mismatch,
+            _ => Calibration::TooFew,
+        }
+    }
+}
+
+/// Checks a listing from pid `first` with a calibrated `offset`: only pids, ascending, from
+/// `first` up, and the `d_off` encoding unchanged.
+struct SeekCheck {
+    first: u32,
+    offset: i64,
+    last: Option<u32>,
+    pairs: OffsetCheck,
+}
+
+impl SeekCheck {
+    fn new(first: u32, offset: i64) -> Self {
+        Self {
+            first,
+            offset,
+            last: None,
+            pairs: OffsetCheck::default(),
+        }
+    }
+
+    /// Check one listed entry; false when the listing does not follow the encoding.
+    fn entry(&mut self, pid: Option<u32>, d_off: i64, batch_start: bool) -> bool {
+        let Some(pid) = pid else {
+            return false;
+        };
+        if pid < self.first || self.last.is_some_and(|l| pid <= l) {
+            return false;
+        }
+        self.last = Some(pid);
+        self.pairs.entry(pid, d_off, batch_start);
+        !self.pairs.mismatch && self.pairs.offset.is_none_or(|k| k == self.offset)
+    }
+}
+
+/// Source of `/proc` directory entries: the real directory, or a fake one in tests.
+trait DirEntries {
+    /// Seek to position `pos`, then call `f(name, d_off, batch_start)` for each entry until it
+    /// returns false or the end, with `getdents64` calls of at most `max_bytes`. Returns false on
+    /// an error.
+    fn list(
+        &mut self,
+        pos: i64,
+        max_bytes: usize,
+        f: &mut dyn FnMut(&[u8], i64, bool) -> bool,
+    ) -> bool;
+}
+
+/// The `/proc` directory open as `fd`, read into `buf`.
+#[cfg(target_os = "linux")]
+struct ProcDirEntries<'a> {
+    fd: i32,
+    buf: &'a mut [u8],
+}
+
+#[cfg(target_os = "linux")]
+impl DirEntries for ProcDirEntries<'_> {
+    fn list(
+        &mut self,
+        pos: i64,
+        max_bytes: usize,
+        f: &mut dyn FnMut(&[u8], i64, bool) -> bool,
+    ) -> bool {
+        // SAFETY: lseek on an open descriptor has no memory preconditions.
+        if unsafe { libc::lseek(self.fd, pos as libc::off_t, libc::SEEK_SET) } < 0 {
+            return false;
+        }
+        let n = self.buf.len().min(max_bytes.max(256));
+        for_each_dirent(self.fd, &mut self.buf[..n], f)
+    }
+}
+
+/// New-pid discovery for `--proc` without listing all of `/proc` each tick (X30).
+///
+/// Until the pid counter wraps at `pid_max`, the kernel hands out pids above the last pid of
+/// `/proc/loadavg`. So a tick lists nothing while the last pid is unchanged, lists the pids above
+/// the last pid of the previous listing while it grows (a seek to the calibrated position of the
+/// first one), and lists all of `/proc` after a wrap, every [`TRACK_FULL_RELIST`], while the last
+/// pid is unknown, and while the seek is not calibrated. Exits: a tracked pid is read each tick
+/// (its `stat` fails at exit); the other known pids that exited are dropped at the next full
+/// listing. A known pid in the [`ReuseWindow`] is reported as possibly reused.
+///
+/// Bounds: a pid that is allocated but not yet in the `/proc` readdir during a listing (the
+/// kernel's alloc_pid-to-attach_pid gap), or made with `clone3` `set_tid` below the last pid, is
+/// found at the next pid allocation or the next full listing (15 s).
+#[derive(Debug)]
+struct PidListing {
+    seek: PidSeek,
+    /// `/proc` shows the pid namespace of this process (`/proc/self` is our pid), so the last
+    /// pid counts the pids that `/proc` lists. When false, every tick lists all of `/proc`.
+    same_ns: bool,
+    /// The last pid read before the previous listing that did not fail.
+    cursor: Option<u32>,
+    last_full: Option<Instant>,
+}
+
+impl PidListing {
+    fn new(same_ns: bool) -> Self {
+        Self {
+            seek: PidSeek::Unknown,
+            same_ns,
+            cursor: None,
+            last_full: None,
+        }
+    }
+
+    /// The known pids were dropped: the next listing lists all of `/proc`.
+    fn reset(&mut self) {
+        self.cursor = None;
+        self.last_full = None;
+    }
+
+    fn plan(&self, last_pid: Option<u32>, now: Instant) -> ListPlan {
+        let (true, Some(last), Some(cursor), Some(full_at)) =
+            (self.same_ns, last_pid, self.cursor, self.last_full)
+        else {
+            return ListPlan::Full;
+        };
+        if now.duration_since(full_at) >= TRACK_FULL_RELIST || last < cursor {
+            ListPlan::Full
+        } else if last == cursor {
+            ListPlan::Skip
+        } else if matches!(self.seek, PidSeek::Offset(_)) {
+            ListPlan::From(cursor + 1)
+        } else {
+            ListPlan::Full
+        }
+    }
+
+    /// List the pids for this tick: `on_pid(pid, maybe_reused)` for each listed pid.
+    fn list(
+        &mut self,
+        last_pid: Option<u32>,
+        now: Instant,
+        dir: &mut impl DirEntries,
+        mut on_pid: impl FnMut(u32, bool),
+    ) -> Listed {
+        let window = ReuseWindow::new(self.cursor, last_pid);
+        match self.plan(last_pid, now) {
+            ListPlan::Skip => {
+                let _s = edgetop_core::prof::section("proc.list.skip");
+                return Listed::Skipped;
+            }
+            ListPlan::From(first) => {
+                let _s = edgetop_core::prof::section("proc.list.partial");
+                let PidSeek::Offset(offset) = self.seek else {
+                    unreachable!("a partial listing needs a calibrated seek");
+                };
+                let mut check = SeekCheck::new(first, offset);
+                let mut good = true;
+                let ok = dir.list(
+                    i64::from(first) + offset,
+                    usize::MAX,
+                    &mut |name, d_off, batch_start| {
+                        let pid = parse_pid_name(name);
+                        good = check.entry(pid, d_off, batch_start);
+                        if let (true, Some(pid)) = (good, pid) {
+                            on_pid(pid, window.contains(pid));
+                        }
+                        good
+                    },
+                );
+                if !ok {
+                    return Listed::Failed;
+                }
+                if good {
+                    self.cursor = last_pid;
+                    return Listed::Partial;
+                }
+                // The listing did not follow the calibration: list all of /proc from now on.
+                self.seek = PidSeek::Disabled;
+            }
+            ListPlan::Full => {}
+        }
+        let _s = edgetop_core::prof::section("proc.list.full");
+        let mut cal = OffsetCheck::default();
+        let ok = dir.list(0, usize::MAX, &mut |name, d_off, batch_start| {
+            match parse_pid_name(name) {
+                Some(pid) => {
+                    cal.entry(pid, d_off, batch_start);
+                    on_pid(pid, window.contains(pid));
+                }
+                None => cal.non_pid(),
+            }
+            true
+        });
+        if !ok {
+            return Listed::Failed;
+        }
+        self.cursor = last_pid;
+        self.last_full = Some(now);
+        self.seek = match (self.seek, cal.result()) {
+            (PidSeek::Disabled, _) | (_, Calibration::Mismatch) => PidSeek::Disabled,
+            (PidSeek::Offset(k0), Calibration::Offset(k)) if k0 != k => PidSeek::Disabled,
+            (seek @ PidSeek::Offset(_), _) | (seek @ PidSeek::Unknown, Calibration::TooFew) => seek,
+            (PidSeek::Unknown, Calibration::Offset(k)) => {
+                if probe_seek(dir, k, cal.gap) {
+                    PidSeek::Offset(k)
+                } else {
+                    PidSeek::Unknown
+                }
+            }
+        };
+        Listed::Full
+    }
+}
+
+/// Before the first use of a calibrated `offset`: a seek into the gap of two listed tgids `a < b`
+/// (to `a + 1`) must list `b` first, or a pid in between that appeared since the listing.
+fn probe_seek(dir: &mut impl DirEntries, offset: i64, gap: Option<(u32, u32)>) -> bool {
+    let Some((a, b)) = gap else {
+        return false;
+    };
+    let mut first = None;
+    let ok = dir.list(i64::from(a) + 1 + offset, 256, &mut |name, _, _| {
+        first = Some(parse_pid_name(name));
+        false
+    });
+    ok && matches!(first, Some(Some(p)) if p > a && p <= b)
+}
+
+/// `/proc/self` is the pid of this process: `/proc` shows our pid namespace.
+#[cfg(target_os = "linux")]
+fn proc_is_own_pid_ns() -> bool {
+    fs::read_link("/proc/self")
+        .ok()
+        .and_then(|p| p.to_str()?.parse::<u32>().ok())
+        == Some(std::process::id())
 }
 
 /// Lowercase file name of a path, or of the whole string when it has none (argv[0] rule of
@@ -933,6 +1311,7 @@ pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
             // SAFETY: sysconf has no preconditions.
             page_size: u64::try_from(unsafe { libc::sysconf(libc::_SC_PAGESIZE) }).unwrap_or(4096),
             direct: true,
+            listing: PidListing::new(proc_is_own_pid_ns()),
         });
         refresh_tracked_direct(scan, patterns);
         return;
@@ -961,10 +1340,12 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
         scan.patterns_lower = patterns.iter().map(|p| p.to_lowercase()).collect();
         scan.known.clear();
         scan.tracked.clear();
+        scan.listing.reset();
     }
     let Ok(proc_dir) = fs::File::open("/proc") else {
         scan.known.clear();
         scan.tracked.clear();
+        scan.listing.reset();
         return;
     };
     let proc_fd = proc_dir.as_raw_fd();
@@ -974,80 +1355,90 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
     let prefilter_section = edgetop_core::prof::section("proc.prefilter");
     let me = std::process::id();
     let now = Instant::now();
+    let last_pid = edgetop_core::prof::time("proc.lastpid", crate::proc_scan::read_last_pid);
     let TrackScan {
         known,
         patterns_lower,
         matched,
         dirent_buf,
+        listing,
         ..
     } = scan;
     matched.clear();
     let mut comm_buf = [0u8; 64];
     let mut stat_buf = [0u8; 1024];
     let mut spill = Vec::new();
-    let listed = for_each_dirent(proc_fd, dirent_buf, |name| {
-        let Some(pid) = std::str::from_utf8(name)
-            .ok()
-            .and_then(|s| s.parse::<u32>().ok())
-        else {
-            return;
-        };
-        let may_match = match known.get_mut(&pid) {
-            Some(k) if k.kthread => {
-                k.seen = generation;
-                if now.duration_since(k.checked) >= TRACK_KTHREAD_RECHECK {
-                    match stat_identity(proc_fd, pid, &mut stat_buf, &mut spill) {
-                        // No longer a kernel thread, or another start time: the pid was
-                        // reused, so check it as a new process.
-                        Some(id) if !id.1 || id.2 != k.start_time => {
-                            *k = new_known_pid(pid, Some(id), me, patterns_lower, now, generation);
-                        }
-                        Some((comm, _, _)) => {
-                            if comm != k.comm {
-                                k.may_match = pid != me && kthread_may_match(&comm, patterns_lower);
-                                k.comm = comm;
-                            }
-                            k.checked = now;
-                        }
-                        None => k.checked = now,
-                    }
-                }
-                k.may_match
-            }
+    let mut dir = ProcDirEntries {
+        fd: proc_fd,
+        buf: dirent_buf,
+    };
+    let listed = listing.list(last_pid, now, &mut dir, |pid, maybe_reused| {
+        match known.get_mut(&pid) {
             Some(k) => {
                 k.seen = generation;
-                if now.duration_since(k.checked) >= TRACK_RECHECK {
-                    let comm = read_comm_lower_at_buf(proc_fd, pid, &mut comm_buf);
-                    if comm.as_ref() != k.comm {
-                        k.may_match =
-                            pid != me && pid_may_match(pid, comm.as_ref(), patterns_lower);
-                        k.comm.clear();
-                        k.comm.push_str(comm.as_ref());
+                if maybe_reused {
+                    // An exited pid stays known until the next full listing: check that the pid
+                    // is still the process that was name-checked.
+                    if let Some(id) = stat_identity(proc_fd, pid, &mut stat_buf, &mut spill) {
+                        if id.1 != k.kthread || id.2 != k.start_time {
+                            *k = new_known_pid(pid, Some(id), me, patterns_lower, now, generation);
+                        }
                     }
-                    k.checked = now;
                 }
-                k.may_match
             }
             None => {
                 // First sight: `stat` gives comm, the kernel-thread flag and the start time.
                 let identity = stat_identity(proc_fd, pid, &mut stat_buf, &mut spill);
-                let k = new_known_pid(pid, identity, me, patterns_lower, now, generation);
-                let may_match = k.may_match;
-                known.insert(pid, k);
-                may_match
+                known.insert(
+                    pid,
+                    new_known_pid(pid, identity, me, patterns_lower, now, generation),
+                );
             }
-        };
-        if may_match {
-            matched.push(pid);
         }
     });
-    if listed {
+    if listed == Listed::Full {
         known.retain(|_, k| k.seen == generation);
     }
+    let recheck_section = edgetop_core::prof::section("proc.recheck");
+    for (&pid, k) in known.iter_mut() {
+        if k.kthread {
+            if now.duration_since(k.checked) >= TRACK_KTHREAD_RECHECK {
+                match stat_identity(proc_fd, pid, &mut stat_buf, &mut spill) {
+                    // No longer a kernel thread, or another start time: the pid was reused, so
+                    // check it as a new process.
+                    Some(id) if !id.1 || id.2 != k.start_time => {
+                        *k = new_known_pid(pid, Some(id), me, patterns_lower, now, generation);
+                    }
+                    Some((comm, _, _)) => {
+                        if comm != k.comm {
+                            k.may_match = pid != me && kthread_may_match(&comm, patterns_lower);
+                            k.comm = comm;
+                        }
+                        k.checked = now;
+                    }
+                    None => k.checked = now,
+                }
+            }
+        } else if now.duration_since(k.checked) >= TRACK_RECHECK {
+            let comm = read_comm_lower_at_buf(proc_fd, pid, &mut comm_buf);
+            if comm.as_ref() != k.comm {
+                k.may_match = pid != me && pid_may_match(pid, comm.as_ref(), patterns_lower);
+                k.comm.clear();
+                k.comm.push_str(comm.as_ref());
+            }
+            k.checked = now;
+        }
+        if k.may_match {
+            matched.push(pid);
+        }
+    }
+    // In pid order, as the full listing gave them before X30.
+    matched.sort_unstable();
+    drop(recheck_section);
     drop(prefilter_section);
 
     let _s = edgetop_core::prof::section("proc.read");
-    if !listed {
+    if listed == Listed::Failed {
         // Keep what is tracked when /proc could not be listed in full.
         for t in scan.tracked.iter() {
             if !scan.matched.contains(&t.pid) {
@@ -1764,14 +2155,380 @@ mod tests {
         // A small buffer forces several getdents64 calls.
         let mut buf = vec![0u8; 512];
         let mut names = Vec::new();
-        assert!(for_each_dirent(d.as_raw_fd(), &mut buf, |n| {
-            names.push(String::from_utf8(n.to_vec()).unwrap())
+        let mut batches = 0;
+        assert!(for_each_dirent(
+            d.as_raw_fd(),
+            &mut buf,
+            |n, _, batch_start| {
+                batches += usize::from(batch_start);
+                names.push(String::from_utf8(n.to_vec()).unwrap());
+                true
+            }
+        ));
+        assert!(batches > 1);
+        // Stops when the callback returns false.
+        let mut first = 0;
+        // SAFETY: rewind of an open directory descriptor.
+        assert_eq!(unsafe { libc::lseek(d.as_raw_fd(), 0, libc::SEEK_SET) }, 0);
+        assert!(for_each_dirent(d.as_raw_fd(), &mut buf, |_, _, _| {
+            first += 1;
+            false
         }));
+        assert_eq!(first, 1);
         let _ = fs::remove_dir_all(&dir);
         names.retain(|n| n != "." && n != "..");
         names.sort();
         let expected: Vec<String> = (0..300).map(|i| format!("{}", 100_000 + i)).collect();
         assert_eq!(names, expected);
+    }
+
+    /// A `/proc` root directory as `proc_root_readdir` lists it: non-pid entries at positions
+    /// below 256, `self` and `thread-self` at 256 and 257, tgid `p` at `p + offset`; the `d_off` of
+    /// an entry is the position of the next one (the end is `PID_MAX_LIMIT + offset`).
+    struct FakeProc {
+        pids: std::collections::BTreeSet<u32>,
+        offset: i64,
+        /// Entries per getdents64 call.
+        batch: usize,
+        /// false: a seek is ignored and the listing starts at the beginning.
+        honour_seek: bool,
+        /// true: positions are entry indexes, not `pid + offset`.
+        index_positions: bool,
+        calls: usize,
+    }
+
+    impl FakeProc {
+        fn new(pids: &[u32]) -> Self {
+            Self {
+                pids: pids.iter().copied().collect(),
+                offset: 258,
+                batch: 1000,
+                honour_seek: true,
+                index_positions: false,
+                calls: 0,
+            }
+        }
+
+        fn entries(&self) -> Vec<(String, i64)> {
+            let mut e: Vec<(String, i64)> = [(".", 0), ("..", 1), ("cpuinfo", 2)]
+                .iter()
+                .map(|(n, p)| (n.to_string(), *p))
+                .collect();
+            e.push(("self".into(), 256));
+            e.push(("thread-self".into(), 257));
+            for (i, &p) in self.pids.iter().enumerate() {
+                let pos = if self.index_positions {
+                    300 + 7 * i as i64
+                } else {
+                    i64::from(p) + self.offset
+                };
+                e.push((p.to_string(), pos));
+            }
+            e
+        }
+    }
+
+    impl DirEntries for FakeProc {
+        fn list(
+            &mut self,
+            pos: i64,
+            _max_bytes: usize,
+            f: &mut dyn FnMut(&[u8], i64, bool) -> bool,
+        ) -> bool {
+            self.calls += 1;
+            let pos = if self.honour_seek { pos } else { 0 };
+            let e: Vec<(String, i64)> = self
+                .entries()
+                .into_iter()
+                .filter(|(_, p)| *p >= pos)
+                .collect();
+            let end = 4_194_304 + self.offset;
+            for (i, (name, _)) in e.iter().enumerate() {
+                let d_off = e.get(i + 1).map_or(end, |n| n.1);
+                if !f(name.as_bytes(), d_off, i % self.batch == 0) {
+                    break;
+                }
+            }
+            true
+        }
+    }
+
+    fn full_check(fake: &mut FakeProc) -> OffsetCheck {
+        let mut cal = OffsetCheck::default();
+        fake.list(0, usize::MAX, &mut |name, d_off, batch_start| {
+            match parse_pid_name(name) {
+                Some(pid) => cal.entry(pid, d_off, batch_start),
+                None => cal.non_pid(),
+            }
+            true
+        });
+        cal
+    }
+
+    #[test]
+    fn test_offset_check_calibrates_from_d_off() {
+        let pids = [1, 2, 3, 57, 300, 301, 1177, 1181, 105_882];
+        let mut fake = FakeProc::new(&pids);
+        let cal = full_check(&mut fake);
+        assert_eq!(cal.result(), Calibration::Offset(258));
+        assert_eq!(cal.gap, Some((3, 57)));
+        // Pairs across getdents64 calls are not compared; the encoding is still found.
+        fake.batch = 2;
+        assert_eq!(full_check(&mut fake).result(), Calibration::Offset(258));
+        fake.batch = 1;
+        assert_eq!(full_check(&mut fake).result(), Calibration::TooFew);
+        // Another constant also calibrates (an older kernel had 257).
+        let mut fake = FakeProc::new(&pids);
+        fake.offset = 257;
+        assert_eq!(full_check(&mut fake).result(), Calibration::Offset(257));
+        // Positions that are not pid + constant.
+        let mut fake = FakeProc::new(&pids);
+        fake.index_positions = true;
+        assert_eq!(full_check(&mut fake).result(), Calibration::Mismatch);
+        // Too few pids to tell.
+        assert_eq!(
+            full_check(&mut FakeProc::new(&[1, 2])).result(),
+            Calibration::TooFew
+        );
+        // Pids out of order in one call.
+        let mut cal = OffsetCheck::default();
+        cal.entry(10, 278, true);
+        cal.entry(9, 279, false);
+        cal.entry(11, 300, false);
+        assert_eq!(cal.result(), Calibration::Mismatch);
+    }
+
+    #[test]
+    fn test_reuse_window() {
+        let w = ReuseWindow::new(Some(100), Some(105));
+        assert!(!w.contains(100) && w.contains(101) && w.contains(105) && !w.contains(106));
+        let w = ReuseWindow::new(Some(4_000_000), Some(350));
+        assert!(w.contains(300) && w.contains(350) && !w.contains(351));
+        assert!(w.contains(4_000_001) && !w.contains(4_000_000));
+        assert!(ReuseWindow::new(Some(100), None).contains(1));
+        assert!(!ReuseWindow::new(None, Some(100)).contains(50));
+        assert!(!ReuseWindow::new(Some(100), Some(100)).contains(100));
+    }
+
+    /// Drives [`PidListing`] as `refresh_tracked_direct` does, with the known pids as a set.
+    struct ListSim {
+        listing: PidListing,
+        known: std::collections::BTreeSet<u32>,
+        t0: Instant,
+    }
+
+    impl ListSim {
+        fn new(same_ns: bool) -> Self {
+            Self {
+                listing: PidListing::new(same_ns),
+                known: Default::default(),
+                t0: Instant::now(),
+            }
+        }
+
+        /// One tick at `secs`: what was done and the listed pids with their reuse flag.
+        fn tick(
+            &mut self,
+            fake: &mut FakeProc,
+            secs: u64,
+            last: Option<u32>,
+        ) -> (Listed, Vec<(u32, bool)>) {
+            let mut seen = Vec::new();
+            let now = self.t0 + Duration::from_secs(secs);
+            let r = self
+                .listing
+                .list(last, now, fake, |pid, reused| seen.push((pid, reused)));
+            if r == Listed::Full {
+                self.known.clear();
+            }
+            self.known.extend(seen.iter().map(|s| s.0));
+            (r, seen)
+        }
+    }
+
+    fn pids_of(seen: &[(u32, bool)]) -> Vec<u32> {
+        seen.iter().map(|s| s.0).collect()
+    }
+
+    fn reused_of(seen: &[(u32, bool)]) -> Vec<u32> {
+        seen.iter().filter(|s| s.1).map(|s| s.0).collect()
+    }
+
+    #[test]
+    fn test_pid_listing_skip_partial_relist_and_wrap() {
+        let mut fake = FakeProc::new(&[1, 2, 50, 100, 200]);
+        let mut sim = ListSim::new(true);
+        // First tick: everything, calibrate (one listing, one probe).
+        let (r, seen) = sim.tick(&mut fake, 0, Some(200));
+        assert_eq!(r, Listed::Full);
+        assert_eq!(pids_of(&seen), [1, 2, 50, 100, 200]);
+        assert!(reused_of(&seen).is_empty());
+        assert_eq!(sim.listing.seek, PidSeek::Offset(258));
+        assert_eq!(fake.calls, 2);
+        // No new pid: nothing is listed.
+        assert_eq!(sim.tick(&mut fake, 1, Some(200)), (Listed::Skipped, vec![]));
+        assert_eq!(fake.calls, 2);
+        // A fork (201) and a thread (202, not a tgid): only the pids from 201 are listed.
+        fake.pids.insert(201);
+        let (r, seen) = sim.tick(&mut fake, 2, Some(202));
+        assert_eq!((r, pids_of(&seen)), (Listed::Partial, vec![201]));
+        assert_eq!(reused_of(&seen), [201]);
+        // An exit is not listed; the pid stays known until the next full listing.
+        fake.pids.remove(&100);
+        assert_eq!(sim.tick(&mut fake, 3, Some(202)).0, Listed::Skipped);
+        assert!(sim.known.contains(&100));
+        // A process found between reading the last pid and listing is listed once more,
+        // and checked as possibly reused then.
+        fake.pids.insert(203);
+        fake.pids.insert(204);
+        let (_, seen) = sim.tick(&mut fake, 4, Some(203));
+        assert_eq!(pids_of(&seen), [203, 204]);
+        assert_eq!(reused_of(&seen), [203]);
+        fake.pids.insert(205);
+        let (_, seen) = sim.tick(&mut fake, 5, Some(205));
+        assert_eq!(pids_of(&seen), [204, 205]);
+        assert_eq!(reused_of(&seen), [204, 205]);
+        // The pid counter wraps: 100 is handed out again (another process) and 120 is new.
+        fake.pids.insert(100);
+        fake.pids.insert(120);
+        let (r, seen) = sim.tick(&mut fake, 6, Some(120));
+        assert_eq!(r, Listed::Full);
+        assert_eq!(
+            pids_of(&seen),
+            [1, 2, 50, 100, 120, 200, 201, 203, 204, 205]
+        );
+        // Every listed pid up to the new last pid may be another process now.
+        assert_eq!(reused_of(&seen), [1, 2, 50, 100, 120]);
+        // After the wrap, the pids from 121 are listed: the old high pids come along.
+        fake.pids.insert(121);
+        let (r, seen) = sim.tick(&mut fake, 7, Some(121));
+        assert_eq!(r, Listed::Partial);
+        assert_eq!(pids_of(&seen), [121, 200, 201, 203, 204, 205]);
+        assert_eq!(reused_of(&seen), [121]);
+        // An exit is dropped by the full listing every TRACK_FULL_RELIST, even with no new pid.
+        fake.pids.remove(&201);
+        assert_eq!(sim.tick(&mut fake, 20, Some(121)).0, Listed::Skipped);
+        assert!(sim.known.contains(&201));
+        let (r, seen) = sim.tick(&mut fake, 21, Some(121));
+        assert_eq!(r, Listed::Full);
+        assert!(reused_of(&seen).is_empty());
+        assert!(!sim.known.contains(&201));
+        assert_eq!(sim.tick(&mut fake, 22, Some(121)).0, Listed::Skipped);
+        // The calibration is checked again by each full listing.
+        assert_eq!(sim.listing.seek, PidSeek::Offset(258));
+    }
+
+    #[test]
+    fn test_pid_listing_unknown_last_pid_lists_all() {
+        let mut fake = FakeProc::new(&[1, 2, 50, 100]);
+        let mut sim = ListSim::new(true);
+        assert_eq!(sim.tick(&mut fake, 0, None).0, Listed::Full);
+        assert_eq!(sim.listing.cursor, None);
+        let (r, seen) = sim.tick(&mut fake, 1, Some(100));
+        assert_eq!(r, Listed::Full);
+        assert!(reused_of(&seen).is_empty());
+        assert_eq!(sim.tick(&mut fake, 2, Some(100)).0, Listed::Skipped);
+        // The last pid cannot be read: list all, any known pid may be reused.
+        let (r, seen) = sim.tick(&mut fake, 3, None);
+        assert_eq!(r, Listed::Full);
+        assert_eq!(reused_of(&seen), [1, 2, 50, 100]);
+        // Another pid namespace in /proc: always list all.
+        let mut sim = ListSim::new(false);
+        for t in 0..3 {
+            assert_eq!(sim.tick(&mut fake, t, Some(100)).0, Listed::Full);
+        }
+    }
+
+    #[test]
+    fn test_pid_listing_falls_back_to_full_listings() {
+        // A seek that the directory ignores: the probe fails, so the seek is never used.
+        let mut fake = FakeProc::new(&[1, 2, 50, 100]);
+        fake.honour_seek = false;
+        let mut sim = ListSim::new(true);
+        assert_eq!(sim.tick(&mut fake, 0, Some(100)).0, Listed::Full);
+        assert_eq!(sim.listing.seek, PidSeek::Unknown);
+        fake.pids.insert(101);
+        let (r, seen) = sim.tick(&mut fake, 1, Some(101));
+        assert_eq!((r, pids_of(&seen).len()), (Listed::Full, 5));
+        // The last-pid gate still skips.
+        assert_eq!(sim.tick(&mut fake, 2, Some(101)).0, Listed::Skipped);
+
+        // Calibrated, then a listing from a pid that does not follow the encoding: it is
+        // replaced by a full listing in the same tick and the seek is not used again.
+        let mut fake = FakeProc::new(&[1, 2, 50, 100]);
+        let mut sim = ListSim::new(true);
+        sim.tick(&mut fake, 0, Some(100));
+        assert_eq!(sim.listing.seek, PidSeek::Offset(258));
+        fake.honour_seek = false;
+        fake.pids.insert(101);
+        let (r, seen) = sim.tick(&mut fake, 1, Some(101));
+        assert_eq!(r, Listed::Full);
+        assert_eq!(pids_of(&seen), [1, 2, 50, 100, 101]);
+        assert_eq!(sim.listing.seek, PidSeek::Disabled);
+        fake.honour_seek = true;
+        fake.pids.insert(102);
+        assert_eq!(sim.tick(&mut fake, 2, Some(102)).0, Listed::Full);
+
+        // A full listing with another encoding disables the seek.
+        let mut fake = FakeProc::new(&[1, 2, 50, 100]);
+        let mut sim = ListSim::new(true);
+        sim.tick(&mut fake, 0, Some(100));
+        fake.offset = 300;
+        sim.tick(&mut fake, 20, Some(100));
+        assert_eq!(sim.listing.seek, PidSeek::Disabled);
+        // Positions that are not pid + constant: never calibrated.
+        let mut fake = FakeProc::new(&[1, 2, 50, 100]);
+        fake.index_positions = true;
+        let mut sim = ListSim::new(true);
+        sim.tick(&mut fake, 0, Some(100));
+        assert_eq!(sim.listing.seek, PidSeek::Disabled);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_pid_listing_on_live_proc() {
+        use std::os::unix::io::AsRawFd;
+        assert!(proc_is_own_pid_ns());
+        let proc_dir = fs::File::open("/proc").unwrap();
+        let mut buf = vec![0u8; 32 * 1024];
+        let mut dir = ProcDirEntries {
+            fd: proc_dir.as_raw_fd(),
+            buf: &mut buf,
+        };
+        let mut listing = PidListing::new(true);
+        let t0 = Instant::now();
+        let mut seen = Vec::new();
+        let last = crate::proc_scan::read_last_pid();
+        assert!(last.is_some());
+        let r = listing.list(last, t0, &mut dir, |pid, _| seen.push(pid));
+        assert_eq!(r, Listed::Full);
+        assert!(seen.contains(&std::process::id()));
+        assert!(
+            matches!(listing.seek, PidSeek::Offset(_)),
+            "{:?}",
+            listing.seek
+        );
+
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .expect("spawn sleep");
+        let mut seen = Vec::new();
+        let last = crate::proc_scan::read_last_pid();
+        let r = listing.list(last, t0 + Duration::from_secs(1), &mut dir, |pid, _| {
+            seen.push(pid)
+        });
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(r, Listed::Partial);
+        assert!(
+            seen.contains(&child.id()),
+            "{} not in {:?}",
+            child.id(),
+            seen
+        );
+        assert!(seen.windows(2).all(|w| w[0] < w[1]));
+        assert!(matches!(listing.seek, PidSeek::Offset(_)));
     }
 
     #[cfg(target_os = "linux")]
