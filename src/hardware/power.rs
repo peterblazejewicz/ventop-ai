@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{read_cached_u32, resolve_sysfs_path};
+use edgetop_core::prof;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -316,13 +317,15 @@ struct FanCacheState {
     last_full_scan: std::time::Instant,
 }
 
+/// Each hwmon attribute read is one I2C transaction: the EMC2305 is on a GPIO bit-banged bus
+/// (about 0.6-0.7 ms of busy CPU per read), the INA232 on a GENI I2C controller.
 fn read_fan_channel(input_path: &str, fault_path: &str) -> Option<u32> {
-    let rpm = read_cached_u32(input_path)?;
+    let rpm = prof::time("power.fan_input", || read_cached_u32(input_path))?;
     if rpm > MAX_SANE_FAN_RPM {
         return None;
     }
     if rpm > 0 {
-        if let Some(fault) = read_cached_u32(fault_path) {
+        if let Some(fault) = prof::time("power.fan_fault", || read_cached_u32(fault_path)) {
             if fault != 0 {
                 return None;
             }
@@ -350,7 +353,7 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
     }
 
     static HWMON_PLAN: std::sync::OnceLock<StaticHwmonPlan> = std::sync::OnceLock::new();
-    let plan = HWMON_PLAN.get_or_init(discover_static_hwmon_plan);
+    let plan = HWMON_PLAN.get_or_init(|| prof::time("power.plan", discover_static_hwmon_plan));
 
     static FAN_CACHE: std::sync::Mutex<Option<FanCacheState>> = std::sync::Mutex::new(None);
     const FAN_TTL_MS: u128 = 3000;
@@ -379,7 +382,8 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
                     if let Some((ref inp, ref flt)) =
                         plan.fan_candidates[cand_idx].channels.get(ch_idx)
                     {
-                        if let Some(rpm) = read_fan_channel(inp, flt).filter(|&r| r > 0) {
+                        let fast = prof::time("power.fan_fast", || read_fan_channel(inp, flt));
+                        if let Some(rpm) = fast.filter(|&r| r > 0) {
                             let dev = Some(plan.fan_candidates[cand_idx].device_name.clone());
                             let last_full = state.last_full_scan;
                             *fguard = Some(FanCacheState {
@@ -418,7 +422,7 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
         }
         let mut dev_uw: Option<u32> = None;
         for p in &cand.power_inputs {
-            if let Some(uw) = read_cached_u32(p) {
+            if let Some(uw) = prof::time("power.ina_power", || read_cached_u32(p)) {
                 dev_uw = Some(dev_uw.map_or(uw, |prev| prev.max(uw)));
             }
         }
@@ -433,13 +437,13 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
                 result.power_device = Some(cand.device_name.clone());
                 let mut best_mv: Option<u32> = None;
                 for v in &cand.volt_inputs {
-                    if let Some(mv) = read_cached_u32(v) {
+                    if let Some(mv) = prof::time("power.ina_volt", || read_cached_u32(v)) {
                         best_mv = Some(best_mv.map_or(mv, |prev| prev.max(mv)));
                     }
                 }
                 let mut best_ma: Option<u32> = None;
                 for c in &cand.curr_inputs {
-                    if let Some(ma) = read_cached_u32(c) {
+                    if let Some(ma) = prof::time("power.ina_curr", || read_cached_u32(c)) {
                         best_ma = Some(best_ma.map_or(ma, |prev| prev.max(ma)));
                     }
                 }
@@ -467,6 +471,7 @@ fn scan_all_fan_channels_and_cache(
     fguard: &mut Option<FanCacheState>,
     now: std::time::Instant,
 ) -> (Option<u32>, Option<String>) {
+    let _section = prof::section("power.fan_scan");
     let mut best_prio = 0u8;
     let mut best_rpm: Option<u32> = None;
     let mut best_dev: Option<String> = None;
