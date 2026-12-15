@@ -1,0 +1,235 @@
+0.00.009.156 I srv  llama_server: initializing ...
+0.00.009.189 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.009.952 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.012.188 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.596.401 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.662.852 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.053.587 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.549.561 I cmn          init: llama threadpool init, n_threads = 4
+0.01.583.717 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.594.745 I srv  llama_server: model loaded
+0.01.594.765 I srv  llama_server: listening on http://127.0.0.1:18080
+0.16.867.045 I srv    operator(): operator(): cleaning up before exit...
+0.00.025.058 I srv  llama_server: initializing ...
+0.00.025.148 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.027.290 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.031.685 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.624.374 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.691.544 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.083.167 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.613.963 I cmn          init: llama threadpool init, n_threads = 4
+0.01.646.893 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.657.226 I srv  llama_server: model loaded
+0.01.657.248 I srv  llama_server: listening on http://127.0.0.1:18080
+Received second interrupt, terminating immediately.
+0.00.009.275 I srv  llama_server: initializing ...
+0.00.009.308 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.010.151 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.012.206 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.597.055 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.663.836 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.054.686 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.583.356 I cmn          init: llama threadpool init, n_threads = 4
+0.01.617.277 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.627.578 I srv  llama_server: model loaded
+0.01.627.599 I srv  llama_server: listening on http://127.0.0.1:18080
+0.16.047.550 I srv    operator(): operator(): cleaning up before exit...
+0.00.008.021 I srv  llama_server: initializing ...
+0.00.008.050 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.008.872 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.011.159 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.595.161 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.661.600 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.054.523 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.562.375 I cmn          init: llama threadpool init, n_threads = 4
+0.01.596.229 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.608.308 I srv  llama_server: model loaded
+0.01.608.328 I srv  llama_server: listening on http://127.0.0.1:18080
+0.16.801.547 I srv    operator(): operator(): cleaning up before exit...
+0.00.015.345 I srv  llama_server: initializing ...
+0.00.015.369 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.015.943 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.017.974 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.604.199 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.673.545 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.064.852 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.579.668 I cmn          init: llama threadpool init, n_threads = 4
+0.01.611.442 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.622.187 I srv  llama_server: model loaded
+0.01.622.204 I srv  llama_server: listening on http://127.0.0.1:18080
+0.14.996.227 I srv    operator(): operator(): cleaning up before exit...
+0.00.015.098 I srv  llama_server: initializing ...
+0.00.015.170 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.016.403 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.019.336 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.619.471 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.688.905 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.077.161 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.603.046 I cmn          init: llama threadpool init, n_threads = 4
+0.01.633.238 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.643.653 I srv  llama_server: model loaded
+0.01.643.673 I srv  llama_server: listening on http://127.0.0.1:18080
+Received second interrupt, terminating immediately.
+0.00.014.831 I srv  llama_server: initializing ...
+0.00.014.874 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.016.159 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.018.838 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.623.543 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.689.308 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.080.559 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.604.049 I cmn          init: llama threadpool init, n_threads = 4
+0.01.636.073 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.647.399 I srv  llama_server: model loaded
+0.01.647.421 I srv  llama_server: listening on http://127.0.0.1:18080
+0.16.679.890 I srv    operator(): operator(): cleaning up before exit...
+0.00.009.309 I srv  llama_server: initializing ...
+0.00.009.338 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.010.058 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.012.300 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.601.650 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.669.383 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.069.484 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.601.677 I cmn          init: llama threadpool init, n_threads = 4
+0.01.634.838 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.645.493 I srv  llama_server: model loaded
+0.01.645.512 I srv  llama_server: listening on http://127.0.0.1:18080
+0.17.068.082 I srv    operator(): operator(): cleaning up before exit...
+0.00.008.839 I srv  llama_server: initializing ...
+0.00.008.872 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.009.640 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.011.952 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.605.560 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.673.802 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.063.742 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.576.676 I cmn          init: llama threadpool init, n_threads = 4
+0.01.608.671 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.618.960 I srv  llama_server: model loaded
+0.01.618.980 I srv  llama_server: listening on http://127.0.0.1:18080
+0.16.065.833 I srv    operator(): operator(): cleaning up before exit...
+0.00.026.627 I srv  llama_server: initializing ...
+0.00.026.724 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.029.815 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.032.555 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.633.817 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.700.701 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.092.725 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.615.417 I cmn          init: llama threadpool init, n_threads = 4
+0.01.648.098 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.01.658.834 I srv  llama_server: model loaded
+0.01.658.850 I srv  llama_server: listening on http://127.0.0.1:18080
+Received second interrupt, terminating immediately.
+0.00.036.315 I srv  llama_server: initializing ...
+0.00.036.417 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.039.990 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.045.725 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.661.431 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.728.118 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.122.082 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.645.264 I cmn          init: llama threadpool init, n_threads = 4
+0.01.657.365 E ggml-hex: HTP0 buffer mapping failed : domain_id 3 size 285024256 fd 5 error 0x00000001
+[New LWP 82411]
+[New LWP 82410]
+[New LWP 82409]
+[New LWP 82293]
+[New LWP 82292]
+[New LWP 82289]
+[New LWP 82288]
+[New LWP 82287]
+[New LWP 82286]
+[New LWP 82285]
+[New LWP 82284]
+[New LWP 82283]
+[New LWP 82282]
+[New LWP 82281]
+[New LWP 82280]
+[New LWP 82279]
+[New LWP 82278]
+[New LWP 82277]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x0000ffffa04f7974 in __GI___wait4 (pid=82412, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x0000ffffa04f7974 in __GI___wait4 (pid=82412, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x0000ffffa09701f0 in ggml_print_backtrace () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#2  0x0000ffffa0985fc8 in ggml_uncaught_exception() () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#3  0x0000ffffa077a570 in ?? () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#4  0x0000ffffa0770e04 in std::terminate() () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#5  0x0000ffffa077a908 in __cxa_throw () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#6  0x0000ffffa0a4df28 in ggml_hexagon_shared_buffer::mmap(bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#7  0x0000ffffa0a5fd64 in ggml_hexagon_session::enqueue_op(htp_opnode const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#8  0x0000ffffa0a6f0b8 in ggml_backend_hexagon_graph_compute(ggml_backend*, ggml_cgraph*) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#9  0x0000ffffa0991490 in ggml_backend_sched_graph_compute_async () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#10 0x0000ffffa0e01288 in llama_context::graph_compute(ggml_cgraph*, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#11 0x0000ffffa0e010b0 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#12 0x0000ffffa0e02868 in llama_context::decode(llama_batch_ext const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#13 0x0000ffffa12fb184 in common_init_from_params(common_params&, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-common.so.0
+#14 0x0000ffffa164b008 in server_context_impl::load_model(common_params&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#15 0x0000ffffa15d9624 in llama_server(common_params&, int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#16 0x0000ffffa15d1c24 in llama_server(int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#17 0x0000ffffa04484c4 in __libc_start_call_main (main=main@entry=0xaaaae4c508a8 <main>, argc=argc@entry=17, argv=argv@entry=0xfffff7cb64d8) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#18 0x0000ffffa0448598 in __libc_start_main_impl (main=0xaaaae4c508a8 <main>, argc=17, argv=0xfffff7cb64d8, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=<optimized out>) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#19 0x0000aaaae4c507b0 in _start ()
+[Inferior 1 (process 82206) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  ggml-hex: fastrpc_mmap failed (see log for details)
+0.00.025.449 I srv  llama_server: initializing ...
+0.00.025.528 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.028.001 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.032.675 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.623.629 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.691.312 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.084.112 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.621.549 I cmn          init: llama threadpool init, n_threads = 4
+0.01.633.763 E ggml-hex: HTP0 buffer mapping failed : domain_id 3 size 285024256 fd 20 error 0x00000001
+[New LWP 82461]
+[New LWP 82460]
+[New LWP 82459]
+[New LWP 82458]
+[New LWP 82457]
+[New LWP 82454]
+[New LWP 82453]
+[New LWP 82451]
+[New LWP 82450]
+[New LWP 82449]
+[New LWP 82448]
+[New LWP 82447]
+[New LWP 82446]
+[New LWP 82445]
+[New LWP 82444]
+[New LWP 82443]
+[New LWP 82442]
+[New LWP 82441]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x0000ffffab9d7974 in __GI___wait4 (pid=82462, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x0000ffffab9d7974 in __GI___wait4 (pid=82462, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x0000ffffabe501f0 in ggml_print_backtrace () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#2  0x0000ffffabe65fc8 in ggml_uncaught_exception() () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#3  0x0000ffffabc5a570 in ?? () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#4  0x0000ffffabc50e04 in std::terminate() () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#5  0x0000ffffabc5a908 in __cxa_throw () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#6  0x0000ffffabf2df28 in ggml_hexagon_shared_buffer::mmap(bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#7  0x0000ffffabf3fd64 in ggml_hexagon_session::enqueue_op(htp_opnode const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#8  0x0000ffffabf4f0b8 in ggml_backend_hexagon_graph_compute(ggml_backend*, ggml_cgraph*) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#9  0x0000ffffabe71490 in ggml_backend_sched_graph_compute_async () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#10 0x0000ffffac2e1288 in llama_context::graph_compute(ggml_cgraph*, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#11 0x0000ffffac2e10b0 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#12 0x0000ffffac2e2868 in llama_context::decode(llama_batch_ext const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#13 0x0000ffffac7db184 in common_init_from_params(common_params&, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-common.so.0
+#14 0x0000ffffacb2b008 in server_context_impl::load_model(common_params&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#15 0x0000ffffacab9624 in llama_server(common_params&, int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#16 0x0000ffffacab1c24 in llama_server(int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#17 0x0000ffffab9284c4 in __libc_start_call_main (main=main@entry=0xaaaacd5a08a8 <main>, argc=argc@entry=17, argv=argv@entry=0xffffd8891078) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#18 0x0000ffffab928598 in __libc_start_main_impl (main=0xaaaacd5a08a8 <main>, argc=17, argv=0xffffd8891078, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=<optimized out>) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#19 0x0000aaaacd5a07b0 in _start ()
+[Inferior 1 (process 82439) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  ggml-hex: fastrpc_mmap failed (see log for details)
+timeout: the monitored command dumped core

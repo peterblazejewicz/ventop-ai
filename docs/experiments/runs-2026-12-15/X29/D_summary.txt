@@ -1,0 +1,48 @@
+npu n1: per launch, ms after launch (exec, open) and per build: first seen ms after launch [ticks after open]
+# 0 bash    d=0.3 pid 81472 exec 323 open 884 life 17460 | x25fix:   1900 [2] | x29:   2414 [2]
+# 1 timeout d=0.0 pid 81500 exec 27 open 616 life 17242 | x25fix:   4316 [4] | x29:    828 [1]
+# 2 bash    d=1.0 pid 81523 exec 1027 open 1571 life 17293 | x25fix:  15202 [14] | x29:   1716 [1]
+# 3 timeout d=0.3 pid 81564 exec 337 open 869 life 17442 | x25fix:   1552 [1] | x29:   1065 [1]
+# 4 bash    d=2.0 pid 81588 exec 2021 open 2582 life 17341 | x25fix:   5464 [3] | x29:   2978 [1]
+# 5 timeout d=1.0 pid 81801 exec 1036 open 1596 life 17216 | x25fix:   2107 [1] | x29:   2619 [2]
+# 6 bash    d=0.3 pid 81835 exec 338 open 902 life 17224 | x25fix:   1124 [1] | x29:   1640 [1]
+# 7 timeout d=0.0 pid 81864 exec 27 open 593 life 17311 | x25fix:   5045 [5] | x29:   1556 [1]
+# 8 bash    d=1.0 pid 82072 exec 1021 open 1585 life 17308 | x25fix:  16775 [16] | x29:   2289 [1]
+# 9 timeout d=0.3 pid 82101 exec 319 open 923 life 17135 | x25fix:  11837 [11] | x29:   2350 [2]
+#10 bash    d=2.0 pid 82206 exec 2022 open 2664 life 9092 | x25fix:   7642 [5] | x29:   3157 [1]
+#11 timeout d=1.0 pid 82439 exec 1024 open 1630 life 7046 | x25fix:   2313 [1] | x29:   2827 [2]
+x25fix: launches 12, seen 12, ticks after open: [1, 1, 1, 1, 2, 3, 4, 5, 5, 11, 14, 16], max 16, late (> 3 ticks) 6, not seen 0
+x29: launches 12, seen 12, ticks after open: [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2], max 2, late (> 3 ticks) 0, not seen 0
+
+drm d1: per launch, ms after launch (exec, open) and per build: first seen ms after launch [ticks after open]
+# 0 py      d=0.5 pid 83113 exec 3 open 567 life 17038 | x25fix:   1510 [1] | x29:    999 [1]
+# 1 py      d=1.0 pid 83114 exec 5 open 1073 life 17151 | x25fix:   1741 [1] | x29:   2231 [2]
+# 2 py      d=1.5 pid 83116 exec 4 open 1572 life 17050 | x25fix:   1633 [1] | x29:   4123 [3]
+# 3 py      d=2.5 pid 83309 exec 4 open 2584 life 17064 | x25fix:  15320 [13] | x29:   3810 [2]
+# 4 py      d=0.5 pid 83311 exec 4 open 553 life 17039 | x25fix:   2477 [2] | x29:   2967 [3]
+# 5 py      d=1.0 pid 83508 exec 4 open 1059 life 17148 | x25fix:   1924 [1] | x29:   3414 [3]
+# 6 py      d=1.5 pid 83509 exec 5 open 1566 life 17108 | x25fix:   2550 [1] | x29:   2040 [1]
+# 7 py      d=2.5 pid 83510 exec 5 open 2540 life 17070 | x25fix:   3868 [2] | x29:   5358 [3]
+x25fix: launches 8, seen 8, ticks after open: [1, 1, 1, 1, 1, 2, 2, 13], max 13, late (> 3 ticks) 1, not seen 0
+x29: launches 8, seen 8, ticks after open: [1, 1, 2, 2, 3, 3, 3, 3], max 3, late (> 3 ticks) 0, not seen 0
+
+npu n2: per launch, ms after launch (exec, open) and per build: first seen ms after launch [ticks after open]
+# 0 timeout d=0.0 pid 83989 exec 24 open 583 life 5998 | x25fix:   1130 [1] | x29:   1617 [2]
+# 1 bash    d=1.0 pid 84039 exec 1020 open 1648 life 7277 | x25fix: not seen | x29:   2718 [2]
+# 2 timeout d=0.3 pid 84156 exec 338 open 932 life 6345 | x25fix:   1491 [1] | x29:   1977 [2]
+# 3 bash    d=2.0 pid 84523 exec 2022 open 2579 life 7992 | x25fix: not seen | x29:   2590 [1]
+# 4 timeout d=0.0 pid 84573 exec 25 open 624 life 6247 | x25fix:   1027 [1] | x29:   1517 [1]
+# 5 bash    d=0.3 pid 84621 exec 336 open 899 life 6717 | x25fix:   3604 [3] | x29:   2090 [2]
+x25fix: launches 6, seen 4, ticks after open: [1, 1, 1, 3], max 3, late (> 3 ticks) 0, not seen 2
+x29: launches 6, seen 6, ticks after open: [1, 1, 2, 2, 2, 2], max 2, late (> 3 ticks) 0, not seen 0
+
+drm d2: per launch, ms after launch (exec, open) and per build: first seen ms after launch [ticks after open]
+# 0 py      d=2.0 pid 85072 exec 3 open 2062 life 17126 | x25fix:   6564 [5] | x29:   2078 [1]
+# 1 py      d=2.5 pid 85074 exec 5 open 2565 life 17035 | x25fix:  16291 [14] | x29:   4806 [3]
+# 2 py      d=1.5 pid 85075 exec 5 open 1563 life 17027 | x25fix:   1738 [1] | x29:   3252 [2]
+# 3 py      d=2.0 pid 85276 exec 4 open 2064 life 17130 | x25fix:  17078 [16] | x29:   2592 [1]
+# 4 py      d=2.5 pid 85278 exec 4 open 2576 life 17030 | x25fix:  10490 [8] | x29:   3005 [1]
+# 5 py      d=1.0 pid 85472 exec 4 open 1073 life 17139 | x25fix:   1276 [1] | x29:   1792 [1]
+x25fix: launches 6, seen 6, ticks after open: [1, 1, 5, 8, 14, 16], max 16, late (> 3 ticks) 4, not seen 0
+x29: launches 6, seen 6, ticks after open: [1, 1, 1, 1, 2, 3], max 3, late (> 3 ticks) 0, not seen 0
+

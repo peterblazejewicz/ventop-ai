@@ -1,0 +1,345 @@
+0.00.010.375 I srv  llama_server: initializing ...
+0.00.010.406 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.011.132 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.013.388 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.602.019 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.668.501 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.059.006 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.592.768 I cmn          init: llama threadpool init, n_threads = 4
+0.01.605.151 E ggml-hex: HTP0 buffer mapping failed : domain_id 3 size 285024256 fd 5 error 0x00000001
+[New LWP 84012]
+[New LWP 84011]
+[New LWP 84010]
+[New LWP 84008]
+[New LWP 84007]
+[New LWP 84004]
+[New LWP 84003]
+[New LWP 84001]
+[New LWP 84000]
+[New LWP 83999]
+[New LWP 83998]
+[New LWP 83997]
+[New LWP 83996]
+[New LWP 83995]
+[New LWP 83994]
+[New LWP 83993]
+[New LWP 83992]
+[New LWP 83991]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x0000ffffaf767974 in __GI___wait4 (pid=84013, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x0000ffffaf767974 in __GI___wait4 (pid=84013, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x0000ffffafbe01f0 in ggml_print_backtrace () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#2  0x0000ffffafbf5fc8 in ggml_uncaught_exception() () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#3  0x0000ffffaf9ea570 in ?? () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#4  0x0000ffffaf9e0e04 in std::terminate() () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#5  0x0000ffffaf9ea908 in __cxa_throw () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#6  0x0000ffffafcbdf28 in ggml_hexagon_shared_buffer::mmap(bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#7  0x0000ffffafccfd64 in ggml_hexagon_session::enqueue_op(htp_opnode const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#8  0x0000ffffafcdf0b8 in ggml_backend_hexagon_graph_compute(ggml_backend*, ggml_cgraph*) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#9  0x0000ffffafc01490 in ggml_backend_sched_graph_compute_async () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#10 0x0000ffffb0071288 in llama_context::graph_compute(ggml_cgraph*, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#11 0x0000ffffb00710b0 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#12 0x0000ffffb0072868 in llama_context::decode(llama_batch_ext const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#13 0x0000ffffb056b184 in common_init_from_params(common_params&, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-common.so.0
+#14 0x0000ffffb08bb008 in server_context_impl::load_model(common_params&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#15 0x0000ffffb0849624 in llama_server(common_params&, int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#16 0x0000ffffb0841c24 in llama_server(int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#17 0x0000ffffaf6b84c4 in __libc_start_call_main (main=main@entry=0xaaaadcee08a8 <main>, argc=argc@entry=17, argv=argv@entry=0xffffef8162c8) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#18 0x0000ffffaf6b8598 in __libc_start_main_impl (main=0xaaaadcee08a8 <main>, argc=17, argv=0xffffef8162c8, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=<optimized out>) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#19 0x0000aaaadcee07b0 in _start ()
+[Inferior 1 (process 83989) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  ggml-hex: fastrpc_mmap failed (see log for details)
+timeout: the monitored command dumped core
+0.00.035.629 I srv  llama_server: initializing ...
+0.00.035.733 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.038.810 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.043.714 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.657.368 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.723.583 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.111.880 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.645.899 I cmn          init: llama threadpool init, n_threads = 4
+0.01.658.098 E ggml-hex: HTP0 buffer mapping failed : domain_id 3 size 285024256 fd 20 error 0x00000001
+[New LWP 84062]
+[New LWP 84061]
+[New LWP 84060]
+[New LWP 84059]
+[New LWP 84058]
+[New LWP 84055]
+[New LWP 84054]
+[New LWP 84053]
+[New LWP 84052]
+[New LWP 84051]
+[New LWP 84050]
+[New LWP 84049]
+[New LWP 84048]
+[New LWP 84047]
+[New LWP 84046]
+[New LWP 84045]
+[New LWP 84044]
+[New LWP 84043]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x0000ffffa5717974 in __GI___wait4 (pid=84063, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x0000ffffa5717974 in __GI___wait4 (pid=84063, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x0000ffffa5b901f0 in ggml_print_backtrace () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#2  0x0000ffffa5ba5fc8 in ggml_uncaught_exception() () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#3  0x0000ffffa599a570 in ?? () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#4  0x0000ffffa5990e04 in std::terminate() () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#5  0x0000ffffa599a908 in __cxa_throw () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#6  0x0000ffffa5c6df28 in ggml_hexagon_shared_buffer::mmap(bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#7  0x0000ffffa5c7fd64 in ggml_hexagon_session::enqueue_op(htp_opnode const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#8  0x0000ffffa5c8f0b8 in ggml_backend_hexagon_graph_compute(ggml_backend*, ggml_cgraph*) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#9  0x0000ffffa5bb1490 in ggml_backend_sched_graph_compute_async () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#10 0x0000ffffa6021288 in llama_context::graph_compute(ggml_cgraph*, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#11 0x0000ffffa60210b0 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#12 0x0000ffffa6022868 in llama_context::decode(llama_batch_ext const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#13 0x0000ffffa651b184 in common_init_from_params(common_params&, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-common.so.0
+#14 0x0000ffffa686b008 in server_context_impl::load_model(common_params&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#15 0x0000ffffa67f9624 in llama_server(common_params&, int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#16 0x0000ffffa67f1c24 in llama_server(int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#17 0x0000ffffa56684c4 in __libc_start_call_main (main=main@entry=0xaaaad9a508a8 <main>, argc=argc@entry=17, argv=argv@entry=0xfffffd831d68) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#18 0x0000ffffa5668598 in __libc_start_main_impl (main=0xaaaad9a508a8 <main>, argc=17, argv=0xfffffd831d68, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=<optimized out>) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#19 0x0000aaaad9a507b0 in _start ()
+[Inferior 1 (process 84039) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  ggml-hex: fastrpc_mmap failed (see log for details)
+0.00.025.373 I srv  llama_server: initializing ...
+0.00.025.469 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.027.792 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.032.319 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.628.905 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.698.572 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.089.747 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.625.855 I cmn          init: llama threadpool init, n_threads = 4
+0.01.637.963 E ggml-hex: HTP0 buffer mapping failed : domain_id 3 size 285024256 fd 5 error 0x00000001
+[New LWP 84305]
+[New LWP 84304]
+[New LWP 84303]
+[New LWP 84266]
+[New LWP 84265]
+[New LWP 84257]
+[New LWP 84256]
+[New LWP 84168]
+[New LWP 84167]
+[New LWP 84166]
+[New LWP 84165]
+[New LWP 84164]
+[New LWP 84163]
+[New LWP 84162]
+[New LWP 84161]
+[New LWP 84160]
+[New LWP 84159]
+[New LWP 84158]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x0000ffff91a17974 in __GI___wait4 (pid=84306, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x0000ffff91a17974 in __GI___wait4 (pid=84306, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x0000ffff91e901f0 in ggml_print_backtrace () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#2  0x0000ffff91ea5fc8 in ggml_uncaught_exception() () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#3  0x0000ffff91c9a570 in ?? () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#4  0x0000ffff91c90e04 in std::terminate() () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#5  0x0000ffff91c9a908 in __cxa_throw () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#6  0x0000ffff91f6df28 in ggml_hexagon_shared_buffer::mmap(bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#7  0x0000ffff91f7fd64 in ggml_hexagon_session::enqueue_op(htp_opnode const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#8  0x0000ffff91f8f0b8 in ggml_backend_hexagon_graph_compute(ggml_backend*, ggml_cgraph*) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#9  0x0000ffff91eb1490 in ggml_backend_sched_graph_compute_async () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#10 0x0000ffff92321288 in llama_context::graph_compute(ggml_cgraph*, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#11 0x0000ffff923210b0 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#12 0x0000ffff92322868 in llama_context::decode(llama_batch_ext const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#13 0x0000ffff9281b184 in common_init_from_params(common_params&, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-common.so.0
+#14 0x0000ffff92b6b008 in server_context_impl::load_model(common_params&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#15 0x0000ffff92af9624 in llama_server(common_params&, int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#16 0x0000ffff92af1c24 in llama_server(int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#17 0x0000ffff919684c4 in __libc_start_call_main (main=main@entry=0xaaaae74d08a8 <main>, argc=argc@entry=17, argv=argv@entry=0xfffff0cdb3f8) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#18 0x0000ffff91968598 in __libc_start_main_impl (main=0xaaaae74d08a8 <main>, argc=17, argv=0xfffff0cdb3f8, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=<optimized out>) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#19 0x0000aaaae74d07b0 in _start ()
+[Inferior 1 (process 84156) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  ggml-hex: fastrpc_mmap failed (see log for details)
+timeout: the monitored command dumped core
+0.00.009.333 I srv  llama_server: initializing ...
+0.00.009.362 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.010.049 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.012.072 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.611.434 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.678.206 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.070.243 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.602.923 I cmn          init: llama threadpool init, n_threads = 4
+0.01.615.297 E ggml-hex: HTP0 buffer mapping failed : domain_id 3 size 285024256 fd 20 error 0x00000001
+[New LWP 84545]
+[New LWP 84544]
+[New LWP 84543]
+[New LWP 84542]
+[New LWP 84541]
+[New LWP 84538]
+[New LWP 84537]
+[New LWP 84536]
+[New LWP 84535]
+[New LWP 84534]
+[New LWP 84533]
+[New LWP 84532]
+[New LWP 84531]
+[New LWP 84530]
+[New LWP 84529]
+[New LWP 84528]
+[New LWP 84527]
+[New LWP 84526]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x0000ffff837d7974 in __GI___wait4 (pid=84546, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x0000ffff837d7974 in __GI___wait4 (pid=84546, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x0000ffff83c501f0 in ggml_print_backtrace () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#2  0x0000ffff83c65fc8 in ggml_uncaught_exception() () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#3  0x0000ffff83a5a570 in ?? () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#4  0x0000ffff83a50e04 in std::terminate() () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#5  0x0000ffff83a5a908 in __cxa_throw () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#6  0x0000ffff83d2df28 in ggml_hexagon_shared_buffer::mmap(bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#7  0x0000ffff83d3fd64 in ggml_hexagon_session::enqueue_op(htp_opnode const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#8  0x0000ffff83d4f0b8 in ggml_backend_hexagon_graph_compute(ggml_backend*, ggml_cgraph*) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#9  0x0000ffff83c71490 in ggml_backend_sched_graph_compute_async () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#10 0x0000ffff840e1288 in llama_context::graph_compute(ggml_cgraph*, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#11 0x0000ffff840e10b0 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#12 0x0000ffff840e2868 in llama_context::decode(llama_batch_ext const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#13 0x0000ffff845db184 in common_init_from_params(common_params&, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-common.so.0
+#14 0x0000ffff8492b008 in server_context_impl::load_model(common_params&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#15 0x0000ffff848b9624 in llama_server(common_params&, int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#16 0x0000ffff848b1c24 in llama_server(int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#17 0x0000ffff837284c4 in __libc_start_call_main (main=main@entry=0xaaaaabe108a8 <main>, argc=argc@entry=17, argv=argv@entry=0xffffc96e4a88) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#18 0x0000ffff83728598 in __libc_start_main_impl (main=0xaaaaabe108a8 <main>, argc=17, argv=0xffffc96e4a88, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=<optimized out>) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#19 0x0000aaaaabe107b0 in _start ()
+[Inferior 1 (process 84523) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  ggml-hex: fastrpc_mmap failed (see log for details)
+0.00.025.840 I srv  llama_server: initializing ...
+0.00.025.925 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.028.198 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.032.090 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.621.433 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.686.924 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.077.156 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.608.575 I cmn          init: llama threadpool init, n_threads = 4
+0.01.621.086 E ggml-hex: HTP0 buffer mapping failed : domain_id 3 size 285024256 fd 5 error 0x00000001
+[New LWP 84594]
+[New LWP 84593]
+[New LWP 84592]
+[New LWP 84591]
+[New LWP 84590]
+[New LWP 84587]
+[New LWP 84586]
+[New LWP 84585]
+[New LWP 84584]
+[New LWP 84583]
+[New LWP 84582]
+[New LWP 84581]
+[New LWP 84580]
+[New LWP 84579]
+[New LWP 84578]
+[New LWP 84577]
+[New LWP 84576]
+[New LWP 84575]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x0000ffff88e07974 in __GI___wait4 (pid=84595, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x0000ffff88e07974 in __GI___wait4 (pid=84595, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x0000ffff892801f0 in ggml_print_backtrace () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#2  0x0000ffff89295fc8 in ggml_uncaught_exception() () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#3  0x0000ffff8908a570 in ?? () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#4  0x0000ffff89080e04 in std::terminate() () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#5  0x0000ffff8908a908 in __cxa_throw () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#6  0x0000ffff8935df28 in ggml_hexagon_shared_buffer::mmap(bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#7  0x0000ffff8936fd64 in ggml_hexagon_session::enqueue_op(htp_opnode const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#8  0x0000ffff8937f0b8 in ggml_backend_hexagon_graph_compute(ggml_backend*, ggml_cgraph*) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#9  0x0000ffff892a1490 in ggml_backend_sched_graph_compute_async () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#10 0x0000ffff89711288 in llama_context::graph_compute(ggml_cgraph*, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#11 0x0000ffff897110b0 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#12 0x0000ffff89712868 in llama_context::decode(llama_batch_ext const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#13 0x0000ffff89c0b184 in common_init_from_params(common_params&, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-common.so.0
+#14 0x0000ffff89f5b008 in server_context_impl::load_model(common_params&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#15 0x0000ffff89ee9624 in llama_server(common_params&, int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#16 0x0000ffff89ee1c24 in llama_server(int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#17 0x0000ffff88d584c4 in __libc_start_call_main (main=main@entry=0xaaaad1ea08a8 <main>, argc=argc@entry=17, argv=argv@entry=0xffffe36a0aa8) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#18 0x0000ffff88d58598 in __libc_start_main_impl (main=0xaaaad1ea08a8 <main>, argc=17, argv=0xffffe36a0aa8, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=<optimized out>) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#19 0x0000aaaad1ea07b0 in _start ()
+[Inferior 1 (process 84573) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  ggml-hex: fastrpc_mmap failed (see log for details)
+timeout: the monitored command dumped core
+0.00.015.148 I srv  llama_server: initializing ...
+0.00.015.187 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.016.404 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.019.141 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.625.058 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.691.701 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.081.470 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.01.622.650 I cmn          init: llama threadpool init, n_threads = 4
+0.01.634.855 E ggml-hex: HTP0 buffer mapping failed : domain_id 3 size 285024256 fd 20 error 0x00000001
+[New LWP 84643]
+[New LWP 84642]
+[New LWP 84641]
+[New LWP 84640]
+[New LWP 84639]
+[New LWP 84636]
+[New LWP 84635]
+[New LWP 84634]
+[New LWP 84633]
+[New LWP 84632]
+[New LWP 84631]
+[New LWP 84630]
+[New LWP 84629]
+[New LWP 84628]
+[New LWP 84627]
+[New LWP 84626]
+[New LWP 84625]
+[New LWP 84624]
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/aarch64-linux-gnu/libthread_db.so.1".
+0x0000ffffad4d7974 in __GI___wait4 (pid=84644, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x0000ffffad4d7974 in __GI___wait4 (pid=84644, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x0000ffffad9501f0 in ggml_print_backtrace () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#2  0x0000ffffad965fc8 in ggml_uncaught_exception() () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#3  0x0000ffffad75a570 in ?? () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#4  0x0000ffffad750e04 in std::terminate() () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#5  0x0000ffffad75a908 in __cxa_throw () from /lib/aarch64-linux-gnu/libstdc++.so.6
+#6  0x0000ffffada2df28 in ggml_hexagon_shared_buffer::mmap(bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#7  0x0000ffffada3fd64 in ggml_hexagon_session::enqueue_op(htp_opnode const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#8  0x0000ffffada4f0b8 in ggml_backend_hexagon_graph_compute(ggml_backend*, ggml_cgraph*) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-hexagon.so.0
+#9  0x0000ffffad971490 in ggml_backend_sched_graph_compute_async () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libggml-base.so.0
+#10 0x0000ffffadde1288 in llama_context::graph_compute(ggml_cgraph*, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#11 0x0000ffffadde10b0 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#12 0x0000ffffadde2868 in llama_context::decode(llama_batch_ext const&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama.so.0
+#13 0x0000ffffae2db184 in common_init_from_params(common_params&, bool) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-common.so.0
+#14 0x0000ffffae62b008 in server_context_impl::load_model(common_params&) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#15 0x0000ffffae5b9624 in llama_server(common_params&, int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#16 0x0000ffffae5b1c24 in llama_server(int, char**) () from /home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/lib/libllama-server-impl.so
+#17 0x0000ffffad4284c4 in __libc_start_call_main (main=main@entry=0xaaaab3f808a8 <main>, argc=argc@entry=17, argv=argv@entry=0xffffe69941a8) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#18 0x0000ffffad428598 in __libc_start_main_impl (main=0xaaaab3f808a8 <main>, argc=17, argv=0xffffe69941a8, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=<optimized out>) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#19 0x0000aaaab3f807b0 in _start ()
+[Inferior 1 (process 84621) detached]
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  ggml-hex: fastrpc_mmap failed (see log for details)

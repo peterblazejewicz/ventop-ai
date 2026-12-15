@@ -1,0 +1,32 @@
+== cpu2: per run  section n / per-occurrence us / amortised us per tick
+r1 x25fix  ticks 59 proc CPU/tick mean 5767 median 4694 | npu.rescan 33/240/134 | gpu.rescan 21/2641/940 | proc_sweep 3/13142/668 | npu.rescan.pending 0/0/0 | gpu.rescan.pending 0/0/0 | npu.rescan.walk 5/1193/101 | gpu.rescan.walk 4/1206/82
+r1 x29     ticks 59 proc CPU/tick mean 6056 median 5034 | npu.rescan 30/284/144 | gpu.rescan 21/2608/928 | proc_sweep 3/12778/650 | npu.rescan.pending 4/66/4 | gpu.rescan.pending 2/24/1 | npu.rescan.walk 5/1313/111 | gpu.rescan.walk 3/1158/59
+r2 x25fix  ticks 59 proc CPU/tick mean 5917 median 5249 | npu.rescan 32/225/122 | gpu.rescan 20/2578/874 | proc_sweep 3/12985/660 | npu.rescan.pending 0/0/0 | gpu.rescan.pending 0/0/0 | npu.rescan.walk 4/1368/93 | gpu.rescan.walk 3/1102/56
+r2 x29     ticks 59 proc CPU/tick mean 6060 median 5249 | npu.rescan 30/178/91 | gpu.rescan 21/2619/932 | proc_sweep 3/14174/721 | npu.rescan.pending 6/47/5 | gpu.rescan.pending 4/31/2 | npu.rescan.walk 3/1110/56 | gpu.rescan.walk 3/1162/59
+r3 x25fix  ticks 59 proc CPU/tick mean 6052 median 5132 | npu.rescan 30/201/102 | gpu.rescan 21/2513/895 | proc_sweep 3/14031/713 | npu.rescan.pending 0/0/0 | gpu.rescan.pending 0/0/0 | npu.rescan.walk 3/1341/68 | gpu.rescan.walk 3/1087/55
+r3 x29     ticks 59 proc CPU/tick mean 5688 median 4980 | npu.rescan 33/276/154 | gpu.rescan 21/2701/961 | proc_sweep 3/13478/685 | npu.rescan.pending 2/114/4 | gpu.rescan.pending 1/48/1 | npu.rescan.walk 6/1158/118 | gpu.rescan.walk 5/1120/95
+-- cpu2 3-round totals (amortised us per tick, n)
+   npu.rescan           x25fix n 95 119.4 | x29 n 93 129.7 | delta +10.3
+   gpu.rescan           x25fix n 62 902.8 | x29 n 63 940.6 | delta +37.8
+   proc_sweep           x25fix n 9 680.7 | x29 n 9 685.2 | delta +4.6
+   npu.rescan.pending   x25fix n 0 0.0 | x29 n 12 4.4 | delta +4.4
+   gpu.rescan.pending   x25fix n 0 0.0 | x29 n 7 1.2 | delta +1.2
+   npu.rescan.walk      x25fix n 12 87.3 | x29 n 14 95.1 | delta +7.8
+   gpu.rescan.walk      x25fix n 10 64.4 | x29 n 11 71.0 | delta +6.6
+   rescans (npu+gpu)    x25fix n  1022.3 | x29 n  1070.4 | delta +48.1
+== cpu5: per run  section n / per-occurrence us / amortised us per tick
+r1 x25fix  ticks 59 proc CPU/tick mean 18738 median 14739 | npu.rescan 32/1178/639 | gpu.rescan 21/9358/3331 | proc_sweep 3/70314/3575 | npu.rescan.pending 0/0/0 | gpu.rescan.pending 0/0/0 | npu.rescan.walk 8/3998/542 | gpu.rescan.walk 6/3659/372
+r1 x29     ticks 59 proc CPU/tick mean 17785 median 12201 | npu.rescan 30/614/312 | gpu.rescan 21/8839/3146 | proc_sweep 3/72344/3678 | npu.rescan.pending 2/327/11 | gpu.rescan.pending 1/121/2 | npu.rescan.walk 3/4208/214 | gpu.rescan.walk 3/3730/190
+r2 x25fix  ticks 59 proc CPU/tick mean 18119 median 13504 | npu.rescan 32/739/401 | gpu.rescan 20/9031/3061 | proc_sweep 3/71628/3642 | npu.rescan.pending 0/0/0 | gpu.rescan.pending 0/0/0 | npu.rescan.walk 5/3656/310 | gpu.rescan.walk 4/3451/234
+r2 x29     ticks 59 proc CPU/tick mean 18127 median 15010 | npu.rescan 32/751/407 | gpu.rescan 20/8816/2988 | proc_sweep 3/70245/3572 | npu.rescan.pending 3/249/13 | gpu.rescan.pending 2/70/2 | npu.rescan.walk 5/3537/300 | gpu.rescan.walk 3/3452/176
+r3 x25fix  ticks 59 proc CPU/tick mean 18383 median 14092 | npu.rescan 33/1019/570 | gpu.rescan 20/9378/3179 | proc_sweep 3/71113/3616 | npu.rescan.pending 0/0/0 | gpu.rescan.pending 0/0/0 | npu.rescan.walk 7/3982/472 | gpu.rescan.walk 6/3510/357
+r3 x29     ticks 59 proc CPU/tick mean 18298 median 12942 | npu.rescan 31/902/474 | gpu.rescan 21/9447/3363 | proc_sweep 3/69839/3551 | npu.rescan.pending 7/238/28 | gpu.rescan.pending 5/140/12 | npu.rescan.walk 5/4249/360 | gpu.rescan.walk 6/3900/397
+-- cpu5 3-round totals (amortised us per tick, n)
+   npu.rescan           x25fix n 97 536.5 | x29 n 93 397.9 | delta -138.6
+   gpu.rescan           x25fix n 61 3190.3 | x29 n 62 3165.7 | delta -24.7
+   proc_sweep           x25fix n 9 3611.1 | x29 n 9 3600.5 | delta -10.6
+   npu.rescan.pending   x25fix n 0 0.0 | x29 n 12 17.3 | delta +17.3
+   gpu.rescan.pending   x25fix n 0 0.0 | x29 n 8 5.4 | delta +5.4
+   npu.rescan.walk      x25fix n 20 441.5 | x29 n 13 291.2 | delta -150.2
+   gpu.rescan.walk      x25fix n 16 321.0 | x29 n 12 253.9 | delta -67.1
+   rescans (npu+gpu)    x25fix n  3726.9 | x29 n  3563.5 | delta -163.3
