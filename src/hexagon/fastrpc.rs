@@ -245,6 +245,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                     return refreshed;
                 }
                 if cache.last_full_sweep.elapsed().as_secs() < 15 {
+                    let _s = edgetop_core::prof::section("npu.rescan");
                     let mut refreshed = Vec::with_capacity(cache.processes.len());
                     for p in cache.processes.drain(..) {
                         if let Some(rp) = refresh_fastrpc_process(p) {

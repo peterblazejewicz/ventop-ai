@@ -209,7 +209,9 @@ where
         }
     }
 
-    let fresh = run_unified_sweep(Path::new("/proc"), &parse_drm_fdinfo);
+    let fresh = edgetop_core::prof::time("proc_sweep", || {
+        run_unified_sweep(Path::new("/proc"), &parse_drm_fdinfo)
+    });
     if let Ok(mut guard) = UNIFIED_SWEEP.lock() {
         *guard = Some(fresh.clone());
     }

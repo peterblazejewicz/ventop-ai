@@ -3,6 +3,8 @@
 
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use edgetop_core::prof;
 use sysinfo::System;
 
 use crate::action_brain::collect_action_brain_snapshot;
@@ -152,6 +154,7 @@ fn build_snapshot_internal(
     };
 
     let per_core_pct: Vec<f32> = cpus.iter().map(|c| c.cpu_usage()).collect();
+    let cpu_clusters_section = prof::section("cpu.clusters");
     let clusters = get_cpu_clusters_with_load(&per_core_pct);
     let per_core_freq_mhz = if crate::file_cache::is_default_sysfs_root()
         && clusters.iter().any(|c| c.cur_freq_mhz > 0)
@@ -169,6 +172,7 @@ fn build_snapshot_internal(
     } else {
         get_cpu_frequencies()
     };
+    drop(cpu_clusters_section);
 
     let (big_cluster_load_pct, little_cluster_load_pct) = if !per_core_pct.is_empty() {
         let mut big_sum = 0.0f32;
@@ -200,13 +204,13 @@ fn build_snapshot_internal(
         (0.0, 0.0)
     };
 
-    let cpu_stats = get_cpu_stats();
-    let (user_pct, system_pct, iowait_pct, idle_pct) = {
+    let (user_pct, system_pct, iowait_pct, idle_pct) = prof::time("cpu.stat", || {
+        let cpu_stats = get_cpu_stats();
         let mut lock = PREV_CPU_STATS.lock().unwrap();
         let pcts = compute_cpu_pct_from_stats(&cpu_stats, lock.as_ref());
         *lock = Some(cpu_stats);
         pcts
-    };
+    });
 
     let cpu = CpuSnapshot {
         total_load_pct: (total_load_pct * 10.0).round() / 10.0,
@@ -228,31 +232,35 @@ fn build_snapshot_internal(
         free_bytes: sys.free_memory(),
         swap_total_bytes: sys.total_swap(),
         swap_used_bytes: sys.used_swap(),
-        zram: get_zram_info(),
-        transfers: Some(get_memory_transfer_metrics()),
+        zram: prof::time("mem.zram", get_zram_info),
+        transfers: Some(prof::time("mem.transfers", get_memory_transfer_metrics)),
     };
 
-    let gpu = get_adreno_gpu_metrics();
-    let power_fan = get_hardware_power_fan();
-    let thermals = get_consolidated_thermals();
-    let hexagon_npu = collect_hexagon_snapshot_with_inputs(
-        power_fan.board_power_watts,
-        Some(nsp_silicon_thermals_from_raw(&thermals.raw_zones)),
-    );
-    let action_brain = collect_action_brain_snapshot();
-    let storage = get_storage_snapshot();
-    let network = get_network_snapshot();
-    let ai_diagnostics = compute_ai_diagnostics(
-        &cpu,
-        &memory,
-        &gpu,
-        &hexagon_npu,
-        &action_brain,
-        &thermals,
-        &power_fan,
-        &storage,
-        &network,
-    );
+    let gpu = prof::time("gpu", get_adreno_gpu_metrics);
+    let power_fan = prof::time("power_fan", get_hardware_power_fan);
+    let thermals = prof::time("thermals", get_consolidated_thermals);
+    let hexagon_npu = prof::time("npu", || {
+        collect_hexagon_snapshot_with_inputs(
+            power_fan.board_power_watts,
+            Some(nsp_silicon_thermals_from_raw(&thermals.raw_zones)),
+        )
+    });
+    let action_brain = prof::time("action_brain", collect_action_brain_snapshot);
+    let storage = prof::time("storage", get_storage_snapshot);
+    let network = prof::time("network", get_network_snapshot);
+    let ai_diagnostics = prof::time("diagnostics", || {
+        compute_ai_diagnostics(
+            &cpu,
+            &memory,
+            &gpu,
+            &hexagon_npu,
+            &action_brain,
+            &thermals,
+            &power_fan,
+            &storage,
+            &network,
+        )
+    });
 
     let load_avg = System::load_average();
     let stats = StatsSnapshot {
@@ -264,12 +272,14 @@ fn build_snapshot_internal(
 
     // On Ventuno Q: Cores 0-3 are Big (A78C Gold/Prime), Cores 4-7 are Little (A55 Silver)
     let tracked_processes = if !tracked_patterns.is_empty() {
-        Some(get_tracked_processes_with_predicate_opts(
-            sys,
-            tracked_patterns,
-            is_ventuno_big_core,
-            include_threads,
-        ))
+        Some(prof::time("proc.tracked", || {
+            get_tracked_processes_with_predicate_opts(
+                sys,
+                tracked_patterns,
+                is_ventuno_big_core,
+                include_threads,
+            )
+        }))
     } else {
         None
     };
@@ -279,7 +289,7 @@ fn build_snapshot_internal(
         timestamp_unix_ms,
         interval_ms: None,
         marker: None,
-        run_facts: get_platform_run_facts(),
+        run_facts: prof::time("run_facts", get_platform_run_facts),
         host,
         cpu,
         memory,

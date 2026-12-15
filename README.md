@@ -322,6 +322,16 @@ scp target/aarch64-unknown-linux-gnu/release/ventop-ai arduino@ventuno.local:~/v
 ssh arduino@ventuno.local "chmod +x ~/ventop-ai && sudo install -m 755 ~/ventop-ai /usr/local/bin/ventop-ai"
 ```
 
+### Profiling a Tick (`EDGETOP_PROF`)
+Any build can report the CPU and wall time of each part of a tick (edgetop-core `prof` hook; off it costs one atomic load per section):
+
+```bash
+EDGETOP_PROF=1 EDGETOP_PROF_EVERY=1 ventop-ai --stream 1000 --duration 60 >/dev/null 2>prof.ndjson
+python3 docs/experiments/tools/profsum.py prof.ndjson
+```
+
+`EDGETOP_PROF=<file>` writes to a file instead of stderr (use it for `--mcp`, where a tick is one request). Each dump is one JSON line with count, CPU µs and wall µs per nested section path.
+
 ### Synthetic Mock Platform Test Suite (`fixture_tests.rs`)
 To validate execution across diverse kernel versions and device-tree configurations without depending on host `/sys` or `/proc` layout, `ventop-ai` includes a mock filesystem test harness:
 - **Renumbered sysfs nodes**: Tests arbitrary hwmon and thermal zone renumbering (`hwmon99`, `thermal_zone42..88`).

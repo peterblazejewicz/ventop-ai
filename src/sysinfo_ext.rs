@@ -645,6 +645,7 @@ pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
         );
         return;
     }
+    let prefilter_section = edgetop_core::prof::section("proc.prefilter");
     let patterns_lower: Vec<String> = patterns.iter().map(|p| p.to_lowercase()).collect();
     let me = std::process::id();
     let now = Instant::now();
@@ -741,7 +742,9 @@ pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
     }
     scan.prev_matched = matched;
     drop(guard);
+    drop(prefilter_section);
 
+    let _s = edgetop_core::prof::section("proc.sysinfo");
     sys.refresh_processes_specifics(
         sysinfo::ProcessesToUpdate::Some(&to_update),
         true,
@@ -857,11 +860,13 @@ where
                 big_cores_count,
                 little_ticks,
                 big_ticks,
-            ) = get_process_threads_placement_with_predicate_opts(
-                pid_u32,
-                is_big_core,
-                include_threads,
-            );
+            ) = edgetop_core::prof::time("proc.threads", || {
+                get_process_threads_placement_with_predicate_opts(
+                    pid_u32,
+                    is_big_core,
+                    include_threads,
+                )
+            });
             let total_threads = little_cores_count + big_cores_count;
             let thread_count = if total_threads > 0 { total_threads } else { 1 };
             let rss_bytes = process.memory();

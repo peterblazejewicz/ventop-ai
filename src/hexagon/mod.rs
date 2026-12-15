@@ -155,7 +155,8 @@ pub fn collect_hexagon_snapshot_with_inputs(
     current_power_w: Option<f64>,
     precomputed_nsp: Option<NspSiliconThermals>,
 ) -> HexagonNpuSnapshot {
-    let (is_running, remoteproc_state) = get_cdsp_remoteproc_state();
+    let (is_running, remoteproc_state) =
+        edgetop_core::prof::time("npu.remoteproc", get_cdsp_remoteproc_state);
     let dev_exists = if crate::file_cache::is_default_sysfs_root() {
         static DEV_EXISTS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *DEV_EXISTS.get_or_init(|| {
@@ -170,11 +171,11 @@ pub fn collect_hexagon_snapshot_with_inputs(
     };
     let is_available = is_running && dev_exists;
 
-    let active_processes = scan_fastrpc_processes();
+    let active_processes = edgetop_core::prof::time("npu.fastrpc", scan_fastrpc_processes);
 
     // Dual VRAM strategy: exact debugfs DMA-BUF or unprivileged LLM RSS estimation
     let mut vram_is_estimated = false;
-    let dma_buf_allocated_mb = parse_cdsp_dma_buf_mb();
+    let dma_buf_allocated_mb = edgetop_core::prof::time("npu.dmabuf", parse_cdsp_dma_buf_mb);
 
     let vram_allocated_mb = if dma_buf_allocated_mb.is_some() {
         dma_buf_allocated_mb
@@ -190,14 +191,14 @@ pub fn collect_hexagon_snapshot_with_inputs(
         None
     };
 
-    let glink_interrupts_per_sec = get_glink_interrupt_rate();
+    let glink_interrupts_per_sec = edgetop_core::prof::time("npu.glink", get_glink_interrupt_rate);
     let glink_interrupts_opt = if glink_interrupts_per_sec > 0 {
         Some(glink_interrupts_per_sec)
     } else {
         None
     };
 
-    let throttle_level = get_cdsp_throttle_state();
+    let throttle_level = edgetop_core::prof::time("npu.throttle", get_cdsp_throttle_state);
     let silicon_thermals = precomputed_nsp.unwrap_or_else(get_nsp_silicon_thermals);
     let peak_temp = silicon_thermals.peak_celsius.unwrap_or(0);
 

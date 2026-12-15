@@ -9,6 +9,7 @@
 
 use std::borrow::Cow;
 
+use edgetop_core::prof;
 use edgetop_core::{
     AcceleratorPhase, AiDiagnostics, EdgePlatform, PlatformMetadata, ProcessLifecycleEvent,
     SchemaField, SummarySample, TickContext,
@@ -85,10 +86,14 @@ impl EdgePlatform for VentunoPlatform {
             return snapshot;
         }
 
-        self.sys.refresh_cpu_usage();
-        self.sys.refresh_memory();
+        prof::time("sysinfo", || {
+            self.sys.refresh_cpu_usage();
+            self.sys.refresh_memory();
+        });
         if !patterns.is_empty() {
-            crate::sysinfo_ext::refresh_tracked_processes(&mut self.sys, &patterns);
+            prof::time("proc.refresh", || {
+                crate::sysinfo_ext::refresh_tracked_processes(&mut self.sys, &patterns)
+            });
         }
         let mut snapshot = collect_snapshot_continuous(&self.sys, &patterns, include_threads);
         snapshot.interval_ms = ctx.interval_ms;

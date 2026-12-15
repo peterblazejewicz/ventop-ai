@@ -251,6 +251,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     candidate_pids = cache.clients.clone();
                     use_cached = true;
                 } else if now.duration_since(cache.last_full_sweep).as_secs() < 15 {
+                    let _s = edgetop_core::prof::section("gpu.rescan");
                     needs_full_sweep = false;
                     // Re-list the DRM fds of known clients (they open and close render fds);
                     // a client with none left (or that exited) drops out until the next sweep.
@@ -329,6 +330,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
         }
     }
 
+    let fdinfo_section = edgetop_core::prof::section("gpu.fdinfo");
     let mut total_engine_ns = 0u64;
     let mut total_vram_bytes = 0u64;
     let mut found_drm = false;
@@ -378,6 +380,8 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
         total_engine_ns = total_engine_ns.saturating_add(max_pid_ns);
         total_vram_bytes = total_vram_bytes.saturating_add(max_pid_mem);
     }
+
+    drop(fdinfo_section);
 
     let fd_vram_mb = if total_vram_bytes > 0 {
         Some(total_vram_bytes / (1024 * 1024))
