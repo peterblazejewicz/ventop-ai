@@ -217,8 +217,9 @@ static UNIFIED_SWEEP: Mutex<Option<(UnifiedProcSweep, Option<u32>)>> = Mutex::ne
 
 const UNIFIED_SWEEP_COALESCE_TTL: Duration = Duration::from_millis(1500);
 
-/// A consumer adopts a shared sweep that is newer than its own and at most this old (about two
-/// 1 s ticks), so the gpu and fastrpc 15 s sweeps stay in phase.
+/// A consumer adopts a shared sweep that is newer than its own and at most this old, so the gpu
+/// and fastrpc 15 s sweeps stay in phase. Both consumers are called on every 1 s tick, so the
+/// adoption lag is 0 or 1 tick; the bound leaves room for one late tick.
 const UNIFIED_SWEEP_ADOPT_MAX_AGE: Duration = Duration::from_millis(2500);
 
 /// Reset the shared `/proc` sweep cache (used in tests and tracker resets).
@@ -232,7 +233,8 @@ pub fn reset_unified_proc_sweep() {
 ///
 /// Within `UNIFIED_SWEEP_COALESCE_TTL`, concurrent/same-tick callers (`gpu` and `hexagon::fastrpc`)
 /// reuse the same sweep without walking `/proc` twice. Also returns the last pid read just before
-/// the walk, for the new-pid walk gate of the caller.
+/// the walk, for the new-pid walk gate of the caller; it is `None` when the walk did not complete
+/// (`read_dir` of `/proc` failed or an entry could not be read), so the caller walks again.
 pub fn get_or_run_unified_sweep<F>(
     force_refresh: bool,
     parse_drm_fdinfo: F,
@@ -252,8 +254,9 @@ where
 
     let (fresh, last_pid) = edgetop_core::prof::time("proc_sweep", || {
         let last_pid = read_last_pid();
-        let sweep = run_unified_sweep(Path::new("/proc"), &parse_drm_fdinfo);
-        (sweep, last_pid)
+        let (sweep, complete) = run_unified_sweep(Path::new("/proc"), &parse_drm_fdinfo);
+        // An incomplete walk must not gate the next new-pid walk.
+        (sweep, last_pid.filter(|_| complete))
     });
     if let Ok(mut guard) = UNIFIED_SWEEP.lock() {
         *guard = Some((fresh.clone(), last_pid));
@@ -492,7 +495,9 @@ where
     kept
 }
 
-fn run_unified_sweep<F>(proc_dir: &Path, parse_drm_fdinfo: &F) -> UnifiedProcSweep
+/// Walk `proc_dir` once. The flag is `false` when the walk did not complete: `read_dir` failed
+/// or an entry could not be read.
+fn run_unified_sweep<F>(proc_dir: &Path, parse_drm_fdinfo: &F) -> (UnifiedProcSweep, bool)
 where
     F: Fn(&str) -> Option<(Option<u64>, u64, u64)>,
 {
@@ -506,20 +511,26 @@ where
     let entries = match fs::read_dir(proc_dir) {
         Ok(e) => e,
         Err(_) => {
-            return UnifiedProcSweep {
+            let sweep = UnifiedProcSweep {
                 timestamp: now,
                 drm_clients,
                 non_drm_pids,
                 fastrpc_candidates,
                 non_fastrpc_pids,
-            }
+            };
+            return (sweep, false);
         }
     };
+    let mut complete = true;
 
     let mut cmd_buf = [0u8; 4096];
     let mut comm_buf = [0u8; 64];
 
-    for entry in entries.flatten() {
+    for entry in entries {
+        let Ok(entry) = entry else {
+            complete = false;
+            continue;
+        };
         let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
             continue;
         };
@@ -590,13 +601,14 @@ where
         }
     }
 
-    UnifiedProcSweep {
+    let sweep = UnifiedProcSweep {
         timestamp: now,
         drm_clients,
         non_drm_pids,
         fastrpc_candidates,
         non_fastrpc_pids,
-    }
+    };
+    (sweep, complete)
 }
 
 #[cfg(test)]
@@ -721,11 +733,21 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink("/dev/fastrpc-cdsp", p105.join("fd/0")).unwrap();
 
-        let sweep = run_unified_sweep(proc_dir, &parse_drm_fdinfo_with_client);
+        let (sweep, complete) = run_unified_sweep(proc_dir, &parse_drm_fdinfo_with_client);
+        assert!(complete);
         assert!(sweep.non_drm_pids.contains(&2));
         assert!(sweep.non_fastrpc_pids.contains(&2));
         assert!(sweep.non_fastrpc_pids.contains(&101));
         assert_eq!(sweep.fastrpc_candidates.len(), 1);
         assert_eq!(sweep.fastrpc_candidates[0].pid, 105);
+    }
+
+    #[test]
+    fn test_unified_sweep_missing_proc_dir_is_incomplete() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (sweep, complete) =
+            run_unified_sweep(&tmp.path().join("absent"), &parse_drm_fdinfo_with_client);
+        assert!(!complete);
+        assert!(sweep.drm_clients.is_empty() && sweep.fastrpc_candidates.is_empty());
     }
 }
