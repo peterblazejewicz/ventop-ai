@@ -39,6 +39,12 @@ the hypothesis, the board(s), and the acceptance rule; this file gives everythin
   no load generators except `tools/npu_probe_check.sh` (it takes a board lock).
 - Core types: cpu2-3 big (capacity 1024), cpu0-1 915, cpu4-7 little (446). Pin MCP latency runs
   with `taskset -c 2` (big) and `taskset -c 5` (little): unpinned MCP latency is bimodal.
+- NPU (added 00:50): ventuno-two's CDSP is degraded since X29 (every llama-server launch fails in
+  `fastrpc_mmap`, `fastrpc-cb compute-cb@2: failed to map buffer`), probably from sessions killed
+  during or just after model load. Until the user recovers it: no NPU runs on ventuno-two. On
+  ventuno-one: at most 5 llama-server launches per experiment, never kill a server before it has
+  finished loading (wait for its HTTP port), stop it with SIGTERM and wait for exit, 10 s between
+  launches; if one mapping failure appears, stop NPU work and report.
 - Keep every run under 10 minutes. Kill what you started if it hangs. If the orchestrator sends
   STOP, kill your board processes at once and report.
 
