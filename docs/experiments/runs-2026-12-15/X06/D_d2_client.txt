@@ -1,0 +1,7 @@
+68049 /usr/bin/Xwayland :0 -rootless -noreset -accessx -core -auth /run/user/1000/.mutter-Xwaylandauth.IK0E03 -listenfd 4 -listenfd 5 -displayfd 6 -initfd 7 -byteswappedclients
+client_start_ms 1797373832834
+Running synchronized to the vertical refresh.  The framerate should be
+approximately the same as the monitor refresh rate.
+11 frames in 5.0 seconds =  2.182 FPS
+client_end_ms 1797373840865
+68049 /usr/bin/Xwayland :0 -rootless -noreset -accessx -core -auth /run/user/1000/.mutter-Xwaylandauth.IK0E03 -listenfd 4 -listenfd 5 -displayfd 6 -initfd 7 -byteswappedclients

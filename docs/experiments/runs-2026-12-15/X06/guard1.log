@@ -1,0 +1,5 @@
+23:12:34 guard r1 stream x06base
+23:13:37 guard r1 stream x06
+23:14:40 guard r1 mcp x06base
+23:15:11 guard r1 mcp x06
+23:15:42 guard r1 done

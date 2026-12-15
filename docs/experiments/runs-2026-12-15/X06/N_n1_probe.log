@@ -1,0 +1,5 @@
+server ready after 4s
+{"tokens_predicted":42,"timings":{"prompt_per_second":306.0746822224623,"predicted_per_second":47.77068208378045}}
+{"tokens_predicted":35,"timings":{"prompt_per_second":81.33255254082894,"predicted_per_second":49.31030831995429}}
+{"tokens_predicted":32,"timings":{"prompt_per_second":94.22939203196262,"predicted_per_second":49.34867705748166}}
+66563 bin/ventop-ai-x06base --stream 1000 --duration 95 --proc llama-server
