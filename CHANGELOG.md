@@ -46,8 +46,8 @@ All notable changes to `ventop-ai` are documented in this file.
 - **Board power from bus voltage x current**: on INA2xx power monitors (the Ventuno Q INA232),
   `board_power_watts` is now computed from the bus voltage and current readings (mV x mA) instead
   of read from the power register, which is one I2C read fewer per collect (pinned MCP diagnostics
-  about 3.5-4 ms faster on the Ventuno Q). The value is finer than the register's 40 mW steps (it
-  now has more decimals) and is on average about 6 mW higher than the register value. The power
+  about 3.5-4 ms faster on the Ventuno Q). The value is reported to 1 mW, finer than the
+  register's 40 mW steps, and is on average about 6 mW higher than the register value. The power
   register is read only when voltage or current is missing; otherwise it is not opened (one open
   file fewer).
 - **About 10 more open files**: the CAN interface statistics (`operstate`, `rx_bytes`, `tx_bytes`,

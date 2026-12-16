@@ -391,12 +391,10 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
             }
         }
         // Each attribute read is one I2C transaction (1.5-3 ms on the GENI bus): derive power as
-        // bus voltage x current (mV x mA = uW) and read `powerN_input` only when either is missing.
-        // The INA232 computes its power register from the same two values, in 40 mW steps.
+        // bus voltage x current, rounded to 1 mW, and read `powerN_input` only when either is
+        // missing. The INA232 computes its power register from the same two values, in 40 mW steps.
         let dev_uw = match (best_mv, best_ma) {
-            (Some(mv), Some(ma)) => {
-                Some(u32::try_from(u64::from(mv) * u64::from(ma)).unwrap_or(u32::MAX))
-            }
+            (Some(mv), Some(ma)) => Some(vi_power_mw(mv, ma).saturating_mul(1000)),
             _ => {
                 let mut dev_uw: Option<u32> = None;
                 for p in &cand.power_inputs {
@@ -433,6 +431,12 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
         *guard = Some((result.clone(), std::time::Instant::now()));
     }
     result
+}
+
+/// Board power in mW from bus voltage (mV) and current (mA), rounded half up to 1 mW
+/// (mV x mA = uW). The reported watts are this value / 1000, so no uW digits are shown.
+fn vi_power_mw(mv: u32, ma: u32) -> u32 {
+    u32::try_from((u64::from(mv) * u64::from(ma) + 500) / 1000).unwrap_or(u32::MAX)
 }
 
 /// Fan value lifetime: a read value is reused for 3 s.
@@ -1033,6 +1037,28 @@ mod tests {
 
         drop(_guard);
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_vi_power_rounded_to_1_mw() {
+        // 12000 mV x 766 mA = 9 192 000 uW: exact
+        assert_eq!(vi_power_mw(12000, 766), 9192);
+        assert_eq!(
+            f64::from(vi_power_mw(12000, 766) * 1000) / 1_000_000.0,
+            9.192
+        );
+        // 12001 mV x 500 mA = 6 000 500 uW: half a mW rounds up
+        assert_eq!(vi_power_mw(12001, 500), 6001);
+        // 12001 mV x 499 mA = 5 988 499 uW: below half rounds down
+        assert_eq!(vi_power_mw(12001, 499), 5988);
+        // 12049 mV x 755 mA = 9 096 995 uW: 9.097 W, no uW digits
+        assert_eq!(vi_power_mw(12049, 755), 9097);
+        assert_eq!(
+            f64::from(vi_power_mw(12049, 755) * 1000) / 1_000_000.0,
+            9.097
+        );
+        assert_eq!(vi_power_mw(0, 0), 0);
+        assert_eq!(vi_power_mw(u32::MAX, u32::MAX), u32::MAX);
     }
 
     /// X26-a: with every channel at 0 RPM no channel is read between the 15 s full scans; a fan
