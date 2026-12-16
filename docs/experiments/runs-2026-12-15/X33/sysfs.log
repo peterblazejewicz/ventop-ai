@@ -1,0 +1,67 @@
+07:14:57 set autosuspend_delay_ms=250 runtime_status=suspended
+07:14:59 mcp hook=off r1 core2 delay=250 pm_before active_ms=5304780 suspended_ms=39814945 status=suspended
+07:15:29 mcp done pm_after active_ms=5314266 suspended_ms=39836203 status=suspended
+07:15:30 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:15:32 mcp hook=off r1 core2 delay=1500 pm_before active_ms=5314266 suspended_ms=39838346 status=suspended
+07:16:02 mcp done pm_after active_ms=5344836 suspended_ms=39838437 status=active
+07:16:02 set autosuspend_delay_ms=250 runtime_status=suspended
+07:16:04 mcp hook=off r1 core5 delay=250 pm_before active_ms=5344881 suspended_ms=39840501 status=suspended
+07:16:36 mcp done pm_after active_ms=5354557 suspended_ms=39862273 status=suspended
+07:16:36 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:16:38 mcp hook=off r1 core5 delay=1500 pm_before active_ms=5354557 suspended_ms=39864372 status=suspended
+07:17:09 mcp done pm_after active_ms=5385616 suspended_ms=39864637 status=active
+07:17:09 restored autosuspend_delay_ms=250 (orig 250) runtime_status=suspended
+07:17:15 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:17:17 mcp hook=off r2 core2 delay=1500 pm_before active_ms=5385694 suspended_ms=39872359 status=suspended
+07:17:48 mcp done pm_after active_ms=5416280 suspended_ms=39872451 status=active
+07:17:48 set autosuspend_delay_ms=250 runtime_status=suspended
+07:17:50 mcp hook=off r2 core2 delay=250 pm_before active_ms=5416328 suspended_ms=39874503 status=suspended
+07:18:21 mcp done pm_after active_ms=5425842 suspended_ms=39895727 status=suspended
+07:18:21 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:18:23 mcp hook=off r2 core5 delay=1500 pm_before active_ms=5425842 suspended_ms=39897814 status=suspended
+07:18:54 mcp done pm_after active_ms=5456892 suspended_ms=39898081 status=active
+07:18:54 set autosuspend_delay_ms=250 runtime_status=suspended
+07:18:56 mcp hook=off r2 core5 delay=250 pm_before active_ms=5456931 suspended_ms=39900126 status=suspended
+07:19:27 mcp done pm_after active_ms=5466669 suspended_ms=39921794 status=suspended
+07:19:28 restored autosuspend_delay_ms=250 (orig 250) runtime_status=suspended
+07:19:30 set autosuspend_delay_ms=250 runtime_status=suspended
+07:19:32 mcp hook=on r1 core2 delay=250 pm_before active_ms=5466669 suspended_ms=39926830 status=suspended
+07:20:03 mcp done pm_after active_ms=5476100 suspended_ms=39948181 status=suspended
+07:20:03 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:20:05 mcp hook=on r1 core2 delay=1500 pm_before active_ms=5476100 suspended_ms=39950256 status=suspended
+07:20:36 mcp done pm_after active_ms=5506666 suspended_ms=39950352 status=active
+07:20:36 set autosuspend_delay_ms=250 runtime_status=suspended
+07:20:38 mcp hook=on r1 core5 delay=250 pm_before active_ms=5506717 suspended_ms=39952414 status=suspended
+07:21:10 mcp done pm_after active_ms=5516434 suspended_ms=39974170 status=suspended
+07:21:10 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:21:12 mcp hook=on r1 core5 delay=1500 pm_before active_ms=5516434 suspended_ms=39976238 status=suspended
+07:21:43 mcp done pm_after active_ms=5547494 suspended_ms=39976525 status=active
+07:21:43 restored autosuspend_delay_ms=250 (orig 250) runtime_status=suspended
+07:21:47 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:21:49 mcp hook=on r2 core2 delay=1500 pm_before active_ms=5547572 suspended_ms=39982342 status=suspended
+07:22:20 mcp done pm_after active_ms=5578148 suspended_ms=39982448 status=active
+07:22:20 set autosuspend_delay_ms=250 runtime_status=suspended
+07:22:22 mcp hook=on r2 core2 delay=250 pm_before active_ms=5578188 suspended_ms=39984512 status=suspended
+07:22:52 mcp done pm_after active_ms=5587771 suspended_ms=40005732 status=suspended
+07:22:53 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:22:55 mcp hook=on r2 core5 delay=1500 pm_before active_ms=5587771 suspended_ms=40007839 status=suspended
+07:23:26 mcp done pm_after active_ms=5618839 suspended_ms=40008111 status=active
+07:23:26 set autosuspend_delay_ms=250 runtime_status=suspended
+07:23:28 mcp hook=on r2 core5 delay=250 pm_before active_ms=5618889 suspended_ms=40010168 status=suspended
+07:24:00 mcp done pm_after active_ms=5628685 suspended_ms=40031872 status=suspended
+07:24:00 restored autosuspend_delay_ms=250 (orig 250) runtime_status=suspended
+07:24:03 set autosuspend_delay_ms=250 runtime_status=suspended
+07:24:05 power r1 delay=250 pm_before active_ms=5628685 suspended_ms=40037595 status=suspended
+07:25:05 power done pm_after active_ms=5647885 suspended_ms=40078444 status=suspended
+07:25:07 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:25:09 power r1 delay=1500 pm_before active_ms=5647885 suspended_ms=40082545 status=suspended
+07:26:09 power done pm_after active_ms=5707892 suspended_ms=40082581 status=active
+07:26:12 restored autosuspend_delay_ms=250 (orig 250) runtime_status=suspended
+07:26:18 set autosuspend_delay_ms=1500 runtime_status=suspended
+07:26:20 power r2 delay=1500 pm_before active_ms=5708404 suspended_ms=40092727 status=suspended
+07:27:20 power done pm_after active_ms=5768409 suspended_ms=40092763 status=active
+07:27:22 set autosuspend_delay_ms=250 runtime_status=suspended
+07:27:24 power r2 delay=250 pm_before active_ms=5769228 suspended_ms=40096049 status=suspended
+07:28:24 power done pm_after active_ms=5788391 suspended_ms=40136931 status=suspended
+07:28:26 restored autosuspend_delay_ms=250 (orig 250) runtime_status=suspended
+07:28:32 final read-back: autosuspend_delay_ms=250 orig=250 control=auto runtime_status=suspended

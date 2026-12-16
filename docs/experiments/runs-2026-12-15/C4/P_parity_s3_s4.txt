@@ -1,0 +1,5 @@
+ticks base=18 new=18 fields base=318 new=318
+only in base: -
+only in new: -
+numeric fields checked=246 within tolerance=246
+DIFF .ai_diagnostics.power_efficiency: base='8.36W total (+0.00W net above idle)'/'8 new='8.33W total (+0.00W net above idle)'/'8

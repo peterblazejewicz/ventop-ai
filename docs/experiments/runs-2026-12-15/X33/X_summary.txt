@@ -1,0 +1,25 @@
+== Pinned MCP (bench.py --only mcp, 30 calls), median / p90 ms; process CPU ms for 60 calls
+hook off cpu2 delay  250: diag_med r1,r2 [14.36, 14.68] mean 14.52; diag_p90 r1,r2 [35.78, 40.7] mean 38.24; snap_med r1,r2 [0.23, 0.22] mean 0.23; cpu_ms r1,r2 [173.9, 176.8] mean 175.35
+hook off cpu2 delay 1500: diag_med r1,r2 [10.71, 11.61] mean 11.16; diag_p90 r1,r2 [37.02, 37.33] mean 37.17; snap_med r1,r2 [0.25, 0.26] mean 0.26; cpu_ms r1,r2 [171.8, 167.4] mean 169.60
+hook off cpu5 delay  250: diag_med r1,r2 [26.77, 26.45] mean 26.61; diag_p90 r1,r2 [56.34, 48.6] mean 52.47; snap_med r1,r2 [0.87, 0.86] mean 0.86; cpu_ms r1,r2 [524.2, 516.9] mean 520.55
+hook off cpu5 delay 1500: diag_med r1,r2 [21.18, 22.18] mean 21.68; diag_p90 r1,r2 [49.8, 49.9] mean 49.85; snap_med r1,r2 [0.91, 0.86] mean 0.89; cpu_ms r1,r2 [507.4, 484.1] mean 495.75
+hook on  cpu2 delay  250: diag_med r1,r2 [15.7, 15.56] mean 15.63; diag_p90 r1,r2 [41.03, 40.25] mean 40.64; snap_med r1,r2 [0.26, 0.25] mean 0.26; cpu_ms r1,r2 [186.0, 182.6] mean 184.30
+hook on  cpu2 delay 1500: diag_med r1,r2 [12.12, 11.51] mean 11.81; diag_p90 r1,r2 [33.23, 35.91] mean 34.57; snap_med r1,r2 [0.24, 0.27] mean 0.26; cpu_ms r1,r2 [182.7, 180.7] mean 181.70
+hook on  cpu5 delay  250: diag_med r1,r2 [27.07, 28.35] mean 27.71; diag_p90 r1,r2 [57.24, 52.2] mean 54.72; snap_med r1,r2 [0.9, 0.92] mean 0.91; cpu_ms r1,r2 [531.7, 534.4] mean 533.05
+hook on  cpu5 delay 1500: diag_med r1,r2 [23.43, 21.93] mean 22.68; diag_p90 r1,r2 [49.41, 46.04] mean 47.72; snap_med r1,r2 [0.92, 0.9] mean 0.91; cpu_ms r1,r2 [539.6, 545.0] mean 542.30
+
+== Hook on: per occurrence (windows after the first), wall us median / mean, cpu us mean
+cpu2 delay  250 r1: collect n=30 wall med 15075 mean 19897 cpu 5616 | power_fan n=30 wall med 10940 mean 10961 cpu 1106 | power.ina_volt n=30 wall med 6750 mean 6402 cpu 248 | power.ina_curr n=30 wall med 3980 mean 3827 cpu 129 | thermals n=30 wall med 526 mean 5356 cpu 985
+cpu2 delay  250 r2: collect n=30 wall med 14994 mean 19915 cpu 5523 | power_fan n=30 wall med 10970 mean 11043 cpu 1093 | power.ina_volt n=30 wall med 6894 mean 6601 cpu 259 | power.ina_curr n=30 wall med 3840 mean 3727 cpu 126 | thermals n=30 wall med 510 mean 5381 cpu 966
+cpu2 delay 1500 r1: collect n=30 wall med 11531 mean 16117 cpu 5522 | power_fan n=30 wall med 7630 mean 7528 cpu 911 | power.ina_volt n=30 wall med 3130 mean 3145 cpu 81 | power.ina_curr n=30 wall med 3554 mean 3660 cpu 120 | thermals n=30 wall med 526 mean 4850 cpu 919
+cpu2 delay 1500 r2: collect n=30 wall med 11006 mean 16336 cpu 5444 | power_fan n=30 wall med 7539 mean 7472 cpu 902 | power.ina_volt n=30 wall med 3333 mean 3215 cpu 85 | power.ina_curr n=30 wall med 3576 mean 3548 cpu 116 | thermals n=30 wall med 524 mean 5243 cpu 959
+cpu5 delay  250 r1: collect n=30 wall med 25724 mean 34077 cpu 15995 | power_fan n=30 wall med 16125 mean 15481 cpu 1983 | power.ina_volt n=30 wall med 10234 mean 9408 cpu 769 | power.ina_curr n=30 wall med 5472 mean 5118 cpu 241 | thermals n=30 wall med 1292 mean 6747 cpu 2173
+cpu5 delay  250 r2: collect n=30 wall med 27189 mean 35229 cpu 16049 | power_fan n=30 wall med 17651 mean 16558 cpu 2016 | power.ina_volt n=30 wall med 11109 mean 10560 cpu 766 | power.ina_curr n=30 wall med 5498 mean 5025 cpu 258 | thermals n=30 wall med 1276 mean 6814 cpu 2167
+cpu5 delay 1500 r1: collect n=30 wall med 22174 mean 30144 cpu 16256 | power_fan n=30 wall med 11046 mean 11150 cpu 1649 | power.ina_volt n=30 wall med 5036 mean 4786 cpu 302 | power.ina_curr n=30 wall med 5520 mean 5298 cpu 270 | thermals n=30 wall med 1288 mean 6474 cpu 2102
+cpu5 delay 1500 r2: collect n=30 wall med 20637 mean 29516 cpu 16432 | power_fan n=30 wall med 10902 mean 10351 cpu 1538 | power.ina_volt n=30 wall med 4459 mean 4702 cpu 291 | power.ina_curr n=30 wall med 5150 mean 4664 cpu 254 | thermals n=30 wall med 1276 mean 6415 cpu 2147
+
+== Board power, s4 --stream 1000 --duration 60 on cpu2 (W_*), first 2 ticks dropped
+W_d1500_r1.ndjson: ticks 58 power mean 8.4012 median 8.3817 sd 0.0645 sem 8.5 mW; min 8.329 max 8.720; current mean 726.8 mA; fan rpm [5274, 5284, 5288, 5292, 5390, 5392, 5396, 5400]
+W_d1500_r2.ndjson: ticks 58 power mean 8.4439 median 8.3810 sd 0.2750 sem 36.1 mW; min 8.322 max 10.317; current mean 730.6 mA; fan rpm [5274, 5278, 5280, 5284, 5294, 5386, 5390, 5392, 5396, 5400]
+W_d250_r1.ndjson: ticks 58 power mean 8.4769 median 8.3904 sd 0.2896 sem 38.0 mW; min 8.323 max 10.306; current mean 733.7 mA; fan rpm [5270, 5278, 5284, 5386, 5392, 5396, 5400, 5408]
+W_d250_r2.ndjson: ticks 58 power mean 8.4495 median 8.4023 sd 0.1416 sem 18.6 mW; min 8.321 max 9.152; current mean 731.1 mA; fan rpm [5278, 5280, 5284, 5288, 5382, 5386, 5390, 5392, 5396, 5404]

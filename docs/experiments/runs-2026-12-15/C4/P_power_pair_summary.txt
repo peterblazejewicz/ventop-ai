@@ -1,0 +1,9 @@
+side-by-side --stream 1000 --duration 20 --proc gnome-shell (P_pair_*), first 2 ticks dropped
+board_power_watts: ticks 18; s3 mean 8.3867 median 8.4000; s4 mean 8.4575 median 8.3926; s4-s3 per tick mean +70.8 median +8.7 min -9.6 max +476.5 (milli-units)
+board_voltage_v: ticks 18; s3 mean 11.5586 median 11.5580; s4 mean 11.5583 median 11.5580; s4-s3 per tick mean -0.3 median +0.0 min -3.0 max +0.0 (milli-units)
+board_current_a: ticks 18; s3 mean 0.7263 median 0.7260; s4 mean 0.7317 median 0.7260; s4-s3 per tick mean +5.4 median +0.0 min +0.0 max +42.0 (milli-units)
+s3 power values distinct: [8.36, 8.4, 8.44]
+s4 power == V x I on every tick: True
+ticks where both builds read the same V and I: 12; s4 - s3 power: mean +2.9 mW, median -3.5, range -9.6 .. +48.2 mW
+per tick s4-s3 power mW: [8.0, 48.2, -7.4, 9.4, -7.4, 94.4, -4.3, 8.0, 106.0, 210.7, 9.4, -2.7, 240.6, -7.4, 476.5, 111.3, -9.6, -8.9]
+per tick s4-s3 current mA: [0, 0, 0, 0, 0, 0, 0, 0, 8, 19, 0, 0, 20, 0, 42, 9, 0, 0]

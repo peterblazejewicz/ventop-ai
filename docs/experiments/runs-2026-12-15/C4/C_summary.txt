@@ -1,0 +1,27 @@
+cpu2 s3 diag med           r1..r4 [19.38, 18.75, 19.27, 19.21] mean 19.15
+cpu2 s3 diag p90           r1..r4 [41.92, 39.24, 43.63, 38.5] mean 40.82
+cpu2 s3 snap med           r1..r4 [0.26, 0.26, 0.25, 0.26] mean 0.26
+cpu2 s3 cpu ms (60 calls)  r1..r4 [179.9, 173.5, 173.7, 181.0] mean 177.03
+cpu2 s3 fds end            r1..r4 [90, 90, 90, 90] mean 90.00
+cpu2 s4 diag med           r1..r4 [15.04, 14.88, 15.51, 15.12] mean 15.14
+cpu2 s4 diag p90           r1..r4 [36.07, 35.0, 39.31, 37.68] mean 37.02
+cpu2 s4 snap med           r1..r4 [0.26, 0.22, 0.23, 0.22] mean 0.23
+cpu2 s4 cpu ms (60 calls)  r1..r4 [181.6, 172.5, 186.5, 175.8] mean 179.10
+cpu2 s4 fds end            r1..r4 [89, 89, 89, 89] mean 89.00
+cpu5 s3 diag med           r1..r4 [32.92, 33.37, 31.06, 32.43] mean 32.45
+cpu5 s3 diag p90           r1..r4 [55.24, 54.42, 66.08, 58.48] mean 58.55
+cpu5 s3 snap med           r1..r4 [0.88, 0.89, 0.91, 0.88] mean 0.89
+cpu5 s3 cpu ms (60 calls)  r1..r4 [497.6, 496.0, 526.7, 538.9] mean 514.80
+cpu5 s3 fds end            r1..r4 [90, 90, 90, 90] mean 90.00
+cpu5 s4 diag med           r1..r4 [27.93, 25.62, 26.12, 25.4] mean 26.27
+cpu5 s4 diag p90           r1..r4 [51.94, 55.91, 45.98, 47.92] mean 50.44
+cpu5 s4 snap med           r1..r4 [0.88, 0.9, 0.89, 0.86] mean 0.88
+cpu5 s4 cpu ms (60 calls)  r1..r4 [525.0, 513.1, 518.4, 491.0] mean 511.88
+cpu5 s4 fds end            r1..r4 [89, 89, 89, 89] mean 89.00
+
+s3 stream --stream 1000                     cpu ms/tick  8.29 ticks 20 fds@5 90 maxrss 12288 gap 1021.5
+s3 stream --stream 200                      cpu ms/tick  2.78 ticks 100 fds@5 90 maxrss 12416 gap 235.1
+s3 stream --stream 1000 --proc gnome-shell  cpu ms/tick  9.39 ticks 20 fds@5 90 maxrss 12416 gap 1028.6
+s4 stream --stream 1000                     cpu ms/tick  8.46 ticks 20 fds@5 89 maxrss 12416 gap 1033.2
+s4 stream --stream 200                      cpu ms/tick  2.73 ticks 100 fds@5 89 maxrss 12416 gap 230.6
+s4 stream --stream 1000 --proc gnome-shell  cpu ms/tick  9.27 ticks 20 fds@5 89 maxrss 12544 gap 1035.4

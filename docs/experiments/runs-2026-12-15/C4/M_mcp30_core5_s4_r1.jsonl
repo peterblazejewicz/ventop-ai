@@ -1,0 +1,3 @@
+{"test": "mcp get_ai_diagnostics", "calls": 30, "lat_ms_med": 27.93, "lat_ms_p90": 51.94, "lat_ms_first": 131.13, "response_bytes": 969, "text_bytes": 809, "text_bytes_compact": 816, "label": "s4"}
+{"test": "mcp get_telemetry_snapshot", "calls": 30, "lat_ms_med": 0.88, "lat_ms_p90": 0.96, "lat_ms_first": 0.83, "response_bytes": 6009, "text_bytes": 5339, "text_bytes_compact": 5381, "label": "s4"}
+{"test": "mcp process", "init_ms": 1.63, "cpu_ms_total": 525.0, "maxrss_kb": 12416, "rss_fd_start": [2408, 3], "rss_fd_end": [3280, 89], "label": "s4"}

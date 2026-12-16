@@ -1,0 +1,12 @@
+fatal: not a git repository: /mnt/d/tmp/claude/s/627800252539/scratchpad/s4/ventop-ai/D:/develop/ventop-ai/.git/worktrees/ventop-ai9
+fatal: not a git repository: /mnt/d/tmp/claude/s/627800252539/scratchpad/s4/edgetop-core/D:/develop/edgetop-core/.git/worktrees/edgetop-core9
+fatal: not a git repository: /mnt/d/tmp/claude/s/627800252539/scratchpad/s4/ventop-ai/D:/develop/ventop-ai/.git/worktrees/ventop-ai9
+== ventop-ai  core  status: 0 modified; rustc 1.99.0 (b940084d7 2026-09-28)
+fmt ok
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 33.56s
+test run 1 passed 96 ( 83 0 7 6 0 ) failed 0
+test run 2 passed 96 ( 83 0 7 6 0 ) failed 0
+test run 3 passed 96 ( 83 0 7 6 0 ) failed 0
+    Finished `release` profile [optimized] target(s) in 26.90s
+58a4b8912b7a727db0f41ab7faae9b5972d04bd327a3b415539c927ad63ac6e4  /mnt/d/tmp/claude/s/627800252539/scratchpad/s4/bin/ventop-ai-s4
+-rwxrwxrwx 1 peter peter 1777312 Dec 16 07:02 /mnt/d/tmp/claude/s/627800252539/scratchpad/s4/bin/ventop-ai-s4
