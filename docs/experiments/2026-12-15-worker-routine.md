@@ -82,6 +82,22 @@ X06 (new-pid discovery gated by `/proc/loadavg` last pid), X12 (MCP reuses a sna
 than about 250 ms), X14 (idle DRM clients polled every 2 s), X16 (FastRPC discovery gated on GLINK
 activity) may be measured and kept if they win. State the staleness bound in the ledger row.
 
+## Round 2 (user decisions, 2026-12-16 06:40)
+
+- Base is now s3 (`bin/ventop-ai-s3`, sha256 `7f4051ce…4d15`, session `4b0d966` + edgetop-core
+  `f17a8ea`), or the newest `sN` the orchestrator names in your brief.
+- Approved: X26-B2 integrate (power = V x I); X26-a experiment (stopped-fan 5-channel scan every
+  15 s, fan start may show up to 15 s late); stale-temperature fix experiment (cache lifetimes
+  900/1900 ms instead of 1000/2000 ms); I2C autosuspend measurement on ventuno-one only: a
+  temporary sudo sysfs write to `power/autosuspend_delay_ms` of the `a90000.i2c` controller,
+  restored to its original value before the run ends (no udev rule, no persistent change);
+  release prep after the experiments (version bumps chosen by cargo-semver-checks, release notes,
+  file_cache size limit; never tag, never push).
+- Rejected: X26-B1. Confirmed: X08 (5 s placement reuse, already in s3).
+- ventuno-two was restarted by the user at about 06:40. The NPU rule above stays until an
+  `npu_probe_check.sh` run on ventuno-two is clean.
+- Hard stop for board work: 10:03.
+
 ## Reporting
 
 - Raw output: board `runs/<exp>/`, copied to `docs/experiments/runs-2026-12-15/<exp>/`.

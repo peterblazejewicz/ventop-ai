@@ -69,3 +69,14 @@ Same as the 12-13 ledger: `docs/experiments/tools/bench.py <bin> <label> --quick
 ## Orchestrator observations
 
 - 2026-12-16 01:00, ventuno-two, read-only (`free -m`, `/proc/meminfo`, top RSS), after the X29 NPU failures: used 4592 MB of 15284 MB (watchdog 30 %, 9-11 % before 00:26); AnonPages 1062 MB, SUnreclaim 197 MB, Shmem 141 MB, Cached 3321 MB; largest processes LabRadio.Speech 525 MB (not ours), gnome-shell 251 MB, mutter-x11-frames 103 MB, Xwayland 98 MB; `/sys/kernel/dmabuf/buffers` empty to the user. About 3 GB of used memory is not accounted to processes or slab; consistent with about ten 285 MB fastrpc mappings never released (hypothesis). Steady at 30 % through 02:58 per the watchdog.
+
+## User decisions (2026-12-16 06:40)
+
+- X26-B2 (power = V x I): approved; integrate and confirm.
+- X26-B1 (fan fault check every 15 s): rejected.
+- X26-a (stopped-fan scan every 15 s): approved as an experiment (ventuno-two).
+- X08 (5 s `--proc` placement reuse): confirmed as it is in s3.
+- Stale-temperature fix (cache lifetimes 900/1900 ms): approved as an experiment.
+- I2C autosuspend delay: temporary sudo measurement on ventuno-one, restored afterwards.
+- Release prep after the experiments: version bumps by cargo-semver-checks, release notes, file_cache size limit; no tag, no push.
+- ventuno-two restarted by the user (CDSP recovery); NPU probe with s3 owed there.
