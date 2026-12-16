@@ -1,0 +1,23 @@
+18:16:05 stream p1 s5
+18:17:09 stream p1 s6
+18:18:12 done stream 1
+clean
+18:18:15 stream p2 s6
+18:19:19 stream p2 s5
+18:20:22 done stream 2
+clean
+18:20:25 mcp r1 core2 s5
+18:20:55 mcp r1 core2 s6
+18:21:26 mcp r1 core5 s5
+18:21:58 mcp r1 core5 s6
+18:22:29 done mcp 1
+clean
+18:22:33 mcp r2 core2 s6
+18:23:03 mcp r2 core2 s5
+18:23:34 mcp r2 core5 s6
+18:24:06 mcp r2 core5 s5
+18:24:37 done mcp 2
+clean
+18:24:40 parity s5 vs s6
+18:25:00 done parity 
+clean
