@@ -18,7 +18,7 @@ use crate::hardware::{
 use crate::hexagon::{collect_hexagon_snapshot_with_inputs, nsp_silicon_thermals_from_raw};
 use crate::sysinfo_ext::{
     get_cpu_stats, get_tracked_processes_with_predicate_opts, get_zram_info, is_ventuno_big_core,
-    CpuStats,
+    CpuMemSampler, CpuStats,
 };
 
 use super::types::{CpuSnapshot, HostInfo, MemorySnapshot, StatsSnapshot, VentopSnapshot};
@@ -79,40 +79,44 @@ pub fn compute_cpu_pct_from_stats(
 /// Collect a complete snapshot of all Ventuno Q Dual-Brain telemetry
 pub fn collect_snapshot(
     sys: &mut System,
+    cpu_mem: &mut CpuMemSampler,
     tracked_patterns: &[String],
     include_threads: bool,
 ) -> VentopSnapshot {
     if !tracked_patterns.is_empty() {
         crate::sysinfo_ext::refresh_tracked_processes(sys, tracked_patterns);
     }
-    sys.refresh_cpu_usage();
+    cpu_mem.refresh();
     // Keep the first /proc/stat sample: user/system/idle % are then measured over the window,
     // not since boot.
-    *PREV_CPU_STATS.lock().unwrap() = Some(get_cpu_stats());
+    *PREV_CPU_STATS.lock().unwrap() = cpu_mem.cpu_stats();
     let _ = get_memory_transfer_metrics();
     let _ = get_storage_snapshot();
     let _ = get_network_snapshot();
     std::thread::sleep(ONESHOT_WINDOW);
-    sys.refresh_cpu_usage();
-    sys.refresh_memory();
+    cpu_mem.refresh();
     if !tracked_patterns.is_empty() {
         crate::sysinfo_ext::refresh_tracked_processes(sys, tracked_patterns);
     }
 
-    build_snapshot_internal(sys, tracked_patterns, include_threads)
+    build_snapshot_internal(sys, cpu_mem, tracked_patterns, include_threads)
 }
 
-/// Fast continuous snapshot collector without sleep delay
+/// Fast continuous snapshot collector without sleep delay. `cpu_mem` holds this tick's
+/// `/proc/stat` and `/proc/meminfo` sample (the caller refreshes it); one never refreshed gives
+/// no per-core values and zero memory, and `cpu.stat` then reads `/proc/stat` itself.
 pub fn collect_snapshot_continuous(
     sys: &System,
+    cpu_mem: &CpuMemSampler,
     tracked_patterns: &[String],
     include_threads: bool,
 ) -> VentopSnapshot {
-    build_snapshot_internal(sys, tracked_patterns, include_threads)
+    build_snapshot_internal(sys, cpu_mem, tracked_patterns, include_threads)
 }
 
 fn build_snapshot_internal(
     sys: &System,
+    cpu_mem: &CpuMemSampler,
     tracked_patterns: &[String],
     include_threads: bool,
 ) -> VentopSnapshot {
@@ -146,20 +150,19 @@ fn build_snapshot_internal(
         }
     };
 
-    let cpus = sys.cpus();
-    let total_load_pct = if !cpus.is_empty() {
-        cpus.iter().map(|c| c.cpu_usage()).sum::<f32>() / cpus.len() as f32
+    let per_core_pct: Vec<f32> = cpu_mem.per_core_pct();
+    let total_load_pct = if !per_core_pct.is_empty() {
+        per_core_pct.iter().sum::<f32>() / per_core_pct.len() as f32
     } else {
         0.0
     };
 
-    let per_core_pct: Vec<f32> = cpus.iter().map(|c| c.cpu_usage()).collect();
     let cpu_clusters_section = prof::section("cpu.clusters");
     let clusters = get_cpu_clusters_with_load(&per_core_pct);
     let per_core_freq_mhz = if crate::file_cache::is_default_sysfs_root()
         && clusters.iter().any(|c| c.cur_freq_mhz > 0)
     {
-        let num_cores = cpus.len().max(8);
+        let num_cores = per_core_pct.len().max(8);
         let mut freqs = vec![0u32; num_cores];
         for cl in &clusters {
             for &core_id in &cl.cores {
@@ -206,7 +209,7 @@ fn build_snapshot_internal(
 
     let ((user_pct, system_pct, iowait_pct, idle_pct), cpu_total_ticks) =
         prof::time("cpu.stat", || {
-            let cpu_stats = get_cpu_stats();
+            let cpu_stats = cpu_mem.cpu_stats().unwrap_or_else(get_cpu_stats);
             let mut lock = PREV_CPU_STATS.lock().unwrap();
             let pcts = compute_cpu_pct_from_stats(&cpu_stats, lock.as_ref());
             let window = lock
@@ -229,13 +232,14 @@ fn build_snapshot_internal(
         idle_pct,
     };
 
+    let mem = cpu_mem.memory();
     let memory = MemorySnapshot {
-        total_bytes: sys.total_memory(),
-        used_bytes: sys.used_memory(),
-        available_bytes: sys.available_memory(),
-        free_bytes: sys.free_memory(),
-        swap_total_bytes: sys.total_swap(),
-        swap_used_bytes: sys.used_swap(),
+        total_bytes: mem.total,
+        used_bytes: mem.used(),
+        available_bytes: mem.available,
+        free_bytes: mem.free,
+        swap_total_bytes: mem.swap_total,
+        swap_used_bytes: mem.used_swap(),
         zram: prof::time("mem.zram", get_zram_info),
         transfers: Some(prof::time("mem.transfers", get_memory_transfer_metrics)),
     };
@@ -283,6 +287,7 @@ fn build_snapshot_internal(
                 is_ventuno_big_core,
                 include_threads,
                 cpu_total_ticks,
+                cpu_mem.ncpus(),
             )
         }))
     } else {
@@ -367,7 +372,12 @@ mod tests {
     #[test]
     fn test_ventop_snapshot_serialization() {
         let sys = System::new();
-        let snapshot = collect_snapshot_continuous(&sys, &[], false);
+        let snapshot = collect_snapshot_continuous(
+            &sys,
+            &crate::sysinfo_ext::CpuMemSampler::default(),
+            &[],
+            false,
+        );
         let json = serde_json::to_string(&snapshot).expect("should serialize");
         assert!(json.contains("Arduino Ventuno Q") || json.contains("Snapdragon"));
         assert!(json.contains("\"available_bytes\":"));

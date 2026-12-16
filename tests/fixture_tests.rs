@@ -518,7 +518,12 @@ fn test_suite4_high_board_power_without_npu_client() {
 
     // The --summary sample counts no NPU activity despite high power
     let sys = sysinfo::System::new();
-    let snap = collect_snapshot_continuous(&sys, &[], false);
+    let snap = collect_snapshot_continuous(
+        &sys,
+        &ventop_ai::sysinfo_ext::CpuMemSampler::default(),
+        &[],
+        false,
+    );
     let platform = ventop_ai::platform::VentunoPlatform::new(Vec::new(), false);
     let sample = edgetop_core::EdgePlatform::extract_summary_sample(&platform, &snap, 50.0);
     assert!(!sample.accelerator_active);
@@ -671,14 +676,24 @@ fn test_suite6_interval_delta_cpu_percentages_sum() {
 
     fixture.set_proc_stat("cpu  10000 500 2000 80000 100 50 20 0 0 0\n");
     let sys = sysinfo::System::new();
-    let snap1 = collect_snapshot_continuous(&sys, &[], false);
+    let snap1 = collect_snapshot_continuous(
+        &sys,
+        &ventop_ai::sysinfo_ext::CpuMemSampler::default(),
+        &[],
+        false,
+    );
     let sum_snap1 =
         snap1.cpu.user_pct + snap1.cpu.system_pct + snap1.cpu.iowait_pct + snap1.cpu.idle_pct;
     assert!((sum_snap1 - 100.0).abs() < 0.01);
 
     // Advance /proc/stat
     fixture.set_proc_stat("cpu  10600 500 2300 80800 150 90 40 0 0 0\n");
-    let snap2 = collect_snapshot_continuous(&sys, &[], false);
+    let snap2 = collect_snapshot_continuous(
+        &sys,
+        &ventop_ai::sysinfo_ext::CpuMemSampler::default(),
+        &[],
+        false,
+    );
     let sum_snap2 =
         snap2.cpu.user_pct + snap2.cpu.system_pct + snap2.cpu.iowait_pct + snap2.cpu.idle_pct;
     assert!(
@@ -689,7 +704,12 @@ fn test_suite6_interval_delta_cpu_percentages_sum() {
 
     // Advance /proc/stat again
     fixture.set_proc_stat("cpu  11250 520 2700 81500 200 120 70 0 0 0\n");
-    let snap3 = collect_snapshot_continuous(&sys, &[], false);
+    let snap3 = collect_snapshot_continuous(
+        &sys,
+        &ventop_ai::sysinfo_ext::CpuMemSampler::default(),
+        &[],
+        false,
+    );
     let sum_snap3 =
         snap3.cpu.user_pct + snap3.cpu.system_pct + snap3.cpu.iowait_pct + snap3.cpu.idle_pct;
     assert!(

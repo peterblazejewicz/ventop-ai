@@ -21,6 +21,7 @@ use crate::snapshot::{
     collect_snapshot, collect_snapshot_continuous, format_oneshot, get_schema_json, VentopSnapshot,
     SCHEMA_FIELDS,
 };
+use crate::sysinfo_ext::CpuMemSampler;
 
 /// Identity and defaults of ventop-ai.
 pub static METADATA: PlatformMetadata = PlatformMetadata {
@@ -36,9 +37,12 @@ pub static METADATA: PlatformMetadata = PlatformMetadata {
     accelerator_name: "Hexagon v75 HTP NPU",
 };
 
-/// The Ventuno Q board: owns the sysinfo state that CPU and process rates are measured against.
+/// The Ventuno Q board: owns the state that CPU and process rates are measured against.
 pub struct VentunoPlatform {
+    /// Process list for `--proc` outside the `/proc` fast path (fixture sysfs roots).
     sys: System,
+    /// Per-core CPU %, the `/proc/stat` total and memory: one read of each file per snapshot.
+    cpu_mem: CpuMemSampler,
     /// `--proc` patterns; used when a tick context brings none (MCP requests).
     tracked_patterns: Vec<String>,
     include_threads: bool,
@@ -50,6 +54,7 @@ impl VentunoPlatform {
     pub fn new(tracked_patterns: Vec<String>, include_threads: bool) -> Self {
         Self {
             sys: System::new(),
+            cpu_mem: CpuMemSampler::default(),
             tracked_patterns,
             include_threads,
             oneshot_window: false,
@@ -81,21 +86,20 @@ impl EdgePlatform for VentunoPlatform {
         if self.oneshot_window {
             // Once: CPU % over the window. A one-shot snapshot has no tick interval.
             self.oneshot_window = false;
-            let mut snapshot = collect_snapshot(&mut self.sys, &patterns, include_threads);
+            let mut snapshot =
+                collect_snapshot(&mut self.sys, &mut self.cpu_mem, &patterns, include_threads);
             snapshot.marker = ctx.marker.clone();
             return snapshot;
         }
 
-        prof::time("sysinfo", || {
-            self.sys.refresh_cpu_usage();
-            self.sys.refresh_memory();
-        });
+        prof::time("sysinfo", || self.cpu_mem.refresh());
         if !patterns.is_empty() {
             prof::time("proc.refresh", || {
                 crate::sysinfo_ext::refresh_tracked_processes(&mut self.sys, &patterns)
             });
         }
-        let mut snapshot = collect_snapshot_continuous(&self.sys, &patterns, include_threads);
+        let mut snapshot =
+            collect_snapshot_continuous(&self.sys, &self.cpu_mem, &patterns, include_threads);
         snapshot.interval_ms = ctx.interval_ms;
         snapshot.marker = ctx.marker.clone();
         snapshot
@@ -404,7 +408,12 @@ mod tests {
     fn test_mcp_snapshot_json_matches_payload() {
         let platform = VentunoPlatform::new(Vec::new(), false);
         let sys = System::new();
-        let mut snap = collect_snapshot_continuous(&sys, &[], false);
+        let mut snap = collect_snapshot_continuous(
+            &sys,
+            &crate::sysinfo_ext::CpuMemSampler::default(),
+            &[],
+            false,
+        );
         snap.thermals.raw_zones.insert("cpu-0-0".to_string(), 42);
         snap.cpu.total_load_pct = 63.8;
         snap.interval_ms = Some(200.0);
@@ -432,7 +441,12 @@ mod tests {
     fn test_events_keep_their_names() {
         let platform = VentunoPlatform::new(Vec::new(), false);
         let sys = System::new();
-        let mut snap = collect_snapshot_continuous(&sys, &[], false);
+        let mut snap = collect_snapshot_continuous(
+            &sys,
+            &crate::sysinfo_ext::CpuMemSampler::default(),
+            &[],
+            false,
+        );
         let ev = |event: Cow<'static, str>| ProcessLifecycleEvent {
             event,
             pid: 7,

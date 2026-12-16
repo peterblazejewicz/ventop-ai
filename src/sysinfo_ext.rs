@@ -270,37 +270,287 @@ impl CpuStats {
 }
 
 pub fn get_cpu_stats() -> CpuStats {
-    edgetop_core::file_cache::read_cached_bytes_with("/proc/stat", |bytes| {
-        let mut stats = CpuStats::default();
-        if let Ok(content) = std::str::from_utf8(bytes) {
-            for line in content.lines() {
-                if let Some(rest) = line.strip_prefix("cpu ") {
-                    let mut parts = rest.split_whitespace();
-                    if let (Some(u), Some(ni), Some(s), Some(id), Some(io), Some(irq), Some(si)) = (
-                        parts.next(),
-                        parts.next(),
-                        parts.next(),
-                        parts.next(),
-                        parts.next(),
-                        parts.next(),
-                        parts.next(),
-                    ) {
-                        stats.user = u.parse().unwrap_or(0);
-                        stats.nice = ni.parse().unwrap_or(0);
-                        stats.system = s.parse().unwrap_or(0);
-                        stats.idle = id.parse().unwrap_or(0);
-                        stats.iowait = io.parse().unwrap_or(0);
-                        stats.irq = irq.parse().unwrap_or(0);
-                        stats.softirq = si.parse().unwrap_or(0);
-                        stats.steal = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-                    }
-                    break;
+    edgetop_core::file_cache::read_cached_bytes_with("/proc/stat", parse_cpu_stats)
+        .unwrap_or_default()
+}
+
+/// The aggregate `cpu ` row of `/proc/stat`.
+fn parse_cpu_stats(bytes: &[u8]) -> CpuStats {
+    let mut stats = CpuStats::default();
+    if let Ok(content) = std::str::from_utf8(bytes) {
+        for line in content.lines() {
+            if let Some(rest) = line.strip_prefix("cpu ") {
+                let mut parts = rest.split_whitespace();
+                if let (Some(u), Some(ni), Some(s), Some(id), Some(io), Some(irq), Some(si)) = (
+                    parts.next(),
+                    parts.next(),
+                    parts.next(),
+                    parts.next(),
+                    parts.next(),
+                    parts.next(),
+                    parts.next(),
+                ) {
+                    stats.user = u.parse().unwrap_or(0);
+                    stats.nice = ni.parse().unwrap_or(0);
+                    stats.system = s.parse().unwrap_or(0);
+                    stats.idle = id.parse().unwrap_or(0);
+                    stats.iowait = io.parse().unwrap_or(0);
+                    stats.irq = irq.parse().unwrap_or(0);
+                    stats.softirq = si.parse().unwrap_or(0);
+                    stats.steal = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
                 }
+                break;
             }
         }
-        stats
-    })
-    .unwrap_or_default()
+    }
+    stats
+}
+
+/// The ten time fields of a `/proc/stat` row as sysinfo keeps them: guest time is taken out of
+/// user and nice (the kernel counts it in both).
+#[derive(Default, Debug, Clone, Copy)]
+struct CoreTimes {
+    user: u64,
+    nice: u64,
+    system: u64,
+    idle: u64,
+    iowait: u64,
+    irq: u64,
+    softirq: u64,
+    steal: u64,
+    guest: u64,
+    guest_nice: u64,
+}
+
+impl CoreTimes {
+    fn from_fields(f: &[u64; 10]) -> Self {
+        Self {
+            user: f[0].saturating_sub(f[8]),
+            nice: f[1].saturating_sub(f[9]),
+            system: f[2],
+            idle: f[3],
+            iowait: f[4],
+            irq: f[5],
+            softirq: f[6],
+            steal: f[7],
+            guest: f[8],
+            guest_nice: f[9],
+        }
+    }
+
+    fn system_time(&self) -> u64 {
+        self.system
+            .saturating_add(self.irq)
+            .saturating_add(self.softirq)
+    }
+
+    fn virtual_time(&self) -> u64 {
+        self.guest.saturating_add(self.guest_nice)
+    }
+
+    fn total_time(&self) -> u64 {
+        self.user
+            .saturating_add(self.nice)
+            .saturating_add(self.system_time())
+            .saturating_add(self.idle.saturating_add(self.iowait))
+            .saturating_add(self.virtual_time())
+            .saturating_add(self.steal)
+    }
+}
+
+/// One core's usage, computed as sysinfo 0.37 does (`CpuUsage::set`, `src/unix/linux/cpu.rs`):
+/// busy time (all but idle and iowait) over total time since the previous sample, in f32, at most
+/// 100. 0 until the core has a previous sample.
+#[derive(Default, Debug, Clone, Copy)]
+struct CoreUsage {
+    new: CoreTimes,
+    percent: f32,
+}
+
+impl CoreUsage {
+    fn first(f: &[u64; 10]) -> Self {
+        Self {
+            new: CoreTimes::from_fields(f),
+            percent: 0.0,
+        }
+    }
+
+    fn update(&mut self, f: &[u64; 10]) {
+        let old = self.new;
+        self.new = CoreTimes::from_fields(f);
+        let new = &self.new;
+        let (total_time, old_total_time) = (new.total_time(), old.total_time());
+        let nice_period = new.nice.saturating_sub(old.nice);
+        let user_period = new.user.saturating_sub(old.user);
+        let steal_period = new.steal.saturating_sub(old.steal);
+        let guest_period = new.virtual_time().saturating_sub(old.virtual_time());
+        let system_period = new.system_time().saturating_sub(old.system_time());
+        let total = if total_time > old_total_time {
+            (total_time - old_total_time) as f32
+        } else {
+            1.
+        };
+        let nice = nice_period as f32 / total;
+        let user = user_period as f32 / total;
+        let system = system_period as f32 / total;
+        let irq = (steal_period + guest_period) as f32 / total;
+        self.percent = ((nice + user + system + irq) * 100.).min(100.);
+    }
+}
+
+/// `/proc/meminfo` fields in bytes, kept and derived as sysinfo 0.37 does
+/// (`refresh_memory_specifics`, `src/unix/linux/system.rs`): a key missing from a later read keeps
+/// its last value; without `MemAvailable` (Linux < 3.14) available is
+/// free + buffers + cached + reclaimable slab - shmem.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemInfo {
+    pub total: u64,
+    pub free: u64,
+    pub available: u64,
+    buffers: u64,
+    page_cache: u64,
+    shmem: u64,
+    slab_reclaimable: u64,
+    pub swap_total: u64,
+    pub swap_free: u64,
+}
+
+impl MemInfo {
+    /// sysinfo `used_memory`: total - available.
+    pub fn used(&self) -> u64 {
+        self.total.saturating_sub(self.available)
+    }
+
+    /// sysinfo `used_swap`: swap total - swap free.
+    pub fn used_swap(&self) -> u64 {
+        self.swap_total.saturating_sub(self.swap_free)
+    }
+
+    fn update_from(&mut self, bytes: &[u8]) {
+        let Ok(content) = std::str::from_utf8(bytes) else {
+            return;
+        };
+        let mut mem_available_found = false;
+        for line in content.split('\n') {
+            let mut split = line.split(':');
+            let (Some(key), Some(value)) = (split.next(), split.next()) else {
+                continue;
+            };
+            let Some(Ok(value_kib)) = value.trim_start().split(' ').next().map(str::parse::<u64>)
+            else {
+                continue;
+            };
+            let field = match key {
+                "MemTotal" => &mut self.total,
+                "MemFree" => &mut self.free,
+                "MemAvailable" => {
+                    mem_available_found = true;
+                    &mut self.available
+                }
+                "Buffers" => &mut self.buffers,
+                "Cached" => &mut self.page_cache,
+                "Shmem" => &mut self.shmem,
+                "SReclaimable" => &mut self.slab_reclaimable,
+                "SwapTotal" => &mut self.swap_total,
+                "SwapFree" => &mut self.swap_free,
+                _ => continue,
+            };
+            *field = value_kib.saturating_mul(1_024);
+        }
+        if !mem_available_found {
+            self.available = self
+                .free
+                .saturating_add(self.buffers)
+                .saturating_add(self.page_cache)
+                .saturating_add(self.slab_reclaimable)
+                .saturating_sub(self.shmem);
+        }
+    }
+}
+
+/// Per-core CPU %, the aggregate `/proc/stat` row and `/proc/meminfo` from one read of each file
+/// per tick. It replaces `System::refresh_cpu_usage` + `refresh_memory`: sysinfo read
+/// `/proc/stat` a second time for the per-core rows next to `cpu.stat` (X31). Per-core values
+/// follow sysinfo's rules: cores are positional rows fixed at the first read, and a read less
+/// than [`sysinfo::MINIMUM_CPU_UPDATE_INTERVAL`] after the last update keeps the last values.
+#[derive(Default, Debug)]
+pub struct CpuMemSampler {
+    cores: Vec<CoreUsage>,
+    last_core_update: Option<Instant>,
+    stat: Option<CpuStats>,
+    mem: MemInfo,
+}
+
+impl CpuMemSampler {
+    /// Reads `/proc/stat` and `/proc/meminfo` once each.
+    pub fn refresh(&mut self) {
+        let update_cores = self
+            .last_core_update
+            .is_none_or(|t| t.elapsed() >= sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+        if update_cores {
+            self.last_core_update = Some(Instant::now());
+        }
+        let cores = &mut self.cores;
+        self.stat = Some(
+            edgetop_core::file_cache::read_cached_bytes_with("/proc/stat", |bytes| {
+                if update_cores {
+                    update_core_usage(cores, bytes);
+                }
+                parse_cpu_stats(bytes)
+            })
+            .unwrap_or_default(),
+        );
+        let mem = &mut self.mem;
+        let _ = edgetop_core::file_cache::read_cached_bytes_with("/proc/meminfo", |bytes| {
+            mem.update_from(bytes)
+        });
+    }
+
+    /// The aggregate row of the last [`refresh`](Self::refresh); `None` before the first.
+    pub fn cpu_stats(&self) -> Option<CpuStats> {
+        self.stat
+    }
+
+    pub fn per_core_pct(&self) -> Vec<f32> {
+        self.cores.iter().map(|c| c.percent).collect()
+    }
+
+    /// Number of cores, as sysinfo's `cpus().len()`.
+    pub fn ncpus(&self) -> usize {
+        self.cores.len()
+    }
+
+    pub fn memory(&self) -> &MemInfo {
+        &self.mem
+    }
+}
+
+/// The `cpuN` rows that follow the aggregate row, as sysinfo reads them (missing fields are 0).
+fn update_core_usage(cores: &mut Vec<CoreUsage>, bytes: &[u8]) {
+    let mut lines = bytes.split(|&b| b == b'\n');
+    if !lines.next().is_some_and(|l| l.starts_with(b"cpu ")) {
+        return;
+    }
+    let first = cores.is_empty();
+    for (i, line) in lines.enumerate() {
+        if line.len() < 3 || &line[..3] != b"cpu" {
+            break;
+        }
+        let mut f = [0u64; 10];
+        let mut parts = line.split(|&b| b == b' ').filter(|s| !s.is_empty()).skip(1);
+        for v in f.iter_mut() {
+            *v = parts
+                .next()
+                .and_then(|p| std::str::from_utf8(p).ok())
+                .and_then(|p| p.parse().ok())
+                .unwrap_or(0);
+        }
+        if first {
+            cores.push(CoreUsage::first(&f));
+        } else if let Some(core) = cores.get_mut(i) {
+            core.update(&f);
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1781,13 +2031,15 @@ fn affinity_profile(
 ///
 /// `cpu_total_ticks` is the `/proc/stat` total (all CPU time fields) at the previous and the
 /// current snapshot; with the `/proc` fast path the CPU % of a process is its utime + stime
-/// delta over that window, as sysinfo computes it from its own CPU refresh.
+/// delta over that window, as sysinfo computes it from its own CPU refresh; `ncpus` is the
+/// number of cores in that `/proc/stat` sample (sysinfo's `cpus().len()`).
 pub fn get_tracked_processes_with_predicate_opts<F>(
     sys: &System,
     patterns: &[String],
     is_big_core: F,
     include_threads: bool,
     cpu_total_ticks: Option<(u64, u64)>,
+    ncpus: usize,
 ) -> Vec<ProcessAffinityProfile>
 where
     F: Fn(u32) -> bool + Copy,
@@ -1800,18 +2052,13 @@ where
     {
         let mut guard = TRACK_SCAN.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(scan) = guard.as_mut().filter(|s| s.direct) {
-            let mut profiles = tracked_profiles_direct(
-                scan,
-                sys.cpus().len(),
-                cpu_total_ticks,
-                is_big_core,
-                include_threads,
-            );
+            let mut profiles =
+                tracked_profiles_direct(scan, ncpus, cpu_total_ticks, is_big_core, include_threads);
             profiles.sort_by(busiest_first);
             return profiles;
         }
     }
-    let _ = cpu_total_ticks;
+    let _ = (cpu_total_ticks, ncpus);
 
     let mut profiles = Vec::new();
     let current_pid = std::process::id();
@@ -2078,6 +2325,121 @@ mod tests {
         assert_eq!(lower_trimmed(&mut a), "gnome-shell");
         let mut b = b"\xffWorker ".to_vec();
         assert_eq!(lower_trimmed(&mut b), "\u{FFFD}worker");
+    }
+
+    #[test]
+    fn test_core_usage_follows_sysinfo_rules() {
+        let stat = |cpu0: &str, cpu1: &str| {
+            format!("cpu  1 2 3 4 5 6 7 8 0 0\ncpu0 {cpu0}\ncpu1 {cpu1}\nintr 99 1 2\nctxt 5\n")
+        };
+        let mut cores = Vec::new();
+        update_core_usage(
+            &mut cores,
+            stat("100 10 50 1000 20 5 5 0 0 0", "200 0 0 800 0 0 0 0 50 0").as_bytes(),
+        );
+        assert_eq!(cores.len(), 2, "rows stop at the first non-cpu line");
+        assert!(
+            cores.iter().all(|c| c.percent == 0.0),
+            "0 until a second sample"
+        );
+
+        update_core_usage(
+            &mut cores,
+            stat("160 10 70 1100 30 10 5 2 0 0", "300 0 0 850 0 0 0 0 100 0").as_bytes(),
+        );
+        // cpu0: busy = user 60 + system/irq/softirq 25 + steal 2 = 87 of 197 (idle + iowait 110).
+        assert!((cores[0].percent - 87.0 / 197.0 * 100.0).abs() < 1e-4);
+        // cpu1: guest (50) is counted once although the kernel also counts it in user.
+        assert!((cores[1].percent - 100.0 / 150.0 * 100.0).abs() < 1e-4);
+
+        // A later read with fewer rows updates the rows it has; a bad aggregate row updates none.
+        update_core_usage(&mut cores, b"cpu  1\ncpu0 160 10 70 1100 30 10 5 2 0 0\n");
+        assert_eq!(cores.len(), 2);
+        assert_eq!(cores[0].percent, 0.0, "no time passed");
+        assert!((cores[1].percent - 66.666_67).abs() < 1e-3);
+        update_core_usage(&mut cores, b"intr 1\ncpu0 999 0 0 0 0 0 0 0 0 0\n");
+        assert_eq!(cores[0].new.user, 160);
+    }
+
+    #[test]
+    fn test_meminfo_follows_sysinfo_rules() {
+        let mut m = MemInfo::default();
+        m.update_from(
+            b"MemTotal:       16000 kB\nMemFree:            1000 kB\nMemAvailable:    8000 kB\n\
+              Buffers:          10 kB\nCached:           20 kB\nSwapCached:  7 kB\nShmem: 5 kB\n\
+              SReclaimable:  3 kB\nSwapTotal:   4000 kB\nSwapFree:   1000 kB\nHugePages_Total:  0\n",
+        );
+        assert_eq!(m.total, 16000 * 1024);
+        assert_eq!(m.free, 1000 * 1024);
+        assert_eq!(m.available, 8000 * 1024);
+        assert_eq!(m.used(), 8000 * 1024);
+        assert_eq!(m.swap_total, 4000 * 1024);
+        assert_eq!(m.used_swap(), 3000 * 1024);
+        assert_eq!(m.page_cache, 20 * 1024, "Cached, not SwapCached");
+
+        // A key missing from a later read keeps its value; no MemAvailable -> the old estimate.
+        m.update_from(b"MemFree: 2000 kB\nBuffers: 10 kB\n");
+        assert_eq!(m.total, 16000 * 1024);
+        assert_eq!(m.available, (2000 + 10 + 20 + 3 - 5) * 1024);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_cpu_mem_sampler_matches_sysinfo_live() {
+        // Real /proc: keep out of the tests that point VENTOP_SYSFS_ROOT at a fixture.
+        let _env = crate::file_cache::TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut ours = CpuMemSampler::default();
+        let mut sys = System::new();
+        sys.refresh_cpu_usage();
+        ours.refresh();
+        assert_eq!(ours.ncpus(), sys.cpus().len());
+        assert!(ours.cpu_stats().is_some_and(|s| s.total_ticks() > 0));
+
+        // Memory: equal to sysinfo's when /proc/meminfo did not change between the reads.
+        let fields = |total, free, avail, used, swap_total, swap_used| {
+            [total, free, avail, used, swap_total, swap_used]
+        };
+        let mut matched = false;
+        for _ in 0..50 {
+            sys.refresh_memory();
+            ours.refresh();
+            let a = fields(
+                sys.total_memory(),
+                sys.free_memory(),
+                sys.available_memory(),
+                sys.used_memory(),
+                sys.total_swap(),
+                sys.used_swap(),
+            );
+            sys.refresh_memory();
+            let b = fields(
+                sys.total_memory(),
+                sys.free_memory(),
+                sys.available_memory(),
+                sys.used_memory(),
+                sys.total_swap(),
+                sys.used_swap(),
+            );
+            let m = ours.memory();
+            let o = fields(
+                m.total,
+                m.free,
+                m.available,
+                m.used(),
+                m.swap_total,
+                m.used_swap(),
+            );
+            assert_eq!(o[0], a[0], "total");
+            assert_eq!(o[4], a[4], "swap total");
+            if a == b {
+                assert_eq!(o, a, "total, free, available, used, swap total, swap used");
+                matched = true;
+                break;
+            }
+        }
+        assert!(matched, "/proc/meminfo changed between every pair of reads");
     }
 
     #[test]
@@ -2597,6 +2959,7 @@ mod tests {
             is_ventuno_big_core,
             false,
             Some((0, 800)),
+            sys.cpus().len(),
         );
         let p = got.iter().find(|p| p.pid == pid).expect("child tracked");
 
@@ -2630,6 +2993,7 @@ mod tests {
             is_ventuno_big_core,
             false,
             Some((800, 1600)),
+            sys.cpus().len(),
         );
         assert!(
             got.iter().all(|p| p.pid != pid),
