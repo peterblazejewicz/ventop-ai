@@ -12,4 +12,5 @@ pub mod platform;
 pub mod proc_scan;
 pub mod snapshot;
 pub mod sysinfo_ext;
+pub mod tick_cache;
 pub mod ui;

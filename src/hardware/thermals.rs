@@ -124,7 +124,11 @@ pub fn get_consolidated_thermals() -> VentunoThermals {
             std::sync::Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {
-                if ts.elapsed().as_millis() < 1000 {
+                if crate::tick_cache::is_fresh(
+                    ts,
+                    std::time::Instant::now(),
+                    crate::tick_cache::ONE_TICK,
+                ) {
                     return cached.clone();
                 }
             }
