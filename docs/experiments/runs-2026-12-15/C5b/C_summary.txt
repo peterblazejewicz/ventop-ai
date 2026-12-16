@@ -1,0 +1,13 @@
+bench --quick --only stream, ms CPU per tick (p1 / p2, mean)
+  stream --stream 1000                       s4 6.44/15.77 (11.11)  s5 8.25/7.80 (8.03)  s5-s4 -3.08
+  stream --stream 200                        s4 2.82/2.49 (2.66)  s5 2.81/2.74 (2.78)  s5-s4 +0.12
+  stream --stream 1000 --proc gnome-shell    s4 9.13/9.47 (9.30)  s5 9.39/9.43 (9.41)  s5-s4 +0.11
+s4: ticks 20, fan_rpm paths ['power_fan.fan_rpm']
+   fan_rpm min/max/mean 5274/5400/5335, zero values 0
+   board_power_watts n 20 min/max/mean 8.356/9.744/8.5105, max decimals 6
+   fan per tick: [5284, 5284, 5284, 5284, 5400, 5400, 5400, 5400, 5386, 5386, 5386, 5274, 5274, 5274, 5274, 5390, 5390, 5390, 5274, 5274]
+s5: ticks 20, fan_rpm paths ['power_fan.fan_rpm']
+   fan_rpm min/max/mean 5274/5400/5363, zero values 0
+   board_power_watts n 20 min/max/mean 8.356/9.744/8.5096, max decimals 3
+   fan per tick: [5284, 5284, 5284, 5284, 5400, 5400, 5400, 5400, 5386, 5386, 5386, 5386, 5382, 5382, 5382, 5390, 5390, 5390, 5390, 5274]
+pair: fan_rpm equal on 15 of 20 ticks (the 5 others straddle a 3 s fan-cache refresh: values 5274-5390 in both, never 0); s5 started 20 ms before s4

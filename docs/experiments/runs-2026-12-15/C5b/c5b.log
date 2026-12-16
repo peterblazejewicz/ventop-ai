@@ -1,0 +1,22 @@
+08:12:05 fan hwmon0/fan1_input=5396 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+08:12:05 parity s4 vs s5
+08:12:27 pair s4 + s5 raw
+08:12:47 fan hwmon0/fan1_input=5280 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+08:12:47 done parity  
+clean
+08:12:51 fan hwmon0/fan1_input=5378 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+08:12:51 bench --quick --only stream p1 s4
+08:13:55 done bench 1 s4
+clean
+08:13:59 fan hwmon0/fan1_input=5408 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+08:13:59 bench --quick --only stream p1 s5
+08:15:02 done bench 1 s5
+clean
+08:15:06 fan hwmon0/fan1_input=5396 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+08:15:06 bench --quick --only stream p2 s5
+08:16:09 done bench 2 s5
+clean
+08:16:13 fan hwmon0/fan1_input=5390 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+08:16:14 bench --quick --only stream p2 s4
+08:17:17 done bench 2 s4
+clean
