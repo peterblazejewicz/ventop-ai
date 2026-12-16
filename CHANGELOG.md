@@ -69,6 +69,13 @@ All notable changes to `ventop-ai` are documented in this file.
   10.2 ms (-48 %), one-shot `--json` 122 -> 95 ms, MCP process CPU for a diagnostics + snapshot
   pair -48 %. Idle GPU clients (above) save another 0.2-0.8 ms per tick, not in these numbers.
 
+### Fixed
+- **Temperatures refresh on every 1 s tick**: the thermals cache (consolidated thermal zones and
+  the NSP silicon temperatures) had a 1000 ms lifetime and was stamped at or after its read, so at
+  1 s ticks it was still valid on about half the ticks and the temperatures were often one tick
+  old. Its lifetime is now 900 ms, so the temperatures are read on every 1 s tick. Cost on the
+  Ventuno Q: about +0.25 ms CPU per tick on a big core and +0.52 ms on a little core.
+
 ## [0.5.1] - 2026-12-13
 
 ### Fixed
