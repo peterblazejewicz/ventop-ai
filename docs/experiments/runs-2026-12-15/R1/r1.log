@@ -1,0 +1,25 @@
+R1 board check resume, ventuno-two, 2026-12-16 (board up since the 08:24 reboot; times are board local)
+pre-check 17:57: no ventop/llama process; load 0.16; a short-lived ubuntu-release-upgrader check-new-release-gtk (not ours) gone before the first run
+sha256 bin/ventop-ai-s5    29d6afc244e7fc51e116db47c0133d292deac185026f57a6c1300cccee356f28 (ok)
+sha256 bin/ventop-ai-s5lim 94a35d560d2e7f510d6ac3a5acc18bb2adb46304d5a9cf7020114cf73fa5825c (ok)
+r1.sh cannot run one test: whole stream pass 1 rerun; pre-reboot p1 files kept in prereboot/
+17:57:47 stream p1 s5
+17:58:50 stream p1 s5lim
+17:59:53 done stream 1 / clean
+17:59:57 stream p2 s5lim
+18:01:00 stream p2 s5
+18:02:03 done stream 2 / clean
+18:02:08 tui r1 s5
+18:02:28 tui r1 s5lim
+18:02:48 done tui 1 / clean
+18:02:53 tui r2 s5lim
+18:03:14 tui r2 s5
+18:03:34 done tui 2 / clean
+18:03:38 mcp r1 core2 s5
+18:04:09 mcp r1 core2 s5lim
+18:04:40 done mcp 1 / clean
+18:04:43 mcp r2 core2 s5lim
+18:05:14 mcp r2 core2 s5
+18:05:45 done mcp 2 / clean
+18:05:50 parity s5 vs s5lim
+18:06:10 done parity / clean
