@@ -356,59 +356,17 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
     let plan = HWMON_PLAN.get_or_init(|| prof::time("power.plan", discover_static_hwmon_plan));
 
     static FAN_CACHE: std::sync::Mutex<Option<FanCacheState>> = std::sync::Mutex::new(None);
-    const FAN_TTL_MS: u128 = 3000;
-    const FULL_FAN_RESCAN_SECS: u64 = 15;
 
     let mut result = HardwarePowerFan::default();
 
     let (fan_rpm, fan_device) = {
         let mut fguard = FAN_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        let now = std::time::Instant::now();
-        if let Some(ref state) = *fguard {
-            if now.duration_since(state.ts).as_millis() < FAN_TTL_MS {
-                (state.rpm, state.device.clone())
-            } else if let Some((cand_idx, ch_idx)) = state.active_channel {
-                // Fast-path only when there is a single fan device at the winning priority (e.g. Ventuno Q's single EMC2305)
-                let single_top_dev = plan.fan_candidates.get(cand_idx).is_some_and(|c| {
-                    plan.fan_candidates
-                        .iter()
-                        .filter(|o| o.priority >= c.priority)
-                        .count()
-                        == 1
-                });
-                if single_top_dev
-                    && now.duration_since(state.last_full_scan).as_secs() < FULL_FAN_RESCAN_SECS
-                {
-                    if let Some((ref inp, ref flt)) =
-                        plan.fan_candidates[cand_idx].channels.get(ch_idx)
-                    {
-                        let fast = prof::time("power.fan_fast", || read_fan_channel(inp, flt));
-                        if let Some(rpm) = fast.filter(|&r| r > 0) {
-                            let dev = Some(plan.fan_candidates[cand_idx].device_name.clone());
-                            let last_full = state.last_full_scan;
-                            *fguard = Some(FanCacheState {
-                                rpm: Some(rpm),
-                                device: dev.clone(),
-                                ts: now,
-                                active_channel: Some((cand_idx, ch_idx)),
-                                last_full_scan: last_full,
-                            });
-                            (Some(rpm), dev)
-                        } else {
-                            scan_all_fan_channels_and_cache(plan, &mut fguard, now)
-                        }
-                    } else {
-                        scan_all_fan_channels_and_cache(plan, &mut fguard, now)
-                    }
-                } else {
-                    scan_all_fan_channels_and_cache(plan, &mut fguard, now)
-                }
-            } else {
-                scan_all_fan_channels_and_cache(plan, &mut fguard, now)
-            }
-        } else {
-            scan_all_fan_channels_and_cache(plan, &mut fguard, now)
-        }
+        refresh_fan_state(
+            &plan.fan_candidates,
+            &mut fguard,
+            std::time::Instant::now(),
+            read_fan_channel,
+        )
     };
 
     result.fan_rpm = fan_rpm;
@@ -477,10 +435,68 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
     result
 }
 
-fn scan_all_fan_channels_and_cache(
-    plan: &StaticHwmonPlan,
+/// Fan value lifetime: a read value is reused for 3 s.
+const FAN_TTL_MS: u128 = 3000;
+/// All channels of all fan devices are read at least this often.
+const FULL_FAN_RESCAN_SECS: u64 = 15;
+
+/// Fan speed for one collect, from the cache or from hwmon reads (`read` = `read_fan_channel`,
+/// one or two I2C transactions per channel). Rules, after the 3 s value lifetime:
+/// - one channel spins (single top-priority fan device): read only that channel; a stop or
+///   fault there triggers a full scan at once;
+/// - the last full scan read 0 RPM on every channel (fan stopped, X26-a): no reads until the
+///   next full scan, so a fan start is reported at most `FULL_FAN_RESCAN_SECS` (plus one
+///   collect) late; the kernel's thermal governor controls the fan, this only delays the report;
+/// - otherwise, or `FULL_FAN_RESCAN_SECS` after the last full scan: read all channels.
+fn refresh_fan_state(
+    fans: &[FanDevicePlan],
     fguard: &mut Option<FanCacheState>,
     now: std::time::Instant,
+    mut read: impl FnMut(&str, &str) -> Option<u32>,
+) -> (Option<u32>, Option<String>) {
+    let Some(state) = fguard.as_ref() else {
+        return scan_all_fan_channels_and_cache(fans, fguard, now, &mut read);
+    };
+    if now.duration_since(state.ts).as_millis() < FAN_TTL_MS {
+        return (state.rpm, state.device.clone());
+    }
+    let last_full_scan = state.last_full_scan;
+    if now.duration_since(last_full_scan).as_secs() >= FULL_FAN_RESCAN_SECS {
+        return scan_all_fan_channels_and_cache(fans, fguard, now, &mut read);
+    }
+    let Some((cand_idx, ch_idx)) = state.active_channel else {
+        if state.rpm == Some(0) {
+            return (state.rpm, state.device.clone());
+        }
+        return scan_all_fan_channels_and_cache(fans, fguard, now, &mut read);
+    };
+    // Fast-path only when there is a single fan device at the winning priority (e.g. Ventuno Q's single EMC2305)
+    let single_top_dev = fans
+        .get(cand_idx)
+        .is_some_and(|c| fans.iter().filter(|o| o.priority >= c.priority).count() == 1);
+    let channel = fans.get(cand_idx).and_then(|c| c.channels.get(ch_idx));
+    if let (true, Some((inp, flt))) = (single_top_dev, channel) {
+        let fast = prof::time("power.fan_fast", || read(inp, flt));
+        if let Some(rpm) = fast.filter(|&r| r > 0) {
+            let dev = Some(fans[cand_idx].device_name.clone());
+            *fguard = Some(FanCacheState {
+                rpm: Some(rpm),
+                device: dev.clone(),
+                ts: now,
+                active_channel: Some((cand_idx, ch_idx)),
+                last_full_scan,
+            });
+            return (Some(rpm), dev);
+        }
+    }
+    scan_all_fan_channels_and_cache(fans, fguard, now, &mut read)
+}
+
+fn scan_all_fan_channels_and_cache(
+    fans: &[FanDevicePlan],
+    fguard: &mut Option<FanCacheState>,
+    now: std::time::Instant,
+    read: &mut impl FnMut(&str, &str) -> Option<u32>,
 ) -> (Option<u32>, Option<String>) {
     let _section = prof::section("power.fan_scan");
     let mut best_prio = 0u8;
@@ -488,12 +504,12 @@ fn scan_all_fan_channels_and_cache(
     let mut best_dev: Option<String> = None;
     let mut best_idx: Option<(usize, usize)> = None;
 
-    for (cand_idx, cand) in plan.fan_candidates.iter().enumerate() {
+    for (cand_idx, cand) in fans.iter().enumerate() {
         if cand.priority < best_prio {
             break;
         }
         for (ch_idx, (inp, flt)) in cand.channels.iter().enumerate() {
-            if let Some(rpm) = read_fan_channel(inp, flt) {
+            if let Some(rpm) = read(inp, flt) {
                 let should_replace = cand.priority > best_prio
                     || (cand.priority == best_prio && best_rpm.is_none_or(|prev| rpm > prev));
                 if should_replace {
@@ -985,7 +1001,12 @@ mod tests {
         };
         let mut fguard = None;
         let now = std::time::Instant::now();
-        let (rpm1, dev1) = scan_all_fan_channels_and_cache(&plan, &mut fguard, now);
+        let (rpm1, dev1) = scan_all_fan_channels_and_cache(
+            &plan.fan_candidates,
+            &mut fguard,
+            now,
+            &mut read_fan_channel,
+        );
         assert_eq!(rpm1, Some(2500));
         assert_eq!(dev1.as_deref(), Some("emc2305"));
         assert_eq!(fguard.as_ref().unwrap().active_channel, Some((0, 0)));
@@ -1001,11 +1022,92 @@ mod tests {
         )
         .filter(|&r| r > 0)
         .is_none());
-        let (rpm2, _) = scan_all_fan_channels_and_cache(&plan, &mut fguard, now);
+        let (rpm2, _) = scan_all_fan_channels_and_cache(
+            &plan.fan_candidates,
+            &mut fguard,
+            now,
+            &mut read_fan_channel,
+        );
         assert_eq!(rpm2, Some(3100));
         assert_eq!(fguard.as_ref().unwrap().active_channel, Some((0, 1)));
 
         drop(_guard);
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    /// X26-a: with every channel at 0 RPM no channel is read between the 15 s full scans; a fan
+    /// that starts is reported at the next full scan; a spinning fan keeps the 3 s single-channel
+    /// read, and a stop of that fan is seen at its next read.
+    #[test]
+    fn test_stopped_fan_read_only_on_full_scan() {
+        let fans = vec![FanDevicePlan {
+            priority: 3,
+            device_name: "emc2305".to_string(),
+            channels: (0..5).map(|i| (i.to_string(), format!("f{i}"))).collect(),
+        }];
+        let t0 = std::time::Instant::now();
+        let mut state = None;
+        let mut rpm = [0u32; 5];
+        let mut reads = Vec::new(); // (second, channel)
+                                    // One collect per second, as `--stream 1000`.
+        let collect = |sec: u64,
+                       rpm: &[u32; 5],
+                       state: &mut Option<FanCacheState>,
+                       reads: &mut Vec<(u64, usize)>| {
+            let now = t0 + std::time::Duration::from_secs(sec);
+            refresh_fan_state(&fans, state, now, |inp, _| {
+                let ch: usize = inp.parse().unwrap();
+                reads.push((sec, ch));
+                Some(rpm[ch])
+            })
+            .0
+        };
+
+        // Stopped fan: one full scan at 0 s, then no reads until 15 s.
+        for sec in 0..4 {
+            assert_eq!(collect(sec, &rpm, &mut state, &mut reads), Some(0));
+        }
+        // The fan starts at 4 s: still reported stopped until the full scan at 15 s.
+        rpm[0] = 2500;
+        for sec in 4..15 {
+            assert_eq!(
+                collect(sec, &rpm, &mut state, &mut reads),
+                Some(0),
+                "at {sec} s"
+            );
+        }
+        assert_eq!(reads.len(), 5);
+        assert!(reads.iter().all(|&(sec, _)| sec == 0));
+        assert_eq!(collect(15, &rpm, &mut state, &mut reads), Some(2500));
+        assert_eq!(reads.len(), 10);
+        assert_eq!(state.as_ref().unwrap().active_channel, Some((0, 0)));
+
+        // Spinning fan: only channel 0, every 3 s (18, 21, 24, 27), full scan again at 30 s.
+        reads.clear();
+        for sec in 16..30 {
+            rpm[0] = 2500 + sec as u32;
+            assert!(collect(sec, &rpm, &mut state, &mut reads).is_some_and(|r| r > 0));
+        }
+        assert_eq!(reads, vec![(18, 0), (21, 0), (24, 0), (27, 0)]);
+        reads.clear();
+        assert_eq!(collect(30, &rpm, &mut state, &mut reads), Some(2529));
+        assert_eq!(reads.len(), 5);
+
+        // The fan stops at 31 s: the fast read at 33 s sees 0 and scans all channels at once;
+        // then nothing is read until the full scan at 48 s.
+        rpm[0] = 0;
+        reads.clear();
+        for sec in 31..48 {
+            let expect = if sec < 33 { Some(2529) } else { Some(0) };
+            assert_eq!(
+                collect(sec, &rpm, &mut state, &mut reads),
+                expect,
+                "at {sec} s"
+            );
+        }
+        assert_eq!(reads.len(), 6);
+        assert!(reads.iter().all(|&(sec, _)| sec == 33));
+        assert_eq!(collect(48, &rpm, &mut state, &mut reads), Some(0));
+        assert_eq!(reads.len(), 11);
     }
 }
