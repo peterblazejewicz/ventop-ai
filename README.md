@@ -385,6 +385,29 @@ sudo setcap cap_sys_admin,cap_sys_ptrace+ep /usr/local/bin/ventop-ai
 
 Alternatively, run `sudo ventop-ai` when performing dedicated VRAM benchmarking sessions.
 
+### Optional Board Tuning: I2C Autosuspend Delay
+
+This is a system setting, not a ventop-ai option. ventop-ai never changes it. The INA232 power
+monitor is on the GENI I2C controller `a90000.i2c`. By default the kernel suspends this controller
+250 ms after each transfer, so at 1 s polling every collect first waits for the controller to
+resume. A longer delay keeps it resumed between collects:
+
+```bash
+P=/sys/devices/platform/soc@0/ac0000.geniqup/a90000.i2c/power/autosuspend_delay_ms
+cat $P                      # default: 250
+echo 1500 | sudo tee $P     # keep the controller resumed for 1.5 s
+echo 250 | sudo tee $P      # restore the default
+```
+
+- Effect: MCP diagnostics about 3.4 ms faster when pinned to a big core and about 4.9 ms faster on
+  a little core. This is wall time only; process CPU time did not change beyond noise. Measured
+  on one board, in 2 rounds.
+- It helps only when you poll every 1.5 s or faster.
+- Cost: the controller stays active 100 % of the time instead of about 32 %. The extra power was
+  below what the INA232 can resolve (less than about 20-40 mW).
+- The same bus also has the Type-C controller, the HDMI bridge and the audio codec on it.
+- The value is not kept after a reboot.
+
 ---
 
 ## 9. Contributing
