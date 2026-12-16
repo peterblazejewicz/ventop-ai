@@ -1,0 +1,30 @@
+skip 1 windows; us CPU. per-occ = section CPU / n; /tick = section CPU / ticks
+ r c bin        tk proc mean    med | power_fan/tick | fast n per-occ | scan n per-occ | fan amort/tick | input n | fan rpm min-max (ticks>0) | cool state>0 samples, max C
+ 1 2 x26abase   59      5169   3948 |           1425 |   0      - |  16   3807 |           1032 |      80 | 0-0 (0) | 0, 36.5
+ 1 2 x26a       59      4525   3464 |            850 |   9   1485 |   3   4151 |            438 |      24 | 0-2806 (44) | 96, 37.3
+ 2 2 x26abase   59      5221   4103 |           1441 |   0      - |  16   3889 |           1055 |      80 | 0-0 (0) | 0, 36.5
+ 2 2 x26a       59      4687   3833 |            839 |   8   1453 |   3   4239 |            413 |      23 | 0-2796 (34) | 91, 36.9
+ 3 2 x26abase   59      5204   3533 |           1400 |   0      - |  16   3793 |           1028 |      80 | 0-0 (0) | 0, 36.2
+ 3 2 x26a       59      4629   4089 |            791 |   6   1464 |   3   4460 |            376 |      21 | 0-2790 (28) | 82, 36.9
+ 1 5 x26abase   59     15417  11655 |           2736 |   0      - |  15   4674 |           1188 |      75 | 0-0 (0) | 0, 35.8
+ 1 5 x26a       59     14033  10724 |           1677 |   0      - |   3   4619 |            235 |      15 | 0-0 (0) | 0, 36.9
+ 2 5 x26abase   59     15487  11708 |           2253 |   9   1782 |   7   5025 |            868 |      44 | 0-2790 (41) | 94, 37.7
+ 2 5 x26a       59     13562  10032 |           1543 |   0      - |   3   4674 |            238 |      15 | 0-0 (0) | 0, 36.5
+ 3 5 x26abase   59     14838  11867 |           2670 |   0      - |  16   4699 |           1274 |      80 | 0-0 (0) | 0, 35.4
+ 3 5 x26a       59     13298  10052 |           1653 |   0      - |   3   4550 |            231 |      15 | 0-0 (0) | 0, 36.9
+
+deltas cand - base per round (us/tick): fan amortised (fast+scan), power_fan, process CPU mean, median
+cpu2 r1: fan 1032 -> 438 (-595); power_fan -575; proc mean 5169 -> 4525 (-644); median 3948 -> 3464 (-484)
+cpu2 r2: fan 1055 -> 413 (-642); power_fan -602; proc mean 5221 -> 4687 (-534); median 4103 -> 3833 (-270)
+cpu2 r3: fan 1028 -> 376 (-653); power_fan -609; proc mean 5204 -> 4629 (-574); median 3533 -> 4089 (+556)
+cpu2 mean: fan -630, proc mean -584
+cpu5 r1: fan 1188 -> 235 (-954); power_fan -1059; proc mean 15417 -> 14033 (-1384); median 11655 -> 10724 (-931)
+cpu5 r2: fan 868 -> 238 (-630); power_fan -710; proc mean 15487 -> 13562 (-1925); median 11708 -> 10032 (-1676)
+cpu5 r3: fan 1274 -> 231 (-1043); power_fan -1017; proc mean 14838 -> 13298 (-1539); median 11867 -> 10052 (-1815)
+cpu5 mean: fan -876, proc mean -1616
+
+fan start lag (first cooling state > 0 vs first tick with fan_rpm > 0), per run where it happened
+r1 core2 x26a: cooling on at +9.0 s of sampler, first fan_rpm>0 +6.9 s after
+r2 core2 x26a: fan_rpm>0 from 16.0 s (cooling on before sampler)
+r3 core2 x26a: cooling on at +17.5 s of sampler, first fan_rpm>0 +14.4 s after
+r2 core5 x26abase: cooling on at +17.0 s of sampler, first fan_rpm>0 +1.9 s after

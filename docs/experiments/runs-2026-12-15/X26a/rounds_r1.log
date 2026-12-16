@@ -1,0 +1,7 @@
+07:15:56 r1 core2 x26abase start fan_state=0 cpuss=36200
+07:17:00 r1 core2 x26a start fan_state=0 cpuss=36200
+07:18:04 r1 core5 x26abase start fan_state=0 cpuss=35100
+07:19:09 r1 core5 x26a start fan_state=0 cpuss=35800
+07:20:13 r1 done
+
+[exited with code 0]

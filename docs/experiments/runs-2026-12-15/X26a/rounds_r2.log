@@ -1,0 +1,5 @@
+07:20:41 r2 core2 x26a start fan_state=4 cpuss=36900
+07:21:45 r2 core2 x26abase start fan_state=0 cpuss=35400
+07:22:49 r2 core5 x26a start fan_state=0 cpuss=35400
+07:23:53 r2 core5 x26abase start fan_state=0 cpuss=35800
+07:24:57 r2 done

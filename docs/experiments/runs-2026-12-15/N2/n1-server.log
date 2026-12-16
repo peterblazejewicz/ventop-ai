@@ -1,0 +1,33 @@
+0.00.020.313 I srv  llama_server: initializing ...
+0.00.020.348 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.027.742 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.032.921 I srv    load_model: loading model '/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf'
+0.00.675.525 W common_get_device_memory_data_impl: device HTP0 did not report memory; --fit will not use it
+0.00.753.405 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.145.891 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.02.902.847 I cmn          init: llama threadpool init, n_threads = 4
+0.02.938.164 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 2048, kv_unified = 'true'
+0.02.963.363 I srv  llama_server: model loaded
+0.02.963.384 I srv  llama_server: listening on http://127.0.0.1:18080
+0.11.762.127 I slot get_availabl: id  3 | task -1 | selected slot by LRU, t_last = -1
+0.11.762.209 I slot launch_slot_: id  3 | task 10 | processing task, is_child = 0
+0.12.376.103 I slot print_timing: id  3 | task 10 | prompt eval time =      32.69 ms /    17 tokens (    1.92 ms per token,   520.02 tokens per second)
+0.12.376.184 I slot print_timing: id  3 | task 10 |        eval time =     581.11 ms /    31 tokens (   19.37 ms per token,    51.63 tokens per second)
+0.12.376.191 I slot print_timing: id  3 | task 10 |       total time =     613.80 ms /    48 tokens
+0.12.376.210 I slot print_timing: id  3 | task 10 |    graphs reused =         30
+0.12.376.340 I slot      release: id  3 | task 10 | stop processing: n_tokens = 47, truncated = 0
+0.18.398.332 I slot get_availabl: id  3 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.362
+0.18.400.866 I slot launch_slot_: id  3 | task 50 | processing task, is_child = 0
+0.18.840.057 I slot print_timing: id  3 | task 50 | prompt eval time =      61.34 ms /     5 tokens (   12.27 ms per token,    81.52 tokens per second)
+0.18.840.136 I slot print_timing: id  3 | task 50 |        eval time =     377.67 ms /    19 tokens (   20.98 ms per token,    47.66 tokens per second)
+0.18.840.142 I slot print_timing: id  3 | task 50 |       total time =     439.01 ms /    24 tokens
+0.18.840.146 I slot print_timing: id  3 | task 50 |    graphs reused =         47
+0.18.840.252 I slot      release: id  3 | task 50 | stop processing: n_tokens = 35, truncated = 0
+0.24.863.091 I slot get_availabl: id  3 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.486
+0.24.864.040 I slot launch_slot_: id  3 | task 77 | processing task, is_child = 0
+0.25.483.839 I slot print_timing: id  3 | task 77 | prompt eval time =      54.30 ms /     5 tokens (   10.86 ms per token,    92.09 tokens per second)
+0.25.483.912 I slot print_timing: id  3 | task 77 |        eval time =     565.32 ms /    27 tokens (   21.74 ms per token,    45.99 tokens per second)
+0.25.483.918 I slot print_timing: id  3 | task 77 |       total time =     619.61 ms /    32 tokens
+0.25.483.922 I slot print_timing: id  3 | task 77 |    graphs reused =         72
+0.25.484.026 I slot      release: id  3 | task 77 | stop processing: n_tokens = 43, truncated = 0
+0.41.498.880 I srv    operator(): operator(): cleaning up before exit...

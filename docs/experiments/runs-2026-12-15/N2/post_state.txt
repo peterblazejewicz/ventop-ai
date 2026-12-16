@@ -1,0 +1,30 @@
+Wed Dec 16 06:56:19 AM CET 2026
+               total        used        free      shared  buff/cache   available
+Mem:           15284        1754       11780         110        2087       13530
+Swap:              0           0           0
+Cached:          1990336 kB
+AnonPages:        962768 kB
+Shmem:            113148 kB
+SUnreclaim:       186312 kB
+--- dmesg fastrpc (after boot-time lines)
+--- dmesg since probe
+[   33.009257] usb 3-1: New USB device found, idVendor=1209, idProduct=ca01, bcdDevice= 4.04
+[   33.009275] usb 3-1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+[   33.009282] usb 3-1: Product: Arduino Generic board
+[   33.009287] usb 3-1: Manufacturer: Arduino
+[   33.009291] usb 3-1: SerialNumber: 3433373733355108002A0038
+[   33.077366] CAN device driver interface
+[   33.085230] usbcore: registered new interface driver gs_usb
+[   33.090254] gs_usb 3-1:1.0: Configuring for 3 interfaces
+[   33.110030] cdc_acm 3-1:1.1: ttyACM0: USB ACM device
+[   33.110119] usbcore: registered new interface driver cdc_acm
+[   33.110123] cdc_acm: USB Abstract Control Model driver for USB modems and ISDN adapters
+[   34.301616] br-e33e54e1f628: port 1(veth19a2905) entered blocking state
+[   34.301631] br-e33e54e1f628: port 1(veth19a2905) entered disabled state
+[   34.301678] veth19a2905: entered allmulticast mode
+[   34.301817] veth19a2905: entered promiscuous mode
+[   34.404405] eth0: renamed from vethc3d370e
+[   34.420568] br-e33e54e1f628: port 1(veth19a2905) entered blocking state
+[   34.420600] br-e33e54e1f628: port 1(veth19a2905) entered forwarding state
+[   34.628379] evm: overlay not supported
+[  787.291999] warning: `ventop-ai-s3' uses wireless extensions which will stop working for Wi-Fi 7 hardware; use nl80211

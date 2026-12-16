@@ -1,0 +1,98 @@
+t  activity_status              src            procs slot_state         glink/s pwr+W  vram_mb est poll% npuC
+  0 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 35
+  1 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 35
+  2 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 35
+  3 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 35
+  4 Idle (Model Loaded)          engine_slots       1 idle                    78   0.0 62      y     0.0 36
+  5 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 235     y    53.5 36
+  6 Idle (Model Loaded)          engine_slots       1 idle                     8   0.0 237     y    55.9 36
+  7 Idle (Model Loaded)          engine_slots       1 idle                     2   0.0 238     y    13.4 36
+  8 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 238     y     0.0 36
+  9 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 238     y     1.0 36
+ 10 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 238     y     0.0 36
+ 11 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 238     y     0.0 36
+ 12 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 238     y     0.0 36
+ 13 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 238     y     0.0 36
+ 14 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 238     y     0.0 36
+ 15 Active (Token Generation)    engine_slots       1 generating_tokens       28   1.9 247     y    30.1 38
+ 16 Idle (Model Loaded)          engine_slots       1 idle                    71   0.0 253     y    89.6 36
+ 17 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 253     y     1.1 36
+ 18 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 253     y     0.0 36
+ 19 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 253     y     0.0 36
+ 20 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 253     y     1.0 36
+ 21 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 253     y     0.0 36
+ 22 Idle (Model Loaded)          engine_slots       1 idle                    69   0.0 257     y    98.2 37
+ 23 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 37
+ 24 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     1.0 36
+ 25 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 26 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 27 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 28 Active (Token Generation)    engine_slots       1 generating_tokens       10   0.0 257     y    14.0 36
+ 29 Idle (Model Loaded)          engine_slots       1 idle                    99   0.0 257     y   124.2 36
+ 30 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 31 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 32 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 33 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 34 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     2.0 36
+ 35 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 36 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 37 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 38 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 39 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 40 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 41 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 42 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 43 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 44 Idle (Model Loaded)          engine_slots       1 idle                     0   0.0 257     y     0.0 36
+ 45 Idle                         hardware_heuristics     0 None                    23   0.0 None    n     0.0 36
+ 46 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 47 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 48 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 49 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 50 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 51 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 52 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 53 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 54 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 55 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 56 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 57 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 58 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 59 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 60 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 61 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 62 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 63 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 64 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 65 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 66 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 67 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 68 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 69 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 70 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 71 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 72 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 73 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 74 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 75 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 76 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 77 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 78 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 79 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 80 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 81 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 82 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 83 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 84 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 85 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 86 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 87 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 88 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 89 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 90 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 91 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 92 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 93 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+ 94 Idle                         hardware_heuristics     0 None                     0   0.0 None    n     0.0 36
+user: available=True state=running status=Idle (Model Loaded) dma_buf_mb=None vram_mb=238 est=True proc=llama-server model=functiongemma-v7j43-q8_0.gguf dev=HTP0 devices=['/dev/fastrpc-cdsp-secure'] port=18080 ctx=2048 slot=idle
+root: available=True state=running status=Idle (Model Loaded) dma_buf_mb=370 vram_mb=370 est=False proc=llama-server model=functiongemma-v7j43-q8_0.gguf dev=HTP0 devices=['/dev/fastrpc-cdsp-secure'] port=18080 ctx=2048 slot=idle
