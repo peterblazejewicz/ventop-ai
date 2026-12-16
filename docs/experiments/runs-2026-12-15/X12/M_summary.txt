@@ -1,0 +1,94 @@
+
+=== cpu2: per call, rounds r1/r2/r3 (mean of the 3) ===
+latency ms median | p90 ; process CPU us per call median | mean ; collects/calls
+  a diag first       x12base  lat med 21.06/20.92/19.80 (20.59)  p90 42.60/41.29/33.30 (39.06)  cpu med 4856.00/5288.00/4728.00 (4957)  mean 6212/6271/5470 (5984)  collects 30/30 30/30 30/30
+  a diag first       x12      lat med 20.29/19.25/21.24 (20.26)  p90 37.28/45.52/44.95 (42.59)  cpu med 4874.50/4981.50/4936.00 (4931)  mean 5893/6100/5957 (5983)  collects 30/30 30/30 30/30
+  a diag first       x12w     lat med 19.32/20.61/20.34 (20.09)  p90 42.57/41.25/40.62 (41.48)  cpu med 4813.00/4900.50/4845.00 (4853)  mean 5739/5907/5807 (5818)  collects 30/30 30/30 30/30
+  a snap second      x12base  lat med 1.46/1.49/1.45 (1.47)  p90 1.70/1.86/1.65 (1.74)  cpu med 1057.50/1073.50/1019.50 (1050)  mean 1041/1076/993 (1037)  collects 30/30 30/30 30/30
+  a snap second      x12      lat med 0.74/0.67/0.74 (0.72)  p90 0.83/0.82/0.89 (0.85)  cpu med 232.00/229.00/251.00 (237)  mean 226/232/243 (234)  collects 0/30 0/30 0/30
+  a snap second      x12w     lat med 0.71/0.74/0.71 (0.72)  p90 0.91/0.86/0.81 (0.86)  cpu med 224.50/222.50/216.00 (221)  mean 223/226/219 (223)  collects 0/30 0/30 0/30
+  b diag first       x12base  lat med 19.81/20.14/21.12 (20.36)  p90 50.62/43.85/43.49 (45.99)  cpu med 4964/5087/5013 (5021)  mean 5929/5860/6187 (5992)  collects 15/15 15/15 15/15
+  b diag first       x12      lat med 19.95/20.84/19.17 (19.99)  p90 46.99/47.15/45.14 (46.43)  cpu med 4867/5050/5073 (4997)  mean 5939/5983/5985 (5969)  collects 15/15 15/15 15/15
+  b diag first       x12w     lat med 19.17/20.80/20.76 (20.24)  p90 45.15/48.38/39.70 (44.41)  cpu med 4829/4962/4998 (4930)  mean 6001/6093/6230 (6108)  collects 15/15 15/15 15/15
+  b snap second      x12base  lat med 1.40/1.47/1.48 (1.45)  p90 1.78/1.68/1.67 (1.71)  cpu med 1066/1088/1053 (1069)  mean 1060/1077/1034 (1057)  collects 15/15 15/15 15/15
+  b snap second      x12      lat med 0.66/0.70/0.71 (0.69)  p90 0.83/0.83/0.85 (0.84)  cpu med 243/238/227 (236)  mean 247/233/232 (237)  collects 0/15 0/15 0/15
+  b snap second      x12w     lat med 0.68/0.70/0.78 (0.72)  p90 0.88/0.89/1.60 (1.12)  cpu med 229/232/227 (229)  mean 224/229/225 (226)  collects 0/15 0/15 0/15
+  b snap first       x12base  lat med 20.88/20.50/20.22 (20.54)  p90 44.17/44.97/46.22 (45.12)  cpu med 4899/4942/4816 (4886)  mean 5905/5756/5893 (5851)  collects 15/15 15/15 15/15
+  b snap first       x12      lat med 19.84/20.64/20.93 (20.47)  p90 47.10/43.26/47.79 (46.05)  cpu med 4837/4800/4893 (4843)  mean 6031/5831/6092 (5985)  collects 15/15 15/15 15/15
+  b snap first       x12w     lat med 19.09/19.63/19.45 (19.39)  p90 50.68/39.48/43.31 (44.49)  cpu med 4569/4927/4968 (4821)  mean 5956/6048/6289 (6098)  collects 15/15 15/15 15/15
+  b diag second      x12base  lat med 1.43/1.39/1.46 (1.43)  p90 1.60/1.64/1.80 (1.68)  cpu med 1030/1013/1050 (1031)  mean 1006/1020/1084 (1037)  collects 15/15 15/15 15/15
+  b diag second      x12      lat med 0.22/0.23/0.22 (0.22)  p90 0.40/0.66/0.32 (0.46)  cpu med 185/197/191 (191)  mean 182/196/189 (189)  collects 0/15 0/15 0/15
+  b diag second      x12w     lat med 0.21/0.22/0.23 (0.22)  p90 0.53/0.35/0.57 (0.48)  cpu med 190/181/186 (186)  mean 187/181/190 (186)  collects 0/15 0/15 0/15
+  c diag single      x12base  lat med 19.47/20.46/20.23 (20.05)  p90 41.74/46.19/45.84 (44.59)  cpu med 5130/5074/5104 (5103)  mean 6305/6031/6383 (6240)  collects 15/15 15/15 15/15
+  c diag single      x12      lat med 20.53/20.63/19.98 (20.38)  p90 45.17/46.72/45.79 (45.90)  cpu med 5219/5044/4834 (5032)  mean 6031/6201/6023 (6085)  collects 15/15 15/15 15/15
+  c diag single      x12w     lat med 20.84/19.89/13.67 (18.13)  p90 44.62/38.13/33.21 (38.65)  cpu med 5099/5044/4994 (5046)  mean 6095/6043/5517 (5885)  collects 15/15 15/15 15/15
+  c snap single      x12base  lat med 19.83/20.08/19.65 (19.85)  p90 40.69/47.90/45.37 (44.65)  cpu med 4970/4876/4910 (4919)  mean 5963/6059/6037 (6020)  collects 15/15 15/15 15/15
+  c snap single      x12      lat med 19.79/20.55/18.52 (19.62)  p90 47.17/46.26/41.27 (44.90)  cpu med 4862/4926/4724 (4837)  mean 6068/6083/6035 (6062)  collects 15/15 15/15 15/15
+  c snap single      x12w     lat med 20.15/20.55/15.06 (18.59)  p90 46.77/45.59/37.68 (43.35)  cpu med 4802/4982/4236 (4673)  mean 5790/6035/5115 (5647)  collects 15/15 15/15 15/15
+
+=== cpu5: per call, rounds r1/r2/r3 (mean of the 3) ===
+latency ms median | p90 ; process CPU us per call median | mean ; collects/calls
+  a diag first       x12base  lat med 34.92/34.04/34.58 (34.51)  p90 67.82/64.46/61.72 (64.67)  cpu med 15086.50/14711.00/15008.50 (14935)  mean 19065/18081/18453 (18533)  collects 30/30 30/30 30/30
+  a diag first       x12      lat med 35.73/33.94/34.84 (34.84)  p90 58.76/62.36/58.44 (59.85)  cpu med 14549.50/14720.00/14092.50 (14454)  mean 17664/18035/18217 (17972)  collects 30/30 30/30 30/30
+  a diag first       x12w     lat med 34.02/34.87/36.10 (34.99)  p90 64.11/57.69/61.25 (61.02)  cpu med 14430.50/14697.00/14535.00 (14554)  mean 18257/18771/18245 (18424)  collects 30/30 30/30 30/30
+  a snap second      x12base  lat med 5.74/5.79/5.81 (5.78)  p90 5.86/5.93/5.98 (5.92)  cpu med 5126.00/5084.00/5134.50 (5115)  mean 5050/5031/5033 (5038)  collects 30/30 30/30 30/30
+  a snap second      x12      lat med 1.43/1.39/1.38 (1.40)  p90 1.50/1.54/1.50 (1.51)  cpu med 879.00/888.00/866.00 (878)  mean 885/880/859 (875)  collects 0/30 0/30 0/30
+  a snap second      x12w     lat med 1.41/1.41/1.40 (1.41)  p90 1.54/1.55/1.53 (1.54)  cpu med 865.00/851.00/853.00 (856)  mean 851/860/843 (851)  collects 0/30 0/30 0/30
+  b diag first       x12base  lat med 38.24/36.29/36.29 (36.94)  p90 62.88/58.40/64.17 (61.82)  cpu med 15141/14572/14944 (14886)  mean 18325/18627/18250 (18401)  collects 15/15 15/15 15/15
+  b diag first       x12      lat med 36.52/36.21/38.52 (37.08)  p90 55.44/54.27/58.77 (56.16)  cpu med 15180/15141/14192 (14838)  mean 18925/19435/19454 (19271)  collects 15/15 15/15 15/15
+  b diag first       x12w     lat med 38.73/33.99/35.81 (36.17)  p90 52.44/60.95/59.48 (57.62)  cpu med 15021/14919/15125 (15022)  mean 17876/18088/18670 (18211)  collects 15/15 15/15 15/15
+  b snap second      x12base  lat med 5.72/5.84/5.83 (5.80)  p90 5.97/5.96/6.04 (5.99)  cpu med 5070/5120/5134 (5108)  mean 5028/5097/5047 (5057)  collects 15/15 15/15 15/15
+  b snap second      x12      lat med 1.47/1.44/1.47 (1.46)  p90 1.57/1.56/1.62 (1.58)  cpu med 914/921/917 (917)  mean 909/892/899 (900)  collects 0/15 0/15 0/15
+  b snap second      x12w     lat med 1.45/1.46/1.47 (1.46)  p90 1.53/1.59/1.54 (1.55)  cpu med 852/877/892 (874)  mean 863/868/900 (877)  collects 0/15 0/15 0/15
+  b snap first       x12base  lat med 35.09/34.48/36.74 (35.44)  p90 58.15/65.89/61.43 (61.82)  cpu med 14710/14427/15029 (14722)  mean 17895/17429/18447 (17924)  collects 15/15 15/15 15/15
+  b snap first       x12      lat med 38.83/33.95/35.01 (35.93)  p90 65.32/60.74/64.29 (63.45)  cpu med 15116/16698/14671 (15495)  mean 19073/19521/18208 (18934)  collects 15/15 15/15 15/15
+  b snap first       x12w     lat med 32.90/38.04/33.35 (34.77)  p90 64.49/67.59/60.05 (64.04)  cpu med 14282/14148/14771 (14400)  mean 17410/18256/18884 (18183)  collects 15/15 15/15 15/15
+  b diag second      x12base  lat med 5.44/5.45/5.52 (5.47)  p90 5.61/5.56/5.71 (5.63)  cpu med 4882/4814/4975 (4890)  mean 4846/4831/4970 (4882)  collects 15/15 15/15 15/15
+  b diag second      x12      lat med 1.30/0.77/1.22 (1.10)  p90 1.41/1.29/1.32 (1.34)  cpu med 651/690/701 (681)  mean 657/675/680 (671)  collects 0/15 0/15 0/15
+  b diag second      x12w     lat med 0.83/1.21/1.08 (1.04)  p90 1.42/1.36/1.32 (1.37)  cpu med 647/670/690 (669)  mean 647/669/687 (668)  collects 0/15 0/15 0/15
+  c diag single      x12base  lat med 33.52/35.75/34.92 (34.73)  p90 56.22/55.36/65.98 (59.19)  cpu med 15359/15049/15401 (15270)  mean 18851/18447/18796 (18698)  collects 15/15 15/15 15/15
+  c diag single      x12      lat med 36.39/32.37/37.53 (35.43)  p90 67.41/56.40/56.86 (60.22)  cpu med 15344/14805/15378 (15176)  mean 18261/17949/18790 (18333)  collects 15/15 15/15 15/15
+  c diag single      x12w     lat med 33.66/36.44/36.48 (35.52)  p90 55.56/61.96/63.62 (60.38)  cpu med 15048/15141/15478 (15222)  mean 19140/19571/18629 (19113)  collects 15/15 15/15 15/15
+  c snap single      x12base  lat med 38.30/34.46/35.41 (36.06)  p90 51.74/58.57/62.65 (57.65)  cpu med 14969/14547/14824 (14780)  mean 18541/18662/18446 (18550)  collects 15/15 15/15 15/15
+  c snap single      x12      lat med 35.04/33.47/36.25 (34.92)  p90 68.39/62.01/66.84 (65.75)  cpu med 14398/14608/14758 (14588)  mean 17754/18142/18106 (18001)  collects 15/15 15/15 15/15
+  c snap single      x12w     lat med 34.22/34.47/33.33 (34.01)  p90 64.84/63.10/64.11 (64.02)  cpu med 14829/14828/14961 (14873)  mean 17990/18742/19131 (18621)  collects 15/15 15/15 15/15
+
+=== hook-on sections of the request, CPU us, median over the calls of the 3 rounds ===
+cpu2 a diag first       x12base: req 4720 collect 4594 (n 90/90) ser 25 write 37 | x12: req 4856 collect 4712 (n 90/90) ser 25 write 37 | x12w: req 4725 collect 4591 (n 90/90) ser 25 write 33
+cpu2 a snap second      x12base: req 925 collect 816 (n 90/90) ser 32 write 43 | x12: req 104 collect 0 (n 0/90) ser 36 write 38 | x12w: req 93 collect 0 (n 0/90) ser 37 write 32
+cpu2 b diag first       x12base: req 4865 collect 4731 (n 45/45) ser 26 write 39 | x12: req 4933 collect 4761 (n 45/45) ser 25 write 35 | x12w: req 4855 collect 4740 (n 45/45) ser 25 write 33
+cpu2 b snap second      x12base: req 930 collect 818 (n 45/45) ser 32 write 46 | x12: req 99 collect 0 (n 0/45) ser 37 write 39 | x12w: req 93 collect 0 (n 0/45) ser 36 write 32
+cpu2 b snap first       x12base: req 4737 collect 4529 (n 45/45) ser 50 write 77 | x12: req 4740 collect 4529 (n 45/45) ser 52 write 73 | x12w: req 4786 collect 4607 (n 45/45) ser 51 write 63
+cpu2 b diag second      x12base: req 895 collect 832 (n 45/45) ser 16 write 21 | x12: req 54 collect 0 (n 0/45) ser 16 write 16 | x12w: req 51 collect 0 (n 0/45) ser 16 write 14
+cpu2 c diag single      x12base: req 4891 collect 4766 (n 45/45) ser 26 write 39 | x12: req 4901 collect 4771 (n 45/45) ser 25 write 37 | x12w: req 4899 collect 4753 (n 45/45) ser 25 write 32
+cpu2 c snap single      x12base: req 4724 collect 4543 (n 45/45) ser 50 write 74 | x12: req 4715 collect 4506 (n 45/45) ser 52 write 72 | x12w: req 4609 collect 4428 (n 45/45) ser 51 write 61
+cpu5 a diag first       x12base: req 14518 collect 14178 (n 90/90) ser 78 write 105 | x12: req 14286 collect 13920 (n 90/90) ser 76 write 102 | x12w: req 14196 collect 13828 (n 90/90) ser 79 write 88
+cpu5 a snap second      x12base: req 4706 collect 4168 (n 90/90) ser 158 write 214 | x12: req 508 collect 0 (n 0/90) ser 172 write 184 | x12w: req 452 collect 0 (n 0/90) ser 182 write 156
+cpu5 b diag first       x12base: req 14525 collect 14194 (n 45/45) ser 79 write 100 | x12: req 14888 collect 14457 (n 45/45) ser 82 write 99 | x12w: req 14686 collect 14347 (n 45/45) ser 83 write 89
+cpu5 b snap second      x12base: req 4714 collect 4158 (n 45/45) ser 160 write 216 | x12: req 516 collect 0 (n 0/45) ser 173 write 186 | x12w: req 451 collect 0 (n 0/45) ser 180 write 157
+cpu5 b snap first       x12base: req 14214 collect 13670 (n 45/45) ser 170 write 223 | x12: req 14618 collect 14046 (n 45/45) ser 184 write 211 | x12w: req 13987 collect 13285 (n 45/45) ser 178 write 180
+cpu5 b diag second      x12base: req 4496 collect 4172 (n 45/45) ser 80 write 101 | x12: req 243 collect 0 (n 0/45) ser 80 write 74 | x12w: req 234 collect 0 (n 0/45) ser 81 write 62
+cpu5 c diag single      x12base: req 14778 collect 14443 (n 45/45) ser 79 write 112 | x12: req 14619 collect 14286 (n 45/45) ser 82 write 103 | x12w: req 14704 collect 14296 (n 45/45) ser 82 write 89
+cpu5 c snap single      x12base: req 14294 collect 13676 (n 45/45) ser 174 write 222 | x12: req 14113 collect 13505 (n 45/45) ser 184 write 209 | x12w: req 14326 collect 13717 (n 45/45) ser 183 write 182
+
+=== write section CPU us (median | mean per round) by tool, all patterns ===
+cpu2 snap x12base  write cpu med 49/49/54 (50.7) mean 59/58/59 (58.7); wall med 50/50/55
+cpu2 snap x12      write cpu med 44/43/58 (48.3) mean 52/53/57 (54.0); wall med 45/43/60
+cpu2 snap x12w     write cpu med 36/37/34 (35.7) mean 47/46/42 (45.0); wall med 37/38/35
+cpu2 diag x12base  write cpu med 38/36/36 (36.7) mean 37/36/35 (36.0); wall med 39/37/38
+cpu2 diag x12      write cpu med 35/34/36 (35.0) mean 33/36/35 (34.7); wall med 36/36/37
+cpu2 diag x12w     write cpu med 32/32/32 (32.0) mean 32/30/31 (31.0); wall med 33/33/33
+cpu5 snap x12base  write cpu med 215/221/220 (218.7) mean 223/228/231 (227.3); wall med 220/227/225
+cpu5 snap x12      write cpu med 203/202/190 (198.3) mean 209/205/203 (205.7); wall med 208/206/195
+cpu5 snap x12w     write cpu med 166/164/161 (163.7) mean 176/175/176 (175.7); wall med 171/169/166
+cpu5 diag x12base  write cpu med 100/106/103 (103.0) mean 107/110/108 (108.3); wall med 105/111/107
+cpu5 diag x12      write cpu med 99/100/99 (99.3) mean 102/103/106 (103.7); wall med 104/105/104
+cpu5 diag x12w     write cpu med 87/88/88 (87.7) mean 85/89/91 (88.3); wall med 91/92/93
+
+=== process CPU ms (whole run: 2 warm + 180 calls), per round ===
+cpu2 x12base  655.70/652.50/630.80 (mean 646.3)
+cpu2 x12      598.70/603.70/595.30 (mean 599.2)
+cpu2 x12w     588.90/600.40/578.30 (mean 589.2)
+cpu5 x12base  2106.60/2069.10/2100.40 (mean 2092.0)
+cpu5 x12      1822.30/1852.60/1843.20 (mean 1839.4)
+cpu5 x12w     1815.50/1863.30/1860.10 (mean 1846.3)

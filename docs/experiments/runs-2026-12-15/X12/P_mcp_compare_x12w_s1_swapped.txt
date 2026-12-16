@@ -1,0 +1,19 @@
+== initialize
+   size 198 -> 198 B   median 4.8 -> 6.1 ms
+== tools/list
+   size 1226 -> 1226 B   median 0.6 -> 1.6 ms
+   tools base=['get_ai_diagnostics', 'get_hardware_schema', 'get_telemetry_snapshot', 'inject_stream_marker'] new=['get_ai_diagnostics', 'get_hardware_schema', 'get_telemetry_snapshot', 'inject_stream_marker']
+== resources/list
+   size 611 -> 611 B   median 0.8 -> 1.4 ms
+== tools/call get_ai_diagnostics
+   size 803 -> 803 B   median 19.6 -> 35.0 ms
+== tools/call get_telemetry_snapshot
+   size 5423 -> 5377 B   median 15.4 -> 39.6 ms
+== tools/call get_telemetry_snapshot {"include_raw_thermals":true}
+   size 6429 -> 6432 B   median 21.1 -> 34.6 ms
+== tools/call get_hardware_schema
+   size 2598 -> 2598 B   median 1.4 -> 1.8 ms
+== resources/read ventop://diagnostics/live
+   size 359 -> 359 B   median 23.2 -> 32.6 ms
+== resources/read ventop://telemetry/snapshot
+   size 5402 -> 5398 B   median 23.0 -> 39.8 ms

@@ -1,0 +1,4 @@
+# aarch64 release, WSL Ubuntu, rustc 1.99.0; ventop-ai 4ec06e1 (session s1 code) for all three
+e71b974296d6dc857cca3266fff0c41135833b1f71beabf58f8584c6758f3b2e  ventop-ai-x12base  edgetop-core 82f715c (= s1 code, rebuilt in the X12 worktree)  1777232 B
+c898c415f496125b00acb913228bef7b21810c3a3e3d6b3d43822967b2afcac2  ventop-ai-x12      edgetop-core 9f60c9b (exp/X12: snapshot reuse)  1777232 B
+c0eecc64055f2d559c057d30901489d870ea48cfc0172286d5fecbdfe368ffd0  ventop-ai-x12w     edgetop-core f17a8ea (exp/X12: reuse + one-write stdio)  1777232 B

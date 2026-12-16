@@ -1,0 +1,9 @@
+base: stdio diag/snap/+1s diag/snap timestamp_unix_ms [1797383395343, 1797383395407, 1797383396412, 1797383396445]; http [1797383397158, 1797383397233, 1797383398238, 1797383398259]
+  stdio: pair1 same snapshot: False, pair2 same: False, pair1 vs pair2 differ: True
+  http: pair1 same snapshot: False, pair2 same: False, pair1 vs pair2 differ: True
+new: stdio diag/snap/+1s diag/snap timestamp_unix_ms [1797383398277, 1797383398277, 1797383399364, 1797383399364]; http [1797383400091, 1797383400091, 1797383401153, 1797383401153]
+  stdio: pair1 same snapshot: True, pair2 same: True, pair1 vs pair2 differ: True
+  http: pair1 same snapshot: True, pair2 same: True, pair1 vs pair2 differ: True
+deterministic stdio responses: base 8354 B, new 8354 B, byte-identical: True
+diag text keys equal: True
+snapshot text keys equal: True
