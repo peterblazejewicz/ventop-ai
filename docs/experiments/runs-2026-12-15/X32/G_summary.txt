@@ -1,0 +1,15 @@
+stream (bench.py --quick --only stream): ms/tick base -> cand, rss_kb/fds at tick 5, maxrss, max gap
+  r1 stream --stream 1000                       7.97 ->   9.23 (+1.26)  [3184, 89] -> [3132, 88]  maxrss 12160/12288  gap 1028.2/1032.8  ticks 20/20
+  r1 stream --stream 200                        3.50 ->   3.50 (+0.00)  [3176, 88] -> [3112, 88]  maxrss 12288/12288  gap 237.2/231.7  ticks 100/100
+  r1 stream --stream 1000 --proc gnome-shell   11.80 ->  10.97 (-0.83)  [3268, 88] -> [3204, 88]  maxrss 12288/12288  gap 1032.8/1032.5  ticks 20/20
+  r2 stream --stream 1000                       8.87 ->   8.04 (-0.83)  [3196, 89] -> [3132, 88]  maxrss 12288/12160  gap 1025.7/1030.7  ticks 20/20
+  r2 stream --stream 200                        3.37 ->   3.29 (-0.08)  [3172, 89] -> [3096, 88]  maxrss 12416/12160  gap 233.4/237.3  ticks 100/100
+  r2 stream --stream 1000 --proc gnome-shell   11.68 ->  11.30 (-0.38)  [3272, 89] -> [3204, 88]  maxrss 12544/12160  gap 1035.7/1036.0  ticks 20/20
+
+MCP pinned cpu2 (30 calls): base -> cand
+  r1 mcp get_ai_diagnostics         med  20.18 ->  21.11  p90  40.17 ->  36.33
+  r1 mcp get_telemetry_snapshot     med   1.31 ->   1.24  p90   1.64 ->   1.60
+  r1 mcp process                    cpu_ms 240.3 -> 252.2  maxrss 12416 -> 12416  fds end [3244, 88] -> [3256, 88]
+  r2 mcp get_ai_diagnostics         med  19.85 ->  19.55  p90  41.11 ->  41.05
+  r2 mcp get_telemetry_snapshot     med   1.33 ->   1.28  p90   1.60 ->   1.44
+  r2 mcp process                    cpu_ms 246.1 -> 241.5  maxrss 12416 -> 12416  fds end [3264, 88] -> [3244, 88]

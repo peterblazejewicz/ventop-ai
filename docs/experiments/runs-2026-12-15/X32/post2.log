@@ -1,0 +1,11 @@
+== stream r1 base 02:43:06 load 0.09
+== stream r1 cand 02:44:09 load 0.06
+== stream r2 cand 02:45:13 load 0.02
+== stream r2 base 02:46:16 load 0.15
+== mcp r1 base 02:47:19
+== mcp r1 cand 02:47:50
+== mcp r2 cand 02:48:21
+== mcp r2 base 02:48:51
+130773 bash /home/arduino/develop/ventop-ai/exp-2026-12-15/runs/X32/post2.sh
+130774 tee /home/arduino/develop/ventop-ai/exp-2026-12-15/runs/X32/post2.log
+DONE 02:49:22

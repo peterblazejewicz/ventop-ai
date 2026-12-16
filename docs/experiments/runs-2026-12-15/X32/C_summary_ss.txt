@@ -1,0 +1,58 @@
+Windows seq >= 15. Section columns: us/tick amortised, n/tick, us/occurrence
+cpu rnd build  ticks CPU/tick  median ex-sweep sweeps rc_med |                proc.* |             prefilter |               recheck |               lastpid |             list.full |          list.partial |             list.skip |                  read |               threads
+c2  r1  s1        60     8125    7676     7264      4      0 |    2165  1.00   2165 |    1695  1.00   1695 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     119  1.00    119 |     311  0.43    718
+c2  r1  s1x30     60     7346    6348     6454      4    154 |    1065  1.00   1065 |     640  1.00    640 |     508  1.00    508 |      24  1.00     24 |      86  0.07   1284 |       7  0.08     90 |       1  0.85      1 |     120  1.00    120 |     270  0.38    704
+c2  r1  x32       60     6907    5369     6076      4     11 |     985  1.00    985 |     523  1.00    523 |     392  1.00    392 |      23  1.00     23 |      76  0.07   1141 |      17  0.10    169 |       0  0.83      1 |     135  1.00    135 |     290  0.42    695
+c2  r2  s1        60     7946    6730     7114      4      0 |    2140  1.00   2140 |    1637  1.00   1637 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     115  1.00    115 |     348  0.47    747
+c2  r2  s1x30     60     7143    5658     6295      4    170 |    1280  1.00   1280 |     714  1.00    714 |     561  1.00    561 |      42  1.00     42 |      85  0.07   1280 |       8  0.05    152 |       1  0.88      1 |     144  1.00    144 |     381  0.50    762
+c2  r2  x32       60     7124    6075     6274      4     11 |    1015  1.00   1015 |     521  1.00    521 |     387  1.00    387 |      23  1.00     23 |      85  0.07   1275 |      11  0.13     81 |       1  0.80      1 |     134  1.00    134 |     323  0.47    692
+c2  r3  s1        60     8012    7078     7186      4      0 |    2115  1.00   2115 |    1642  1.00   1642 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     118  1.00    118 |     315  0.43    728
+c2  r3  s1x30     60     7151    5318     6272      4    162 |    1143  1.00   1143 |     670  1.00    670 |     532  1.00    532 |      26  1.00     26 |      90  0.07   1343 |       7  0.07    103 |       1  0.87      1 |     145  1.00    145 |     293  0.42    704
+c2  r3  x32       60     6674    5569     5818      4     11 |    1026  1.00   1026 |     507  1.00    507 |     379  1.00    379 |      24  1.00     24 |      84  0.07   1264 |       6  0.05    113 |       0  0.88      1 |     134  1.00    134 |     347  0.45    772
+c5  r1  s1        60    25100   22386    20890      4      0 |    6448  1.00   6448 |    4707  1.00   4707 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     390  1.00    390 |    1236  0.42   2966
+c5  r1  s1x30     60    23512   16887    18843      4    480 |    3913  1.00   3913 |    2086  1.00   2086 |    1681  1.00   1681 |     106  1.00    106 |     205  0.07   3076 |      49  0.12    420 |       2  0.82      2 |     398  1.00    398 |    1321  0.43   3049
+c5  r1  x32       60    23424   16014    18800      4     28 |    3693  1.00   3693 |    1690  1.00   1690 |    1270  1.00   1270 |      69  1.00     69 |     225  0.07   3370 |      86  0.10    858 |       2  0.83      2 |     403  1.00    403 |    1493  0.47   3199
+c5  r2  s1        60    26462   23220    21769      4      0 |    6776  1.00   6776 |    4603  1.00   4603 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     404  1.00    404 |    1655  0.48   3425
+c5  r2  s1x30     60    22699   15990    18110      4    563 |    3983  1.00   3983 |    2009  1.00   2009 |    1629  1.00   1629 |      83  1.00     83 |     198  0.07   2970 |      48  0.05    957 |       3  0.88      3 |     390  1.00    390 |    1464  0.47   3137
+c5  r2  x32       60    22714   17220    18054      4     29 |    3475  1.00   3475 |    1585  1.00   1585 |    1218  1.00   1218 |      87  1.00     87 |     209  0.07   3138 |      24  0.07    367 |       3  0.87      4 |     418  1.00    418 |    1358  0.43   3133
+c5  r3  s1        60    25627   19408    21100      4      0 |    6732  1.00   6732 |    4806  1.00   4806 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     409  1.00    409 |    1395  0.45   3100
+c5  r3  s1x30     60    23418   17194    18793      4    484 |    4031  1.00   4031 |    2109  1.00   2109 |    1697  1.00   1697 |      77  1.00     77 |     221  0.07   3316 |      67  0.12    578 |       3  0.82      3 |     402  1.00    402 |    1393  0.45   3096
+c5  r3  x32       60    22429   16611    17800      4     30 |    3408  1.00   3408 |    1469  1.00   1469 |    1096  1.00   1096 |      76  1.00     76 |     233  0.07   3496 |      15  0.08    183 |       5  0.85      5 |     427  1.00    427 |    1401  0.45   3113
+
+Listing calls (full / partial / skip)
+  c2 r1 s1x30 : full   4  partial   5  skip  51  of 60
+  c2 r1 x32   : full   4  partial   6  skip  50  of 60
+  c2 r2 s1x30 : full   4  partial   3  skip  53  of 60
+  c2 r2 x32   : full   4  partial   8  skip  48  of 60
+  c2 r3 s1x30 : full   4  partial   4  skip  52  of 60
+  c2 r3 x32   : full   4  partial   3  skip  53  of 60
+  c5 r1 s1x30 : full   4  partial   7  skip  49  of 60
+  c5 r1 x32   : full   4  partial   6  skip  50  of 60
+  c5 r2 s1x30 : full   4  partial   3  skip  53  of 60
+  c5 r2 x32   : full   4  partial   4  skip  52  of 60
+  c5 r3 s1x30 : full   4  partial   7  skip  49  of 60
+  c5 r3 x32   : full   4  partial   5  skip  51  of 60
+
+Delta s1x30 - s1 per round (us/tick)
+  c2 r1: proc.*   -1099  prefilter   -1055  recheck     508 (median   154)  | process mean    -779  median   -1328  ex-sweep    -811  (sweeps 4->4)
+  c2 r2: proc.*    -860  prefilter    -924  recheck     561 (median   170)  | process mean    -802  median   -1072  ex-sweep    -819  (sweeps 4->4)
+  c2 r3: proc.*    -972  prefilter    -972  recheck     532 (median   162)  | process mean    -861  median   -1759  ex-sweep    -913  (sweeps 4->4)
+  c5 r1: proc.*   -2536  prefilter   -2621  recheck    1681 (median   480)  | process mean   -1588  median   -5500  ex-sweep   -2047  (sweeps 4->4)
+  c5 r2: proc.*   -2793  prefilter   -2594  recheck    1629 (median   563)  | process mean   -3762  median   -7229  ex-sweep   -3659  (sweeps 4->4)
+  c5 r3: proc.*   -2701  prefilter   -2696  recheck    1697 (median   484)  | process mean   -2210  median   -2214  ex-sweep   -2308  (sweeps 4->4)
+
+Delta x32 - s1x30 per round (us/tick)
+  c2 r1: proc.*     -80  prefilter    -117  recheck    -116 (median  -142)  | process mean    -439  median    -980  ex-sweep    -378  (sweeps 4->4)
+  c2 r2: proc.*    -265  prefilter    -193  recheck    -173 (median  -159)  | process mean     -19  median     416  ex-sweep     -21  (sweeps 4->4)
+  c2 r3: proc.*    -117  prefilter    -162  recheck    -153 (median  -151)  | process mean    -477  median     250  ex-sweep    -454  (sweeps 4->4)
+  c5 r1: proc.*    -219  prefilter    -396  recheck    -411 (median  -452)  | process mean     -88  median    -872  ex-sweep     -44  (sweeps 4->4)
+  c5 r2: proc.*    -508  prefilter    -424  recheck    -411 (median  -534)  | process mean      14  median    1229  ex-sweep     -55  (sweeps 4->4)
+  c5 r3: proc.*    -623  prefilter    -640  recheck    -601 (median  -454)  | process mean    -989  median    -583  ex-sweep    -992  (sweeps 4->4)
+
+Delta x32 - s1 per round (us/tick)
+  c2 r1: proc.*   -1180  prefilter   -1172  recheck     392 (median    11)  | process mean   -1217  median   -2308  ex-sweep   -1189  (sweeps 4->4)
+  c2 r2: proc.*   -1126  prefilter   -1116  recheck     387 (median    11)  | process mean    -822  median    -655  ex-sweep    -840  (sweeps 4->4)
+  c2 r3: proc.*   -1088  prefilter   -1134  recheck     379 (median    11)  | process mean   -1338  median   -1508  ex-sweep   -1368  (sweeps 4->4)
+  c5 r1: proc.*   -2755  prefilter   -3017  recheck    1270 (median    28)  | process mean   -1677  median   -6372  ex-sweep   -2090  (sweeps 4->4)
+  c5 r2: proc.*   -3301  prefilter   -3018  recheck    1218 (median    29)  | process mean   -3748  median   -6000  ex-sweep   -3714  (sweeps 4->4)
+  c5 r3: proc.*   -3324  prefilter   -3337  recheck    1096 (median    30)  | process mean   -3199  median   -2798  ex-sweep   -3300  (sweeps 4->4)

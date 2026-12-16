@@ -1,0 +1,12 @@
+pin_c2_r1_s1x30.prof     n 60 mean    508 median   154 | burst ticks 11 mean   2132 | other ticks mean   143 max   436
+pin_c2_r1_x32.prof       n 60 mean    392 median    11 | burst ticks 11 mean   2036 | other ticks mean    23 max   248
+pin_c2_r2_s1x30.prof     n 60 mean    561 median   170 | burst ticks 12 mean   2173 | other ticks mean   158 max   358
+pin_c2_r2_x32.prof       n 60 mean    387 median    11 | burst ticks 11 mean   2031 | other ticks mean    18 max   100
+pin_c2_r3_s1x30.prof     n 60 mean    532 median   162 | burst ticks 11 mean   2192 | other ticks mean   159 max   336
+pin_c2_r3_x32.prof       n 60 mean    379 median    11 | burst ticks 11 mean   2003 | other ticks mean    14 max    89
+pin_c5_r1_s1x30.prof     n 60 mean   1681 median   480 | burst ticks 11 mean   7288 | other ticks mean   422 max  1127
+pin_c5_r1_x32.prof       n 60 mean   1270 median    28 | burst ticks 11 mean   6704 | other ticks mean    50 max   513
+pin_c5_r2_s1x30.prof     n 60 mean   1629 median   563 | burst ticks 11 mean   6790 | other ticks mean   470 max  1026
+pin_c5_r2_x32.prof       n 60 mean   1218 median    29 | burst ticks 11 mean   6448 | other ticks mean    44 max   295
+pin_c5_r3_s1x30.prof     n 60 mean   1697 median   484 | burst ticks 11 mean   7243 | other ticks mean   452 max  1116
+pin_c5_r3_x32.prof       n 60 mean   1096 median    30 | burst ticks 10 mean   6273 | other ticks mean    61 max   763

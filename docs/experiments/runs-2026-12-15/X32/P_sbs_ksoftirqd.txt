@@ -1,0 +1,17 @@
+ticks base=20 cand=20
+tracked: [(16, 'ksoftirqd/0'), (24, 'ksoftirqd/1'), (30, 'ksoftirqd/2'), (36, 'ksoftirqd/3'), (42, 'ksoftirqd/4'), (48, 'ksoftirqd/5'), (54, 'ksoftirqd/6'), (60, 'ksoftirqd/7')]
+ticks with a different pid set: 0
+  big_cores_count          compared 160  different 0
+  cmdline                  compared 160  different 0
+  core_distribution        compared 160  different 0
+  little_cores_count       compared 160  different 0
+  name                     compared 160  different 0
+  pid                      compared 160  different 0
+  rss_bytes                compared 160  different 0
+  rss_mb                   compared 160  different 0
+  thread_count             compared 160  different 0
+  big_cores_cpu_pct        compared 160  > 0.5 pp 0  max diff 0.000 pp
+  cpu_pct                  compared 160  > 0.5 pp 0  max diff 0.000 pp
+  little_cores_cpu_pct     compared 160  > 0.5 pp 0  max diff 0.000 pp
+events base: []
+events cand: []

@@ -1,0 +1,29 @@
+== pin r1 cpu2 s1 02:14:26
+== pin r1 cpu2 s1x30 02:15:41
+== pin r1 cpu2 x32 02:16:56
+== pin r1 cpu5 s1 02:18:11
+== pin r1 cpu5 s1x30 02:19:26
+== pin r1 cpu5 x32 02:20:41
+123847 bash /home/arduino/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.sh 1
+123848 tee -a /home/arduino/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.log
+DONE 02:21:56
+== pin r2 cpu2 s1x30 02:24:09
+== pin r2 cpu2 x32 02:25:24
+== pin r2 cpu2 s1 02:26:39
+== pin r2 cpu5 s1x30 02:27:54
+== pin r2 cpu5 x32 02:29:09
+== pin r2 cpu5 s1 02:30:24
+126135 bash -c bash ~/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.sh 2 2>&1 | tee -a ~/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.log
+126136 bash /home/arduino/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.sh 2
+126137 tee -a /home/arduino/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.log
+DONE 02:31:39
+== pin r3 cpu2 x32 02:31:49
+== pin r3 cpu2 s1 02:33:04
+== pin r3 cpu2 s1x30 02:34:19
+== pin r3 cpu5 x32 02:35:34
+== pin r3 cpu5 s1 02:36:49
+== pin r3 cpu5 s1x30 02:38:04
+127838 bash -c bash ~/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.sh 3 2>&1 | tee -a ~/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.log
+127839 bash /home/arduino/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.sh 3
+127840 tee -a /home/arduino/develop/ventop-ai/exp-2026-12-15/runs/X32/pinned.log
+DONE 02:39:19
