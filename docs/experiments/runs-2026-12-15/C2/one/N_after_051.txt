@@ -1,0 +1,5 @@
+               total        used        free      shared  buff/cache   available
+Mem:           15284        1488       11868          81        2256       13796
+Swap:              0           0           0
+fastrpc-dmesg-lines: 23
+0

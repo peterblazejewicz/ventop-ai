@@ -1,0 +1,390 @@
+{
+  "timestamp_unix": 1797389685,
+  "timestamp_unix_ms": 1797389685572,
+  "run_facts": {
+    "build_hash": "83a1cde",
+    "tool_version": "0.5.1",
+    "kernel_version": "6.8.0-1090-qcom",
+    "fastrpc_package_version": "1.0.15+repack2",
+    "firmware_dragonwing_version": "20260612",
+    "firmware_linux_version": "20240318.git3b128b60.0ubuntu3.1"
+  },
+  "host": {
+    "board": "Arduino Ventuno Q",
+    "soc": "Snapdragon QCS8275",
+    "hostname": "ventuno-one",
+    "kernel": "6.8.0-1090-qcom",
+    "architecture": "ARMv8 (A55+A78C)",
+    "nsp_tops": 40,
+    "mcu_coprocessor": "STM32H5F5 Cortex-M33 @ 250MHz"
+  },
+  "cpu": {
+    "total_load_pct": 0.9,
+    "big_cluster_load_pct": 0.9,
+    "little_cluster_load_pct": 1.0,
+    "per_core_pct": [
+      3.7037036,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      3.846154,
+      0.0,
+      0.0
+    ],
+    "per_core_freq_mhz": [
+      1017,
+      1017,
+      940,
+      940,
+      1574,
+      1574,
+      1574,
+      1574
+    ],
+    "clusters": [
+      {
+        "name": "Gold Cluster (Cores 0-1)",
+        "architecture": "Cortex-A78C",
+        "cores": [
+          0,
+          1
+        ],
+        "min_freq_mhz": 902,
+        "max_freq_mhz": 2112,
+        "cur_freq_mhz": 1017,
+        "governor": "schedutil",
+        "load_pct": 1.9
+      },
+      {
+        "name": "Prime Cluster (Cores 2-3)",
+        "architecture": "Cortex-A78C",
+        "cores": [
+          2,
+          3
+        ],
+        "min_freq_mhz": 940,
+        "max_freq_mhz": 2361,
+        "cur_freq_mhz": 940,
+        "governor": "ondemand",
+        "load_pct": 0.0
+      },
+      {
+        "name": "Silver Cluster (Cores 4-7)",
+        "architecture": "Cortex-A55",
+        "cores": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "min_freq_mhz": 844,
+        "max_freq_mhz": 1958,
+        "cur_freq_mhz": 1574,
+        "governor": "schedutil",
+        "load_pct": 1.0
+      }
+    ],
+    "user_pct": 0.0,
+    "system_pct": 0.0,
+    "iowait_pct": 0.0,
+    "idle_pct": 100.0
+  },
+  "memory": {
+    "total_bytes": 16027422720,
+    "used_bytes": 2162622464,
+    "available_bytes": 13864800256,
+    "free_bytes": 11844526080,
+    "swap_total_bytes": 0,
+    "swap_used_bytes": 0,
+    "transfers": {
+      "pgpgin_kb_total": 1898965,
+      "pgpgout_kb_total": 1992218,
+      "pgfault_total": 22494087,
+      "pgmajfault_total": 6435,
+      "page_in_bytes_per_sec": 0.0,
+      "page_out_bytes_per_sec": 0.0,
+      "page_faults_per_sec": 73.6,
+      "major_faults_per_sec": 0.0,
+      "psi_cpu_some_avg10": 0.0,
+      "psi_mem_some_avg10": 0.0,
+      "psi_io_some_avg10": 0.0
+    }
+  },
+  "gpu": {
+    "cur_freq_mhz": 479,
+    "governor": "simple_ondemand",
+    "available_frequencies_mhz": [
+      479,
+      599,
+      780,
+      877
+    ],
+    "vram_used_mb": 49
+  },
+  "hexagon_npu": {
+    "is_available": true,
+    "remoteproc_state": "running",
+    "core_id": "HTP0",
+    "arch_version": "Hexagon v75 (HTP)",
+    "tops_rating": 40,
+    "hw_threads": 4,
+    "hvx_units": 4,
+    "hmx_units": 1,
+    "vtcm_sram_mb": 8,
+    "power_domain": "nsp0",
+    "active_processes": [
+      {
+        "pid": 165943,
+        "name": "llama-server",
+        "cmdline": "/home/arduino/develop/npu-smoke/llamacpp-20260929/pkg-snapdragon/bin/llama-server -m /home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf -dev HTP0 -ngl 99 -t 4 -fa on -c 2048 --host 127.0.0.1 --port 18080",
+        "model_name": "functiongemma-v7j43-q8_0.gguf",
+        "model_path": "/home/arduino/develop/npu-smoke/functiongemma-v7j43-q8_0.gguf",
+        "model_size_mb": 278,
+        "target_device": "HTP0",
+        "n_threads": 4,
+        "n_gpu_layers": 99,
+        "flash_attn": true,
+        "context_size": 2048,
+        "port": 18080,
+        "rss_mb": 238,
+        "device": "/dev/fastrpc-cdsp-secure",
+        "devices": [
+          "/dev/fastrpc-cdsp-secure"
+        ],
+        "polling_cpu_pct": 0.0,
+        "big_cores_cpu_pct": 0.0,
+        "little_cores_cpu_pct": 0.0,
+        "engine_metrics": {
+          "slot_state": "idle",
+          "prompt_tokens": 0,
+          "prompt_tokens_processed": 0,
+          "prompt_tokens_cached": 0,
+          "tokens_decoded": 0,
+          "prompt_tokens_per_sec": 0.0,
+          "decode_tokens_per_sec": 0.0
+        }
+      }
+    ],
+    "dma_buf_allocated_mb": 495,
+    "vram_allocated_mb": 495,
+    "vram_is_estimated": false,
+    "activity_status": "Idle (Model Loaded)",
+    "activity_source": "engine_slots",
+    "polling_cpu_pct": 0.0,
+    "power_above_idle_w": 0.0,
+    "power_idle_baseline_w": 11.3,
+    "throttle_level": 0,
+    "silicon_thermals": {
+      "core_vector_celsius": 29,
+      "matrix_hmx_celsius": 30,
+      "vtcm_sram_celsius": null,
+      "peak_celsius": 30
+    }
+  },
+  "action_brain": {
+    "is_available": true,
+    "mcu_model": "STM32H5F5 Arm Cortex-M33 @ 250MHz",
+    "rtos": "Zephyr RTOS (Arduino Core)",
+    "serial_device": "/dev/ttySTM0",
+    "baudrate": 115200,
+    "router_socket_active": true,
+    "can_interfaces": [
+      {
+        "name": "can0",
+        "is_up": false,
+        "rx_bytes": 0,
+        "tx_bytes": 0
+      },
+      {
+        "name": "can1",
+        "is_up": false,
+        "rx_bytes": 0,
+        "tx_bytes": 0
+      },
+      {
+        "name": "can2",
+        "is_up": false,
+        "rx_bytes": 0,
+        "tx_bytes": 0
+      }
+    ]
+  },
+  "thermals": {
+    "cpu_gold_celsius": 31,
+    "cpu_silver_celsius": 30,
+    "gpu_celsius": 30,
+    "npu_nsp_celsius": 30,
+    "ram_celsius": 32,
+    "pmic_board_celsius": 31,
+    "raw_zones": {
+      "ddrss-1-thermal": 30,
+      "cpu-1-2-1-thermal": 29,
+      "cpu-1-3-1-thermal": 30,
+      "cpu-1-2-0-thermal": 30,
+      "cpu-0-3-1-thermal": 30,
+      "cpu-0-0-0-thermal": 30,
+      "camss-1-thermal": 30,
+      "pmm8620au_0_sail_xo": 31,
+      "cpu-1-0-0-thermal": 30,
+      "aoss-2-thermal": 30,
+      "cpuss-0-1-thermal": 31,
+      "nsp-0-2-1-thermal": 29,
+      "cpu-0-2-1-thermal": 30,
+      "cpuss-1-1-thermal": 30,
+      "video-thermal": 30,
+      "cpuss-1-0-thermal": 30,
+      "cpu-0-2-0-thermal": 29,
+      "nsp-0-1-0-thermal": 29,
+      "pmm8620au-0-therm": 28,
+      "ddrss-0-thermal": 30,
+      "pmm8650au-1-therm": 27,
+      "cpu-1-0-1-thermal": 30,
+      "pcie-1-thermal": 30,
+      "cpu-1-3-0-thermal": 30,
+      "nsp-0-0-1-thermal": 29,
+      "cpu-1-1-0-thermal": 30,
+      "cpuss-0-0-thermal": 30,
+      "audio-thermal": 29,
+      "cpu-1-1-1-thermal": 29,
+      "aoss-1-thermal": 30,
+      "aoss-3-thermal": 30,
+      "cpu-0-0-1-thermal": 30,
+      "aoss-0-thermal": 30,
+      "pmm8650au_1_mbg_tz": 27,
+      "pmm8620au_0_mbg_tz": 28,
+      "gpuss-1-thermal": 30,
+      "gpuss-0-thermal": 30,
+      "camss-0-thermal": 30,
+      "pmm8650au_1_sdram": 32,
+      "pmm8620au_0_ufs0": 30,
+      "nsp-0-1-1-thermal": 29,
+      "nsp-0-0-0-thermal": 29,
+      "nsp-0-2-0-thermal": 30,
+      "cpu-0-3-0-thermal": 30,
+      "pcie-0-thermal": 30,
+      "cpu-0-1-1-thermal": 31,
+      "pmm8620au_0_xo": 31,
+      "cpu-0-1-0-thermal": 30
+    }
+  },
+  "power_fan": {
+    "fan_rpm": 5280,
+    "fan_device": "emc2305",
+    "board_power_watts": 9.52,
+    "idle_baseline_watts": 11.3,
+    "power_above_idle_watts": 0.0,
+    "board_voltage_v": 11.541,
+    "board_current_a": 0.823,
+    "power_device": "ina232"
+  },
+  "storage": {
+    "primary_device": "mmcblk0",
+    "device_capacity_bytes": 63652757504,
+    "root_total_bytes": 58945257472,
+    "root_used_bytes": 36044283904,
+    "root_available_bytes": 20320342016,
+    "root_used_pct": 63.9,
+    "emmc_life_time": "0x01 0x01",
+    "emmc_pre_eol_info": "0x01",
+    "reads_completed": 36950,
+    "writes_completed": 100896,
+    "read_bytes_total": 1895878656,
+    "write_bytes_total": 2040031232,
+    "io_in_flight": 0,
+    "io_ticks_ms": 113832,
+    "read_bytes_per_sec": 0.0,
+    "write_bytes_per_sec": 0.0,
+    "read_iops": 0.0,
+    "write_iops": 0.0,
+    "util_pct": 0.0
+  },
+  "network": {
+    "ethernet": {
+      "name": "end0",
+      "kind": "ethernet",
+      "is_up": true,
+      "speed_mbps": 1000,
+      "rx_bytes": 50115067,
+      "tx_bytes": 67409348,
+      "rx_packets": 131606,
+      "tx_packets": 28704,
+      "rx_errors": 0,
+      "tx_errors": 0,
+      "rx_dropped": 16543,
+      "tx_dropped": 0,
+      "rx_bytes_per_sec": 394.4,
+      "tx_bytes_per_sec": 0.0
+    },
+    "wlan": {
+      "name": "wlp3s0",
+      "kind": "wlan",
+      "is_up": true,
+      "rx_bytes": 19428375,
+      "tx_bytes": 466130,
+      "rx_packets": 21154,
+      "tx_packets": 4730,
+      "rx_errors": 0,
+      "tx_errors": 0,
+      "rx_dropped": 1033,
+      "tx_dropped": 0,
+      "rx_bytes_per_sec": 0.0,
+      "tx_bytes_per_sec": 0.0,
+      "link_quality": 61,
+      "signal_dbm": -49,
+      "noise_dbm": -256
+    },
+    "interfaces": [
+      {
+        "name": "end0",
+        "kind": "ethernet",
+        "is_up": true,
+        "speed_mbps": 1000,
+        "rx_bytes": 50115067,
+        "tx_bytes": 67409348,
+        "rx_packets": 131606,
+        "tx_packets": 28704,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 16543,
+        "tx_dropped": 0,
+        "rx_bytes_per_sec": 394.4,
+        "tx_bytes_per_sec": 0.0
+      },
+      {
+        "name": "wlp3s0",
+        "kind": "wlan",
+        "is_up": true,
+        "rx_bytes": 19428375,
+        "tx_bytes": 466130,
+        "rx_packets": 21154,
+        "tx_packets": 4730,
+        "rx_errors": 0,
+        "tx_errors": 0,
+        "rx_dropped": 1033,
+        "tx_dropped": 0,
+        "rx_bytes_per_sec": 0.0,
+        "tx_bytes_per_sec": 0.0,
+        "link_quality": 61,
+        "signal_dbm": -49,
+        "noise_dbm": -256
+      }
+    ]
+  },
+  "ai_diagnostics": {
+    "health_status": "nominal",
+    "active_bottlenecks": [],
+    "npu_status": "model_loaded_idle",
+    "thermal_headroom_c": 53,
+    "power_efficiency": "9.52W total (+0.00W net above idle)",
+    "summary": "Health=NOMINAL: CPU 0.9% (iowait 0.0%), NPU=model_loaded_idle (VRAM 495MB, GLINK 0/s), GPU 479MHz (0% busy), RAM 13.5% (2.0/14.9GB), Disk util 0%, Power 9.5W, Peak Temp 32°C.",
+    "recommendations": []
+  },
+  "stats": {
+    "uptime_secs": 33108,
+    "load_avg_1m": 0.05,
+    "load_avg_5m": 0.08,
+    "load_avg_15m": 0.08
+  },
+  "events": []
+}
