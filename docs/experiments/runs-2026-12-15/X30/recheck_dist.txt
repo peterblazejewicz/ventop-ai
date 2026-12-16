@@ -1,0 +1,12 @@
+pin_c2_r1_cand.prof      recheck median   231 us, ticks >4x median 10 (mean   2042 us) | prefilter median   279 p90  2140
+pin_c2_r2_cand.prof      recheck median   152 us, ticks >4x median 10 (mean   2027 us) | prefilter median   194 p90  2055
+pin_c2_r3_cand.prof      recheck median   203 us, ticks >4x median 11 (mean   2060 us) | prefilter median   291 p90  2185
+pin_c5_r1_cand.prof      recheck median   511 us, ticks >4x median 10 (mean   6317 us) | prefilter median   695 p90  6843
+pin_c5_r2_cand.prof      recheck median   575 us, ticks >4x median 11 (mean   6800 us) | prefilter median   700 p90  6946
+pin_c5_r3_cand.prof      recheck median   512 us, ticks >4x median 11 (mean   6457 us) | prefilter median   749 p90  6825
+pin_c2_r1_base.prof      prefilter median  1251 p90  2966
+pin_c2_r2_base.prof      prefilter median  1284 p90  2990
+pin_c2_r3_base.prof      prefilter median  1259 p90  2986
+pin_c5_r1_base.prof      prefilter median  3593 p90  9750
+pin_c5_r2_base.prof      prefilter median  3573 p90  9750
+pin_c5_r3_base.prof      prefilter median  3562 p90  9794

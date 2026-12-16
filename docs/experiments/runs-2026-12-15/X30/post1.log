@@ -1,0 +1,15 @@
+== parity 01:16:27
+== sbs 01:16:47
+== events 1 base 01:17:17
+== events 1 cand 01:17:26
+== events 2 cand 01:17:35
+== events 2 base 01:17:44
+== events 3 base 01:17:54
+== events 3 cand 01:18:03
+== churn 1 01:18:12
+== churn 2 01:18:36
+DONE 01:19:00
+== churn_nox 1 01:19:00
+== churn_nox 2 01:19:24
+== churn_nox 3 01:19:48
+ALLDONE 01:20:13

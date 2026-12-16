@@ -1,0 +1,9 @@
+== stream r1 base 01:20:52 load 0.03
+== stream r1 cand 01:21:55 load 0.08
+== stream r2 cand 01:22:58 load 0.10
+== stream r2 base 01:24:01 load 0.08
+== mcp r1 base 01:25:04
+== mcp r1 cand 01:25:35
+== mcp r2 cand 01:26:06
+== mcp r2 base 01:26:37
+DONE 01:27:08

@@ -1,0 +1,30 @@
+Per run (first window skipped). Section columns: us/tick amortised, n/tick, us/occurrence
+cpu rnd build ticks CPU/tick  median ex-sweep sweeps |             prefilter |               lastpid |             list.full |          list.partial |             list.skip |               recheck |                  read |               threads |                proc.*
+c2  r1  base     59     7988    7157     6916      6 |    1536  1.00   1536 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     113  1.00    113 |     275  0.42    650 |    1961  1.00   1961
+c2  r1  cand     59     7400    5721     6299      6 |     619  1.00    619 |      24  1.00     24 |      56  0.05   1099 |      15  0.08    173 |       0  0.86      0 |     510  1.00    510 |     129  1.00    129 |     281  0.42    664 |    1064  1.00   1064
+c2  r2  base     59     7489    6339     6936      3 |    1565  1.00   1565 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     121  1.00    121 |     342  0.46    748 |    2065  1.00   2065
+c2  r2  cand     59     7173    6289     6293      5 |     627  1.00    627 |      24  1.00     24 |      59  0.05   1167 |      24  0.15    157 |       0  0.80      0 |     506  1.00    506 |     119  1.00    119 |     396  0.51    779 |    1177  1.00   1177
+c2  r3  base     59     8051    7594     7032      6 |    1530  1.00   1530 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     110  1.00    110 |     352  0.47    742 |    2030  1.00   2030
+c2  r3  cand     59     7151    5927     6038      6 |     585  1.00    585 |      25  1.00     25 |      56  0.05   1094 |      27  0.24    112 |       0  0.71      0 |     463  1.00    463 |     114  1.00    114 |     325  0.47    684 |    1058  1.00   1058
+c5  r1  base     59    27160   21498    21139      6 |    4456  1.00   4456 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     392  1.00    392 |    1426  0.44   3236 |    6390  1.00   6390
+c5  r1  cand     59    24621   18429    18623      6 |    1893  1.00   1893 |     103  1.00    103 |     151  0.05   2970 |      79  0.22    357 |       2  0.73      3 |    1521  1.00   1521 |     407  1.00    407 |    1700  0.51   3343 |    4129  1.00   4129
+c5  r2  base     59    26875   19262    20839      6 |    4538  1.00   4538 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     390  1.00    390 |    1342  0.44   3044 |    6386  1.00   6386
+c5  r2  cand     59    24158   17360    18116      6 |    1877  1.00   1877 |      71  1.00     71 |     141  0.05   2771 |      75  0.17    443 |       2  0.78      2 |    1549  1.00   1549 |     397  1.00    397 |    1386  0.42   3270 |    3767  1.00   3767
+c5  r3  base     59    26192   21039    21617      5 |    4610  1.00   4610 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |       0  0.00      0 |     399  1.00    399 |    1761  0.51   3462 |    6890  1.00   6890
+c5  r3  cand     59    24480   16438    18423      6 |    1855  1.00   1855 |      69  1.00     69 |     162  0.05   3179 |      62  0.14    460 |       2  0.81      2 |    1524  1.00   1524 |     389  1.00    389 |    1778  0.53   3383 |    4132  1.00   4132
+
+Listing calls per run (cand: full / partial / skip; base: one full listing per tick)
+  c2 r1: full   3  partial   5  skip  51  of 59 ticks
+  c2 r2: full   3  partial   9  skip  47  of 59 ticks
+  c2 r3: full   3  partial  14  skip  42  of 59 ticks
+  c5 r1: full   3  partial  13  skip  43  of 59 ticks
+  c5 r2: full   3  partial  10  skip  46  of 59 ticks
+  c5 r3: full   3  partial   8  skip  48  of 59 ticks
+
+Delta cand - base per round (us/tick)
+  c2 r1: proc.*    -896  prefilter    -917  read    16  threads      6  | process mean    -588  median   -1436  ex-sweep    -618  (sweeps 6->6)
+  c2 r2: proc.*    -888  prefilter    -938  read    -2  threads     54  | process mean    -316  median     -50  ex-sweep    -643  (sweeps 3->5)
+  c2 r3: proc.*    -972  prefilter    -946  read     4  threads    -28  | process mean    -900  median   -1667  ex-sweep    -993  (sweeps 6->6)
+  c5 r1: proc.*   -2261  prefilter   -2563  read    15  threads    274  | process mean   -2539  median   -3069  ex-sweep   -2516  (sweeps 6->6)
+  c5 r2: proc.*   -2619  prefilter   -2661  read     7  threads     44  | process mean   -2717  median   -1902  ex-sweep   -2723  (sweeps 6->6)
+  c5 r3: proc.*   -2759  prefilter   -2755  read   -11  threads     17  | process mean   -1712  median   -4601  ex-sweep   -3194  (sweeps 5->6)

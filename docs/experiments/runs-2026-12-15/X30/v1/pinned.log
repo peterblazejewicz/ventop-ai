@@ -1,0 +1,13 @@
+== pin r1 cpu2 base 00:41:52
+== pin r1 cpu2 cand 00:42:52
+== pin r1 cpu5 base 00:43:52
+== pin r1 cpu5 cand 00:44:52
+== pin r2 cpu2 cand 00:45:53
+== pin r2 cpu2 base 00:46:53
+== pin r2 cpu5 cand 00:47:53
+== pin r2 cpu5 base 00:48:53
+== pin r3 cpu2 base 00:49:53
+== pin r3 cpu2 cand 00:50:53
+== pin r3 cpu5 base 00:51:53
+== pin r3 cpu5 cand 00:52:53
+DONE 00:53:53

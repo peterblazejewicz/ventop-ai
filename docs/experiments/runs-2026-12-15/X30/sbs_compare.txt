@@ -1,0 +1,17 @@
+ticks base=30 cand=30
+tracked: [(2506, 'gnome-shell'), (2884, 'gnome-shell-cal')]
+ticks with a different pid set: 0
+  big_cores_count          compared  60  different 0
+  cmdline                  compared  60  different 0
+  core_distribution        compared  60  different 1
+  little_cores_count       compared  60  different 0
+  name                     compared  60  different 0
+  pid                      compared  60  different 0
+  rss_bytes                compared  60  different 0
+  rss_mb                   compared  60  different 0
+  thread_count             compared  60  different 0
+  big_cores_cpu_pct        compared  60  > 0.5 pp 0  max diff 0.000 pp
+  cpu_pct                  compared  60  > 0.5 pp 0  max diff 0.002 pp
+  little_cores_cpu_pct     compared  60  > 0.5 pp 0  max diff 0.000 pp
+events base: []
+events cand: []
