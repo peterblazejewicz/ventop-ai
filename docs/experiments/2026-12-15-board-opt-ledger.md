@@ -89,3 +89,13 @@ Same as the 12-13 ledger: `docs/experiments/tools/bench.py <bin> <label> --quick
 - I2C autosuspend delay: temporary sudo measurement on ventuno-one, restored afterwards.
 - Release prep after the experiments: version bumps by cargo-semver-checks, release notes, file_cache size limit; no tag, no push.
 - ventuno-two restarted by the user (CDSP recovery); NPU probe with s3 owed there.
+
+## Paused 2026-12-16 08:24 (user needed the boards) — resume plan
+
+State: session branch `perf/board-opt-2026-12-15`, code = s5 `85a38b3` (Fable KEEP, C5) + edgetop-core `perf/core-opt-2026-12-15` `f17a8ea`. Not pushed. Both boards were rebooted at 08:23-08:24 by the orchestrator (user request); nothing of ours runs on them. Binaries and scripts stay in `~/develop/ventop-ai/exp-2026-12-15/` on both boards.
+
+Open work, in order (each needs a free board; a new watchdog first, using the repo `tools/watchdog.sh` — the round-2 watchdog ran a scratchpad copy with the 30-min kill disabled, alert only):
+1. X34t (temperatures-only 900 ms), ventuno-one: worktree `D:/tmp/claude/s/627800252539/scratchpad/x34t/ventop-ai`, branch `exp/X34t` (base `e01292a` = s5 + `d950018`, cand `53b6da8`). Round 1 cpu2 done and passing (59/59, max age 12 ms, +178 us/tick); still owed: round 1 cpu5 candidate (rerun `tools/x34t_round.sh 1`), round 2 (`tools/x34t_round.sh 2`), `x34sum.py . x34tbase x34t`, parity; then Fable decides; if kept, s6 = s5 + `d950018` + `53b6da8` with a confirmation round on ventuno-one plus the C5b pinned check (s4 vs s5, cpu2/cpu5, 60 s, hook on).
+2. R1 board check (file_cache limits, edgetop-core `rel/core-limit` `0b4bf04` + `c6317fb` = 0.3.1, semver-checks: no semver update required), ventuno-two: `r1.sh stream 1` (s5lim `--proc` only), `stream 2`, `tui 1|2`, `mcp 1|2`, `parity`; then Fable decides; if kept, merge `rel/core-limit` into `perf/core-opt-2026-12-15`.
+3. Release prep part 2 (host only, after s6 and R1): ventop-ai version (Fable suggests 0.6.0), dependency requirement `edgetop-core = 0.3.1`, release notes, final build and gates; pre-existing `cargo doc` warning in `thermal_view.rs:61` (unclosed `<status>`). Never tag, never push.
+4. User-side: review and push both branches and the KB commit `4f762d9`; decide the README X33 tuning and the action-brain 900 ms option (X34 Decision).
