@@ -129,6 +129,7 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
                 None => true,
             };
             if refresh {
+                let _s = edgetop_core::prof::section("action_brain.can_relist");
                 let mut discovered = Vec::new();
                 if let Ok(entries) = fs::read_dir("/sys/class/net") {
                     for entry in entries.flatten() {
@@ -228,7 +229,8 @@ pub fn collect_action_brain_snapshot() -> ActionBrainSnapshot {
                 }
             }
         }
-        let fresh = collect_action_brain_snapshot_inner();
+        let fresh =
+            edgetop_core::prof::time("action_brain.read", collect_action_brain_snapshot_inner);
         if let Ok(mut guard) = CACHE.lock() {
             *guard = Some((fresh.clone(), std::time::Instant::now()));
         }

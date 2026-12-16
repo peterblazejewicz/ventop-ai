@@ -129,7 +129,7 @@ pub fn get_consolidated_thermals() -> VentunoThermals {
                 }
             }
         }
-        let fresh = read_consolidated_thermals_default();
+        let fresh = edgetop_core::prof::time("thermals.read", read_consolidated_thermals_default);
         if let Ok(mut guard) = CACHE.lock() {
             *guard = Some((fresh.clone(), std::time::Instant::now()));
         }

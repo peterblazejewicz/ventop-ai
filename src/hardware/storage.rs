@@ -227,7 +227,7 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
             if ts.elapsed().as_millis() < 2000 {
                 Some(vals)
             } else {
-                let fresh = query_root_statvfs();
+                let fresh = edgetop_core::prof::time("storage.statvfs", query_root_statvfs);
                 if let Some(f) = fresh {
                     *guard = Some((f, Instant::now()));
                 }

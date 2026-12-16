@@ -227,6 +227,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
                 if now.duration_since(ts).as_millis() < 2000 {
                     state
                 } else {
+                    let _s = edgetop_core::prof::section("network.link");
                     let operstate = fs::read_to_string(path.join("operstate")).unwrap_or_default();
                     let up = operstate.trim().eq_ignore_ascii_case("up");
                     let spd = if is_eth {
