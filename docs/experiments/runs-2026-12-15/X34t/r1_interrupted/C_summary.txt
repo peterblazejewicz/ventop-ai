@@ -1,0 +1,31 @@
+Stream 1000, pinned, hook on. us CPU; amort = per tick over the measured windows.
+
+== cpu2
+r1 x34tbase ticks 59 | thermals.read n 34 occ 975 amort 562 | npu.rescan n 33 occ 258 amort 144 | gpu.rescan n 21 occ 1958 amort 697 | action_brain.read n 34 occ 238 amort 137 | action_brain.can_relist n 19 occ 91 amort 29 | storage.statvfs n 23 occ 33 amort 13 | network.link n 46 occ 86 amort 67 | proc_sweep n 3 occ 11026 amort 561 | slow_burst n 9 occ 0 amort 0
+            parents amort: thermals 592, npu 444, gpu 1262, action_brain 144, storage 42, network 249 | proc CPU/tick mean 4870 median 3872 | without proc_sweep mean 4309 | thermals age at emit max 1000 ms p50 1 | read gaps max 2032 min 1001 ms
+r1 x34t     ticks 59 | thermals.read n 59 occ 848 amort 848 | npu.rescan n 34 occ 202 amort 116 | gpu.rescan n 20 occ 1893 amort 642 | action_brain.read n 35 occ 241 amort 143 | action_brain.can_relist n 20 occ 83 amort 28 | storage.statvfs n 23 occ 37 amort 15 | network.link n 46 occ 92 amort 71 | proc_sweep n 3 occ 11338 amort 576 | slow_burst n 10 occ 0 amort 0
+            parents amort: thermals 877, npu 397, gpu 1248, action_brain 147, storage 42, network 240 | proc CPU/tick mean 5047 median 4440 | without proc_sweep mean 4471 | thermals age at emit max 12 ms p50 1 | read gaps max 1042 min 957 ms
+   delta r1 cpu2 (cand - base, amort us/tick): thermals.read +286, npu.rescan -28, gpu.rescan -55, action_brain.read +6, action_brain.can_relist -1, storage.statvfs +2, network.link +4, proc_sweep +16, slow_burst +0
+   delta r1 cpu2: proc CPU mean +178 median +568 | without proc_sweep mean +162
+-- cpu2 all rounds
+x34tbase ticks 59 | thermals.read n 34 occ 975 amort 562 | npu.rescan n 33 occ 258 amort 144 | gpu.rescan n 21 occ 1958 amort 697 | action_brain.read n 34 occ 238 amort 137 | action_brain.can_relist n 19 occ 91 amort 29 | storage.statvfs n 23 occ 33 amort 13 | network.link n 46 occ 86 amort 67 | proc_sweep n 3 occ 11026 amort 561 | slow_burst n 9 occ 0 amort 0
+         proc CPU/tick mean 4870 median 3872 | without proc_sweep mean 4309 | thermals age max 1000 ms p50 1 p90 1000
+x34t     ticks 59 | thermals.read n 59 occ 848 amort 848 | npu.rescan n 34 occ 202 amort 116 | gpu.rescan n 20 occ 1893 amort 642 | action_brain.read n 35 occ 241 amort 143 | action_brain.can_relist n 20 occ 83 amort 28 | storage.statvfs n 23 occ 37 amort 15 | network.link n 46 occ 92 amort 71 | proc_sweep n 3 occ 11338 amort 576 | slow_burst n 10 occ 0 amort 0
+         proc CPU/tick mean 5047 median 4440 | without proc_sweep mean 4471 | thermals age max 12 ms p50 1 p90 1
+delta all rounds (amort us/tick): thermals.read +286, npu.rescan -28, gpu.rescan -55, action_brain.read +6, action_brain.can_relist -1, storage.statvfs +2, network.link +4, proc_sweep +16, slow_burst +0, thermals +284, npu -47, gpu -13, action_brain +3, storage +1, network -8
+delta all rounds: proc CPU mean +178 median +568 | without proc_sweep mean +162
+
+== cpu5
+r1 x34tbase ticks 59 | thermals.read n 33 occ 1931 amort 1080 | npu.rescan n 31 occ 802 amort 421 | gpu.rescan n 22 occ 6543 amort 2440 | action_brain.read n 33 occ 652 amort 365 | action_brain.can_relist n 22 occ 246 amort 92 | storage.statvfs n 24 occ 83 amort 34 | network.link n 48 occ 272 amort 221 | proc_sweep n 3 occ 59982 amort 3050 | slow_burst n 9 occ 0 amort 0
+            parents amort: thermals 1171, npu 2730, gpu 4190, action_brain 380, storage 118, network 719 | proc CPU/tick mean 14158 median 11554 | without proc_sweep mean 11108 | thermals age at emit max 1001 ms p50 7 | read gaps max 2060 min 1003 ms
+r1 x34t     ticks 42 | thermals.read n 42 occ 1644 amort 1644 | npu.rescan n 24 occ 745 amort 426 | gpu.rescan n 16 occ 6164 amort 2348 | action_brain.read n 26 occ 589 amort 365 | action_brain.can_relist n 13 occ 242 amort 75 | storage.statvfs n 15 occ 87 amort 31 | network.link n 30 occ 273 amort 195 | proc_sweep n 2 occ 59730 amort 2844 | slow_burst n 7 occ 0 amort 0
+            parents amort: thermals 1725, npu 3549, gpu 3054, action_brain 381, storage 112, network 664 | proc CPU/tick mean 14245 median 10208 | without proc_sweep mean 11400 | thermals age at emit max 63 ms p50 2 | read gaps max 1063 min 915 ms
+   delta r1 cpu5 (cand - base, amort us/tick): thermals.read +563, npu.rescan +5, gpu.rescan -92, action_brain.read +0, action_brain.can_relist -17, storage.statvfs -2, network.link -26, proc_sweep -206, slow_burst +0
+   delta r1 cpu5: proc CPU mean +87 median -1346 | without proc_sweep mean +292
+-- cpu5 all rounds
+x34tbase ticks 59 | thermals.read n 33 occ 1931 amort 1080 | npu.rescan n 31 occ 802 amort 421 | gpu.rescan n 22 occ 6543 amort 2440 | action_brain.read n 33 occ 652 amort 365 | action_brain.can_relist n 22 occ 246 amort 92 | storage.statvfs n 24 occ 83 amort 34 | network.link n 48 occ 272 amort 221 | proc_sweep n 3 occ 59982 amort 3050 | slow_burst n 9 occ 0 amort 0
+         proc CPU/tick mean 14158 median 11554 | without proc_sweep mean 11108 | thermals age max 1001 ms p50 7 p90 997
+x34t     ticks 42 | thermals.read n 42 occ 1644 amort 1644 | npu.rescan n 24 occ 745 amort 426 | gpu.rescan n 16 occ 6164 amort 2348 | action_brain.read n 26 occ 589 amort 365 | action_brain.can_relist n 13 occ 242 amort 75 | storage.statvfs n 15 occ 87 amort 31 | network.link n 30 occ 273 amort 195 | proc_sweep n 2 occ 59730 amort 2844 | slow_burst n 7 occ 0 amort 0
+         proc CPU/tick mean 14245 median 10208 | without proc_sweep mean 11400 | thermals age max 63 ms p50 2 p90 6
+delta all rounds (amort us/tick): thermals.read +563, npu.rescan +5, gpu.rescan -92, action_brain.read +0, action_brain.can_relist -17, storage.statvfs -2, network.link -26, proc_sweep -206, slow_burst +0, thermals +554, npu +819, gpu -1136, action_brain +2, storage -6, network -55
+delta all rounds: proc CPU mean +87 median -1346 | without proc_sweep mean +292
