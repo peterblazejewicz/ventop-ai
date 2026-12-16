@@ -2,7 +2,32 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-16
+
+Built on edgetop-core 0.3.1. Measured on two Ventuno Q boards (kernel 6.8.0-1090-qcom) in the
+2026-12-15/16 session. Log: `docs/experiments/2026-12-15-board-opt-ledger.md` (rows in brackets).
+
+- **Less CPU than 0.5.1** (both boards, [C2]): `--stream 1000` 13.4 -> 8.3 ms CPU per tick
+  (-38 %), `--stream 1000 --proc gnome-shell` 19.3 -> 10.2 ms (-48 %), MCP process CPU for a
+  diagnostics + snapshot pair -48 %. Each later build was compared with the one before it
+  ([C3], [C4], [C5]) and was not higher beyond noise, except for the temperature fix below.
+- **Faster MCP diagnostics** (pinned, median): board power from voltage x current made
+  `get_ai_diagnostics` 4.0 ms faster on a big core (19.15 -> 15.14 ms) and 6.2 ms faster on a
+  little core (32.45 -> 26.27 ms) ([C4], ventuno-one); with the fan stopped, reading it only every
+  15 s took another 0.7 / 1.5 ms off ([C5], ventuno-two). This is wall time, not CPU.
+- **Output that changes**: board power is voltage x current, reported to 1 mW (was the power
+  register, in 40 mW steps); temperatures are read on every 1 s tick (they were often one tick
+  old); a fan that starts while all fans were stopped can show 0 RPM for up to about 15 s. Also:
+  MCP calls within 250 ms share one snapshot, snapshot JSON keys are in struct order, idle GPU
+  clients are read every 2 s, a `--proc` process that execs into a non-matching program is
+  reported as exited. Details below.
+- **Cost of fresh temperatures** ([X34t]): about +0.25 ms CPU per tick on a big core and +0.52 ms
+  on a little core.
+- **File handle cap (edgetop-core 0.3.1)**: at most 768 cached open files, least recently used
+  closed first. The boards never reach it (at most 481 open fds), so the eviction path is covered
+  by unit tests only ([R1]).
+- **Optional board tuning**: README section 8 describes a longer I2C autosuspend delay for the
+  INA232 bus (a system setting; ventop-ai does not change it).
 
 ### Added
 - **Tick profiling with `EDGETOP_PROF` (edgetop-core)**: `EDGETOP_PROF=1` writes the CPU and wall
@@ -60,6 +85,12 @@ All notable changes to `ventop-ai` are documented in this file.
   3 files per interface), the GLINK IRQ counter and `/proc/meminfo` now stay open between ticks
   instead of being opened on each read. On the Ventuno Q (3 CAN interfaces) `--stream` has 89-90
   open fds instead of 79. A CAN interface that goes away keeps its 3 fds open until a read fails.
+- **Cached file handles are capped (edgetop-core 0.3.1)**: at most 768 files stay open; opening
+  one more closes the least recently used, which is opened again on its next read. Failed lookups
+  are remembered for 5 s, at most 1024 of them, and the read buffer shrinks back to 64 KiB after a
+  read that grew it above 1 MiB. On the Ventuno Q the cap is never reached (at most 481 open fds,
+  in the TUI) and nothing changed beyond noise ([R1]); the eviction path is covered by unit tests
+  only.
 
 ### Performance
 - **Less CPU per tick in `--stream`, `--proc` and MCP**: fewer `/proc` walks (see above), `--proc`
@@ -75,6 +106,12 @@ All notable changes to `ventop-ai` are documented in this file.
   1 s ticks it was still valid on about half the ticks and the temperatures were often one tick
   old. Its lifetime is now 900 ms, so the temperatures are read on every 1 s tick. Cost on the
   Ventuno Q: about +0.25 ms CPU per tick on a big core and +0.52 ms on a little core.
+
+### Documentation
+- **README section 8, "Optional Board Tuning: I2C Autosuspend Delay"**: how to keep the INA232's
+  I2C controller resumed between collects (`autosuspend_delay_ms` 250 -> 1500), what it gains
+  (MCP diagnostics about 3.4 ms faster on a big core, 4.9 ms on a little core, wall time only;
+  one board, 2 rounds) and what it costs. ventop-ai never changes this setting.
 
 ## [0.5.1] - 2026-12-13
 
