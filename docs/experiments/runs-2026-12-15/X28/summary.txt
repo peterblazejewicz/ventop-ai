@@ -1,0 +1,114 @@
+# X28 summary (x28sum.py, x28fage.py). Board ventuno-one. s1 = bin/ventop-ai-s1 f131311f, x28 = bin/ventop-ai-x28 9fcdf4e5
+== MCP latency, hook off, 60 single calls 1 s apart (ms): median / p90 / max; process CPU ms
+cpu2 diag r1: s1  19.80 /  42.27 /  58.79 cpu  386.4 (n 60)  ->  x28  24.16 /  29.26 /  41.82 cpu  387.4   d median  +4.36 p90 -13.01 max -16.98
+cpu2 diag r2: s1  19.59 /  45.60 /  59.23 cpu  389.1 (n 60)  ->  x28  23.25 /  26.97 /  38.74 cpu  383.0   d median  +3.66 p90 -18.63 max -20.49
+cpu2 diag r3: s1  20.03 /  46.22 /  56.38 cpu  390.1 (n 60)  ->  x28  24.58 /  29.62 /  39.91 cpu  390.4   d median  +4.55 p90 -16.60 max -16.48
+cpu2 snap r1: s1  20.72 /  43.87 /  55.47 cpu  395.1 (n 60)  ->  x28  24.47 /  28.89 /  39.07 cpu  399.3   d median  +3.76 p90 -14.98 max -16.40
+cpu2 snap r2: s1  20.23 /  40.69 /  61.03 cpu  394.9 (n 60)  ->  x28  25.01 /  29.42 /  43.61 cpu  397.2   d median  +4.78 p90 -11.28 max -17.42
+cpu2 snap r3: s1  20.10 /  43.81 /  59.83 cpu  394.0 (n 60)  ->  x28  24.17 /  28.87 /  42.59 cpu  396.1   d median  +4.07 p90 -14.94 max -17.24
+cpu5 diag r1: s1  33.45 /  60.50 / 126.05 cpu 1163.4 (n 60)  ->  x28  38.31 /  46.18 / 105.65 cpu 1170.7   d median  +4.87 p90 -14.32 max -20.40
+cpu5 diag r2: s1  34.80 /  62.18 / 124.11 cpu 1183.6 (n 60)  ->  x28  39.21 /  47.29 / 104.04 cpu 1182.7   d median  +4.40 p90 -14.89 max -20.07
+cpu5 diag r3: s1  34.18 /  63.35 / 123.79 cpu 1164.8 (n 60)  ->  x28  38.55 /  46.80 / 104.98 cpu 1175.4   d median  +4.36 p90 -16.56 max -18.81
+cpu5 snap r1: s1  35.72 /  60.60 / 125.13 cpu 1181.3 (n 60)  ->  x28  39.52 /  46.90 / 106.25 cpu 1187.7   d median  +3.81 p90 -13.70 max -18.89
+cpu5 snap r2: s1  37.43 /  61.82 / 124.35 cpu 1189.6 (n 60)  ->  x28  39.07 /  46.44 / 107.32 cpu 1178.1   d median  +1.64 p90 -15.38 max -17.03
+cpu5 snap r3: s1  35.79 /  62.65 / 122.19 cpu 1175.2 (n 60)  ->  x28  38.24 /  46.49 / 106.52 cpu 1204.5   d median  +2.45 p90 -16.15 max -15.67
+
+== MCP hook on, per call (us): thermals wall / CPU, slow-zone reads; call latency ms
+H_c2_s1_diag: thermals wall p50     524 p90   23463 max   26952 | cpu p50     521 p90    2397 max    2731 | mean wall 5042 cpu 877 | latency p50 20.49 p90 42.92 max 60.53 (n 60)
+H_c2_x28_diag: thermals wall p50    5384 p90    7218 max    7777 | cpu p50     890 p90    1030 max    1094 | mean wall 5198 cpu 866 | latency p50 24.35 p90 29.28 max 40.63 (n 60)
+H_c5_s1_diag: thermals wall p50    1282 p90   25966 max   30138 | cpu p50    1262 p90    4136 max    4286 | mean wall 6293 cpu 1825 | latency p50 34.80 p90 62.52 max 124.54 (n 60)
+H_c5_x28_diag: thermals wall p50    6842 p90    8417 max    8859 | cpu p50    1868 p90    2035 max    2191 | mean wall 6442 cpu 1839 | latency p50 40.63 p90 47.33 max 104.18 (n 60)
+
+== Stream 1000, hook on, 59 ticks after the first (us per tick)
+S_r1_c2_s1.ndjson: n 59 thermals wall p50     469 p90   20169 max   27454 | cpu p50     464 p90    2154 max    2782 mean 558 | ticks > 10 ms 9 | process CPU mean 5113 median 4354
+S_r1_c2_x28.ndjson: n 59 thermals wall p50    5087 p90    7165 max    7907 | cpu p50     691 p90    1011 max    1069 mean 691 | ticks > 10 ms 0 | process CPU mean 5229 median 4454
+S_r2_c2_s1.ndjson: n 59 thermals wall p50     468 p90   21373 max   27566 | cpu p50     466 p90    2171 max    2721 mean 588 | ticks > 10 ms 9 | process CPU mean 5174 median 4375
+S_r2_c2_x28.ndjson: n 59 thermals wall p50    5376 p90    7171 max    7721 | cpu p50     732 p90    1001 max    1061 mean 696 | ticks > 10 ms 0 | process CPU mean 5335 median 4587
+S_r3_c2_s1.ndjson: n 59 thermals wall p50     440 p90   19007 max   26256 | cpu p50     438 p90    2034 max    2677 mean 547 | ticks > 10 ms 9 | process CPU mean 5085 median 3918
+S_r3_c2_x28.ndjson: n 59 thermals wall p50    5261 p90    7235 max    7626 | cpu p50     722 p90    1007 max    1084 mean 685 | ticks > 10 ms 0 | process CPU mean 5246 median 4645
+
+== Per-zone value age at the emits, ftrace (sys_enter_pread64 / stdout write), hook off, cpu2
+--- stream_s1
+emits used 57 (skipped 3); span 56.0 s; zones mapped 48
+zone            type                   reads  age p50  age max (s)
+thermal_zone12  pmm8620au_0_sail_xo        9    2.49    6.00
+thermal_zone13  pmm8620au_0_ufs0           9    2.48    5.98
+thermal_zone14  pmm8620au_0_xo             9    2.50    6.00
+thermal_zone17  pmm8650au_1_sdram          9    2.49    5.99
+thermal_zone18  pmm8620au_0_mbg_tz         9    2.48    5.98
+thermal_zone19  pmm8620au-0-therm          9    2.49    5.99
+thermal_zone21  pmm8650au-1-therm          9    2.48    5.98
+thermal_zone23  pmm8650au_1_mbg_tz         9    2.49    5.99
+other zones (40): reads 33-33, age p50 0.02 s, max 1.00 s (pcie-0-thermal)
+slow-zone reads per collect: {0: 48, 8: 9}
+collects with a fast-zone read: 32 of 57
+--- stream_x28
+emits used 57 (skipped 3); span 56.0 s; zones mapped 48
+zone            type                   reads  age p50  age max (s)
+thermal_zone12  pmm8620au_0_sail_xo       12    2.01    4.02
+thermal_zone13  pmm8620au_0_ufs0          12    2.00    4.01
+thermal_zone14  pmm8620au_0_xo            12    2.00    4.01
+thermal_zone17  pmm8650au_1_sdram         12    2.00    4.01
+thermal_zone18  pmm8620au_0_mbg_tz        11    2.00    5.00
+thermal_zone19  pmm8620au-0-therm         12    2.00    4.01
+thermal_zone21  pmm8650au-1-therm         11    2.01    4.02
+thermal_zone23  pmm8650au_1_mbg_tz        12    2.01    4.01
+other zones (40): reads 34-34, age p50 0.01 s, max 1.01 s (pcie-0-thermal)
+slow-zone reads per collect: {1: 23, 2: 34}
+collects with a fast-zone read: 33 of 57
+--- mcp_s1
+emits used 60 (skipped 3); span 60.6 s; zones mapped 48
+zone            type                   reads  age p50  age max (s)
+thermal_zone12  pmm8620au_0_sail_xo       12    2.07    4.12
+thermal_zone13  pmm8620au_0_ufs0          12    2.05    4.11
+thermal_zone14  pmm8620au_0_xo            12    2.07    4.13
+thermal_zone17  pmm8650au_1_sdram         12    2.06    4.12
+thermal_zone18  pmm8620au_0_mbg_tz        12    2.05    4.11
+thermal_zone19  pmm8620au-0-therm         12    2.06    4.12
+thermal_zone21  pmm8650au-1-therm         12    2.05    4.11
+thermal_zone23  pmm8650au_1_mbg_tz        12    2.06    4.11
+other zones (40): reads 61-61, age p50 0.00 s, max 0.04 s (pcie-0-thermal)
+slow-zone reads per collect: {0: 48, 8: 12}
+collects with a fast-zone read: 60 of 60
+--- mcp_x28
+emits used 60 (skipped 3); span 60.6 s; zones mapped 48
+zone            type                   reads  age p50  age max (s)
+thermal_zone12  pmm8620au_0_sail_xo       13    2.06    4.13
+thermal_zone13  pmm8620au_0_ufs0          12    2.06    4.13
+thermal_zone14  pmm8620au_0_xo            13    2.06    4.13
+thermal_zone17  pmm8650au_1_sdram         13    2.06    4.13
+thermal_zone18  pmm8620au_0_mbg_tz        12    2.06    4.13
+thermal_zone19  pmm8620au-0-therm         13    2.06    4.13
+thermal_zone21  pmm8650au-1-therm         12    2.06    4.13
+thermal_zone23  pmm8650au_1_mbg_tz        12    2.06    4.13
+other zones (40): reads 61-61, age p50 0.01 s, max 0.02 s (pcie-0-thermal)
+slow-zone reads per collect: {1: 21, 2: 39}
+collects with a fast-zone read: 60 of 60
+
+== Same with strace (A_*): strace makes some fast-zone reads >= 1 ms (pcie-0, camss-0 cached as slow) and changes the 1000 ms aliasing; slow-zone rows only, for reference
+--- stream_s1
+emits used 57 (skipped 3); span 56.1 s
+zone            type                     reads  age p50   age max (s)
+thermal_zone12  pmm8620au_0_sail_xo         10    2.06     5.01
+thermal_zone13  pmm8620au_0_ufs0            10    2.03     4.97
+thermal_zone14  pmm8620au_0_xo              10    2.07     5.02
+thermal_zone17  pmm8650au_1_sdram           10    2.04     4.98
+thermal_zone18  pmm8620au_0_mbg_tz          10    2.01     4.95
+thermal_zone19  pmm8620au-0-therm           10    2.05     5.00
+thermal_zone21  pmm8650au-1-therm           10    2.02     4.96
+thermal_zone23  pmm8650au_1_mbg_tz          10    2.03     4.97
+fast zones (40): age p50 0.08 s, max over all 6.01 s (thermal_zone36 pcie-0-thermal)
+slow-zone reads per collect (count: collects): {0: 47, 8: 10}
+--- stream_x28
+emits used 57 (skipped 3); span 56.1 s
+zone            type                     reads  age p50   age max (s)
+thermal_zone12  pmm8620au_0_sail_xo         12    2.02     5.05
+thermal_zone13  pmm8620au_0_ufs0            11    2.02     5.07
+thermal_zone14  pmm8620au_0_xo              12    2.02     5.05
+thermal_zone17  pmm8650au_1_sdram           12    2.01     4.99
+thermal_zone18  pmm8620au_0_mbg_tz          11    2.01     5.04
+thermal_zone19  pmm8620au-0-therm           12    2.01     4.97
+thermal_zone21  pmm8650au-1-therm           11    2.02     5.07
+thermal_zone23  pmm8650au_1_mbg_tz          11    2.02     5.08
+fast zones (40): age p50 0.07 s, max over all 5.08 s (thermal_zone35 camss-0-thermal)
+slow-zone reads per collect (count: collects): {0: 10, 1: 9, 2: 35, 3: 3}
