@@ -99,6 +99,18 @@ activity) may be measured and kept if they win. State the staleness bound in the
   `npu_probe_check.sh`, stop and report at the first mapping failure.
 - Hard stop for board work: 10:03.
 
+## Round 3 (resume, 2026-12-16 17:55)
+
+- The user freed both boards for "a couple of hours" at 17:55. Hard stop for board work: **19:45**
+  (all our processes gone, rows committed). Base is s5 (`bin/ventop-ai-s5`, sha256 `29d6afc2…56f28`,
+  session `85a38b3` + edgetop-core `f17a8ea`). The round 2 rules above stay in force except the
+  10:03 deadline.
+- Work follows the resume plan at the end of the ledger: X34t (temperatures-only 900 ms) on
+  ventuno-one, R1 (file_cache limits) board check on ventuno-two, then release prep part 2 on the
+  host.
+- Watchdog: the repo `tools/watchdog.sh` (30-min kill on) run from a scratchpad copy whose only
+  change is the deadline (19:45 local).
+
 ## Reporting
 
 - Raw output: board `runs/<exp>/`, copied to `docs/experiments/runs-2026-12-15/<exp>/`.
