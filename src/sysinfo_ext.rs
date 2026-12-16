@@ -1096,16 +1096,19 @@ impl DirEntries for ProcDirEntries<'_> {
 /// New-pid discovery for `--proc` without listing all of `/proc` each tick (X30).
 ///
 /// Until the pid counter wraps at `pid_max`, the kernel hands out pids above the last pid of
-/// `/proc/loadavg`. So a tick lists nothing while the last pid is unchanged, lists the pids above
-/// the last pid of the previous listing while it grows (a seek to the calibrated position of the
-/// first one), and lists all of `/proc` after a wrap, every [`TRACK_FULL_RELIST`], while the last
-/// pid is unknown, and while the seek is not calibrated. Exits: a tracked pid is read each tick
-/// (its `stat` fails at exit); the other known pids that exited are dropped at the next full
-/// listing. A known pid in the [`ReuseWindow`] is reported as possibly reused.
+/// `/proc/loadavg`. So a tick lists nothing while the last pid is unchanged; while it grows, a tick
+/// lists the pids handed out since the listing before the previous one (a seek to the calibrated
+/// position of the first one): the overlap of one listing lists again a pid that was allocated
+/// but not yet in the `/proc` readdir during the previous listing (the kernel's
+/// alloc_pid-to-attach_pid gap). All of `/proc` is listed after a wrap, every
+/// [`TRACK_FULL_RELIST`], while the last pid is unknown, and while the seek is not calibrated.
+/// Exits: a tracked pid is read each tick (its `stat` fails at exit); the other known pids that
+/// exited are dropped at the next full listing. A known pid in the [`ReuseWindow`] is reported
+/// as possibly reused.
 ///
-/// Bounds: a pid that is allocated but not yet in the `/proc` readdir during a listing (the
-/// kernel's alloc_pid-to-attach_pid gap), or made with `clone3` `set_tid` below the last pid, is
-/// found at the next pid allocation or the next full listing (15 s).
+/// Bounds: a pid in that gap during a listing is found at the next pid allocation or the next
+/// full listing (15 s), as with the X06 gate; a pid made with `clone3` `set_tid` below the last
+/// pid is found at the next full listing.
 #[derive(Debug)]
 struct PidListing {
     seek: PidSeek,
@@ -1114,6 +1117,9 @@ struct PidListing {
     same_ns: bool,
     /// The last pid read before the previous listing that did not fail.
     cursor: Option<u32>,
+    /// The cursor before that listing (0 when unknown or before a wrap): a partial listing
+    /// starts above it.
+    floor: u32,
     last_full: Option<Instant>,
 }
 
@@ -1123,6 +1129,7 @@ impl PidListing {
             seek: PidSeek::Unknown,
             same_ns,
             cursor: None,
+            floor: 0,
             last_full: None,
         }
     }
@@ -1130,6 +1137,7 @@ impl PidListing {
     /// The known pids were dropped: the next listing lists all of `/proc`.
     fn reset(&mut self) {
         self.cursor = None;
+        self.floor = 0;
         self.last_full = None;
     }
 
@@ -1144,10 +1152,19 @@ impl PidListing {
         } else if last == cursor {
             ListPlan::Skip
         } else if matches!(self.seek, PidSeek::Offset(_)) {
-            ListPlan::From(cursor + 1)
+            ListPlan::From(self.floor.min(cursor) + 1)
         } else {
             ListPlan::Full
         }
+    }
+
+    /// A listing done after reading `last_pid`.
+    fn advance(&mut self, last_pid: Option<u32>) {
+        self.floor = match (self.cursor, last_pid) {
+            (Some(c), Some(l)) if c <= l => c,
+            _ => 0,
+        };
+        self.cursor = last_pid;
     }
 
     /// List the pids for this tick: `on_pid(pid, maybe_reused)` for each listed pid.
@@ -1187,7 +1204,7 @@ impl PidListing {
                     return Listed::Failed;
                 }
                 if good {
-                    self.cursor = last_pid;
+                    self.advance(last_pid);
                     return Listed::Partial;
                 }
                 // The listing did not follow the calibration: list all of /proc from now on.
@@ -1210,7 +1227,7 @@ impl PidListing {
         if !ok {
             return Listed::Failed;
         }
-        self.cursor = last_pid;
+        self.advance(last_pid);
         self.last_full = Some(now);
         self.seek = match (self.seek, cal.result()) {
             (PidSeek::Disabled, _) | (_, Calibration::Mismatch) => PidSeek::Disabled,
@@ -2368,25 +2385,30 @@ mod tests {
         // No new pid: nothing is listed.
         assert_eq!(sim.tick(&mut fake, 1, Some(200)), (Listed::Skipped, vec![]));
         assert_eq!(fake.calls, 2);
-        // A fork (201) and a thread (202, not a tgid): only the pids from 201 are listed.
+        // A fork (201) and a thread (202, not a tgid). The first partial listing starts at pid 1:
+        // the listing before the previous one had no last pid.
         fake.pids.insert(201);
         let (r, seen) = sim.tick(&mut fake, 2, Some(202));
-        assert_eq!((r, pids_of(&seen)), (Listed::Partial, vec![201]));
+        assert_eq!(
+            (r, pids_of(&seen)),
+            (Listed::Partial, vec![1, 2, 50, 100, 200, 201])
+        );
         assert_eq!(reused_of(&seen), [201]);
         // An exit is not listed; the pid stays known until the next full listing.
         fake.pids.remove(&100);
         assert_eq!(sim.tick(&mut fake, 3, Some(202)).0, Listed::Skipped);
         assert!(sim.known.contains(&100));
-        // A process found between reading the last pid and listing is listed once more,
-        // and checked as possibly reused then.
+        // From now on the pids after the last pid of the listing before the previous one.
+        // A process found between reading the last pid and listing is listed again, and checked
+        // as possibly reused when it is in the reuse window.
         fake.pids.insert(203);
         fake.pids.insert(204);
         let (_, seen) = sim.tick(&mut fake, 4, Some(203));
-        assert_eq!(pids_of(&seen), [203, 204]);
+        assert_eq!(pids_of(&seen), [201, 203, 204]);
         assert_eq!(reused_of(&seen), [203]);
         fake.pids.insert(205);
         let (_, seen) = sim.tick(&mut fake, 5, Some(205));
-        assert_eq!(pids_of(&seen), [204, 205]);
+        assert_eq!(pids_of(&seen), [203, 204, 205]);
         assert_eq!(reused_of(&seen), [204, 205]);
         // The pid counter wraps: 100 is handed out again (another process) and 120 is new.
         fake.pids.insert(100);
@@ -2399,21 +2421,42 @@ mod tests {
         );
         // Every listed pid up to the new last pid may be another process now.
         assert_eq!(reused_of(&seen), [1, 2, 50, 100, 120]);
-        // After the wrap, the pids from 121 are listed: the old high pids come along.
+        // The first partial listing after a wrap starts at pid 1.
         fake.pids.insert(121);
         let (r, seen) = sim.tick(&mut fake, 7, Some(121));
         assert_eq!(r, Listed::Partial);
-        assert_eq!(pids_of(&seen), [121, 200, 201, 203, 204, 205]);
+        assert_eq!(
+            pids_of(&seen),
+            [1, 2, 50, 100, 120, 121, 200, 201, 203, 204, 205]
+        );
         assert_eq!(reused_of(&seen), [121]);
+        // Then from 121: the old high pids come along.
+        fake.pids.insert(122);
+        let (_, seen) = sim.tick(&mut fake, 8, Some(122));
+        assert_eq!(pids_of(&seen), [121, 122, 200, 201, 203, 204, 205]);
+        assert_eq!(reused_of(&seen), [122]);
         // An exit is dropped by the full listing every TRACK_FULL_RELIST, even with no new pid.
         fake.pids.remove(&201);
-        assert_eq!(sim.tick(&mut fake, 20, Some(121)).0, Listed::Skipped);
+        assert_eq!(sim.tick(&mut fake, 20, Some(122)).0, Listed::Skipped);
         assert!(sim.known.contains(&201));
-        let (r, seen) = sim.tick(&mut fake, 21, Some(121));
+        let (r, seen) = sim.tick(&mut fake, 21, Some(122));
         assert_eq!(r, Listed::Full);
         assert!(reused_of(&seen).is_empty());
         assert!(!sim.known.contains(&201));
-        assert_eq!(sim.tick(&mut fake, 22, Some(121)).0, Listed::Skipped);
+        assert_eq!(sim.tick(&mut fake, 22, Some(122)).0, Listed::Skipped);
+        // Pid 123 is allocated but not yet in the readdir during a listing: it is listed at the
+        // next pid allocation (one listing of overlap), not only at the next full listing.
+        let (_, seen) = sim.tick(&mut fake, 23, Some(123));
+        assert_eq!(pids_of(&seen), [200, 203, 204, 205]);
+        fake.pids.insert(123);
+        assert_eq!(sim.tick(&mut fake, 24, Some(123)).0, Listed::Skipped);
+        fake.pids.insert(124);
+        let (r, seen) = sim.tick(&mut fake, 25, Some(124));
+        assert_eq!(
+            (r, pids_of(&seen)),
+            (Listed::Partial, vec![123, 124, 200, 203, 204, 205])
+        );
+        assert_eq!(reused_of(&seen), [124]);
         // The calibration is checked again by each full listing.
         assert_eq!(sim.listing.seek, PidSeek::Offset(258));
     }
