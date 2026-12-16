@@ -1,0 +1,13 @@
+# RC step 1, binary check (host 18:33, board 18:34:09)
+host: sha256 acbdeee8d12ca993256c051a03e676395bbab4f85462c006c67cf768d509d1e6  rel060/bin/ventop-ai-0.6.0-rc
+host: size 1777328 B (s6 host copy scratchpad/s6/bin/ventop-ai-s6: 1777328 B, gap 0 B)
+board ventuno-one (after scp + chmod 755):
+acbdeee8d12ca993256c051a03e676395bbab4f85462c006c67cf768d509d1e6  bin/ventop-ai-060rc
+cf05cc7012bd0048f5d1246409aadf985b275aa56e2b0e6e7deedd14f4ea970f  bin/ventop-ai-s6
+-rwxr-xr-x 1 arduino arduino 1777328 Dec 16 18:34 bin/ventop-ai-060rc
+-rwxr-xr-x 1 arduino arduino 1777328 Dec 16 18:14 bin/ventop-ai-s6
+pgrep -af 'ventop|llama': nothing
+load average: 0.26, 0.07, 0.02
+fan1=5404 RPM
+tools md5 board = repo copy: parity.py 7fc5d396..., mcp_compare.py 75dea439..., bench.py cce928b1...
+# step 5 clean-up (18:37:20): pgrep -af 'ventop|llama' nothing; load 0.20; fan1=5390

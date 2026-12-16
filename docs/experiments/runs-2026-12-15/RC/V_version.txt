@@ -1,0 +1,8 @@
+--- s6 --version
+ventop-ai 0.5.1
+--- s6 initialize serverInfo
+{"name": "ventop-ai", "version": "0.5.1"}
+--- 060rc --version
+ventop-ai 0.6.0
+--- 060rc initialize serverInfo
+{"name": "ventop-ai", "version": "0.6.0"}

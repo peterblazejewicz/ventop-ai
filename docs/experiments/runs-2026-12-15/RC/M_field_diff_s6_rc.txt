@@ -1,0 +1,9 @@
+== get_telemetry_snapshot only 041: [] only 050: []
+   ai_diagnostics.power_efficiency '9.58W total (+0.00W net above idle)' -> '9.06W total (+0.00W net above idle)'
+   ai_diagnostics.summary 'Health=NOMINAL: CPU 0.0% (iowait 0.0%), NPU=idle_online (VR -> 'Health=NOMINAL: CPU 0.0% (iowait 0.0%), NPU=idle_online (VR
+   run_facts.build_hash '0.5.1' -> '0.6.0'
+   run_facts.tool_version '0.5.1' -> '0.6.0'
+== get_ai_diagnostics only 041: [] only 050: []
+   ai_diagnostics.power_efficiency '9.58W total (+0.00W net above idle)' -> '9.06W total (+0.00W net above idle)'
+   ai_diagnostics.summary 'Health=NOMINAL: CPU 0.0% (iowait 0.0%), NPU=idle_online (VR -> 'Health=NOMINAL: CPU 0.0% (iowait 0.0%), NPU=idle_online (VR
+== numeric repr length differences (snapshot)
