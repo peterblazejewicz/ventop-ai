@@ -4,7 +4,32 @@ All notable changes to `ventop-ai` are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Tick profiling with `EDGETOP_PROF` (edgetop-core)**: `EDGETOP_PROF=1` writes the CPU and wall
+  time of each part of a tick (GPU, NPU, power and fan, thermals, `--proc`, ...) to stderr as one
+  JSON line every `EDGETOP_PROF_EVERY` ticks (default 10); `EDGETOP_PROF=<file>` writes to a file
+  (use it with `--mcp`). When the variable is not set it costs nothing measurable. See README,
+  "Profiling a Tick".
+
 ### Changed
+- **New GPU and NPU clients**: ventop-ai no longer walks `/proc` for new processes on every
+  rescan. It walks only when a new pid was created since the last walk (the last pid in
+  `/proc/loadavg`), and GPU and NPU share one full `/proc` sweep every 15 s (before, each had its
+  own, so the sweep often ran twice). A new process that opens the GPU or NPU device within 3 s
+  after ventop-ai first sees it is found at the next rescan after the open (at 1 s ticks: NPU within
+  2 ticks, GPU within 3). Corner cases wait for the 15 s sweep: a process that opens the device
+  later than that, and a pid that was not yet listed in `/proc` during a walk. When GPU or NPU uses the
+  sweep that the other one ran, that result is at most about one tick old.
+- **Idle GPU clients are read every 2 s**: a GPU client whose engine time and memory did not change
+  for 3 reads and for at least 1.9 s is read only every 1.9 s; between reads its last values are
+  used. When it becomes busy or allocates memory, GPU busy and VRAM can show this up to 1.9 s + 1
+  tick late, and on that first tick busy is spread over the time since the last read, so it can
+  show less than the real value for one tick. An idle client that exits can stay in the totals for
+  the same time at most.
+- **`--proc` thread placement**: while a tracked process uses almost no CPU (its CPU time and
+  thread count do not change), `core_distribution` and the big/little thread counts are reused for
+  up to 5 s instead of read each tick. CPU % and the big/little % stay exact. With `--threads`
+  placement is read each tick, as before.
 - **`--proc` and `exec`**: a tracked process that execs into a program that no longer matches is now
   reported as exited (an `exited` event at the next 5 s name re-check). Before, it stayed in the
   tracked list with the values frozen at the exec until it exited. This also applies to a child that
@@ -18,6 +43,18 @@ All notable changes to `ventop-ai` are documented in this file.
   250 ms ago, so a diagnostics call followed by a snapshot call pays for one collect. Values can be
   up to 250 ms older, and rate fields in the second call repeat the first call's values. A call 1 s
   later collects again.
+- **About 10 more open files**: the CAN interface statistics (`operstate`, `rx_bytes`, `tx_bytes`,
+  3 files per interface), the GLINK IRQ counter and `/proc/meminfo` now stay open between ticks
+  instead of being opened on each read. On the Ventuno Q (3 CAN interfaces) `--stream` has 89-90
+  open fds instead of 79. A CAN interface that goes away keeps its 3 fds open until a read fails.
+
+### Performance
+- **Less CPU per tick in `--stream`, `--proc` and MCP**: fewer `/proc` walks (see above), `--proc`
+  reads its tracked pids from `/proc` directly and lists only new pids, one `/proc/stat` read per
+  tick, more cached file handles and zero-copy parsers. Ventuno Q, both boards, against 0.5.1:
+  `--stream 1000` 13.4 -> 8.3 ms CPU per tick (-38 %), `--stream 1000 --proc gnome-shell` 19.3 ->
+  10.2 ms (-48 %), one-shot `--json` 122 -> 95 ms, MCP process CPU for a diagnostics + snapshot
+  pair -48 %. Idle GPU clients (above) save another 0.2-0.8 ms per tick, not in these numbers.
 
 ## [0.5.1] - 2026-12-13
 
