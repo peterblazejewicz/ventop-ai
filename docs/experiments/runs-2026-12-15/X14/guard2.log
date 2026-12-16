@@ -1,0 +1,6 @@
+03:46:38 bench stream r2 x14
+03:47:42 bench stream r2 s2
+03:48:45 mcp cpu2 r2 x14
+03:49:16 mcp cpu2 r2 s2
+03:49:46 guard r2 done
+clean

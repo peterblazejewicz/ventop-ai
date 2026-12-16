@@ -1,0 +1,24 @@
+tag l1
+alloc 0 @ 1797389447249: s2 lag 380 ms (1 tick) | x14 lag 1894 ms (2 ticks)
+alloc 1 @ 1797389462721: s2 lag 910 ms (1 tick) | x14 lag 421 ms (1 tick)
+alloc 2 @ 1797389478293: s2 lag 337 ms (1 tick) | x14 lag 850 ms (1 tick)
+exit   @ 1797389484294: s2 lag 537 ms (1 tick) | x14 lag 1049 ms (2 ticks)
+cont  1 @ 1797389503878: s2 not seen | x14 not seen
+cont  2 @ 1797389527056: s2 not seen | x14 not seen
+cont  3 @ 1797389550893: s2 not seen | x14 not seen
+tag l2
+alloc 0 @ 1797389639389: s2 lag 354 ms (1 tick) | x14 lag 845 ms (1 tick)
+alloc 1 @ 1797389654403: s2 lag 339 ms (1 tick) | x14 lag 1831 ms (2 ticks)
+alloc 2 @ 1797389669938: s2 lag 804 ms (1 tick) | x14 lag 296 ms (1 tick)
+exit   @ 1797389675939: s2 lag 1004 ms (2 ticks) | x14 lag 495 ms (1 tick)
+cont  1 @ 1797389695567: s2 lag 175 ms (1 tick); >= 30 %: 1175 ms (2 ticks); busy mean 67.5 max 79.6 n 8 ticks [14.5, 69.9, 73.2, 73.4, 75.0, 76.3, 79.6, 77.7] | x14 lag 666 ms (1 tick); >= 30 %: 1666 ms (2 ticks); busy mean 68.5 max 77.9 n 8 ticks [25.1, 71.0, 73.5, 73.6, 77.3, 77.9, 77.4, 72.5]
+cont  2 @ 1797389719002: s2 lag 740 ms (1 tick); >= 30 %: 740 ms (1 ticks); busy mean 71.2 max 76.7 n 8 ticks [52.0, 70.5, 74.9, 73.6, 72.8, 75.6, 76.7, 73.9] | x14 lag 1231 ms (2 ticks); >= 30 %: 1231 ms (2 ticks); busy mean 61.1 max 76.7 n 8 ticks [0, 42.8, 74.5, 72.2, 73.8, 73.4, 76.7, 75.8]
+cont  3 @ 1797389742377: s2 lag 365 ms (1 tick); >= 30 %: 1365 ms (2 ticks); busy mean 66.5 max 74.8 n 8 ticks [25.0, 72.7, 74.8, 72.6, 71.7, 74.1, 70.2, 70.5] | x14 lag 857 ms (1 tick); >= 30 %: 857 ms (1 ticks); busy mean 67.4 max 79.0 n 8 ticks [30.1, 74.0, 79.0, 67.2, 71.5, 73.9, 70.7, 72.5]
+tag l3
+alloc 0 @ 1797389795460: s2 lag 69 ms (1 tick) | x14 lag 1572 ms (2 ticks)
+alloc 1 @ 1797389810873: s2 lag 656 ms (1 tick) | x14 lag 161 ms (1 tick)
+alloc 2 @ 1797389825905: s2 lag 625 ms (1 tick) | x14 lag 1127 ms (2 ticks)
+exit   @ 1797389831907: s2 lag 822 ms (1 tick) | x14 lag 1325 ms (2 ticks)
+cont  1 @ 1797389852018: s2 lag 511 ms (1 tick); >= 30 %: 511 ms (1 ticks); busy mean 68.4 max 74.8 n 8 ticks [39.6, 70.2, 72.4, 70.9, 73.6, 71.8, 74.1, 74.8] | x14 lag 14 ms (1 tick); >= 30 %: 1015 ms (2 ticks); busy mean 60.6 max 73.5 n 8 ticks [0.2, 50.0, 71.4, 71.4, 72.7, 72.9, 73.5, 72.7]
+cont  2 @ 1797389875522: s2 lag 7 ms (1 tick); >= 30 %: 1008 ms (2 ticks); busy mean 65.3 max 75.8 n 9 ticks [0.7, 75.8, 72.6, 70.6, 74.6, 75.6, 72.9, 72.0, 72.7] | x14 lag 510 ms (1 tick); >= 30 %: 1511 ms (2 ticks); busy mean 66.1 max 74.9 n 8 ticks [21.0, 71.2, 72.8, 70.8, 74.9, 73.8, 73.5, 70.8]
+cont  3 @ 1797389899351: s2 lag 178 ms (1 tick); >= 30 %: 1178 ms (2 ticks); busy mean 64.8 max 73.2 n 8 ticks [14.0, 71.9, 72.3, 70.7, 72.5, 72.3, 73.2, 71.5] | x14 lag 681 ms (1 tick); >= 30 %: 1682 ms (2 ticks); busy mean 66.4 max 74.0 n 8 ticks [25.6, 71.5, 73.2, 70.9, 72.3, 74.0, 72.3, 71.3]

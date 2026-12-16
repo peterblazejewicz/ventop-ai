@@ -1,0 +1,6 @@
+03:29:17 r1 core2 s2 start lastpid=143997 load=0.31
+03:30:19 r1 core2 x14 start lastpid=144207 load=0.11
+03:31:21 r1 core5 s2 start lastpid=144403 load=0.17
+03:32:23 r1 core5 x14 start lastpid=144615 load=0.22
+03:33:25 r1 done
+clean

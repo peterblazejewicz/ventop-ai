@@ -1,0 +1,18 @@
+== bench.py --quick --only stream (hook off)
+  r1 s2   stream --stream 1000                 cpu_ms/tick   8.77  ticks  20  maxrss 12288  rss_fd5 [3112, 89]  gap_max 1034.7
+  r1 s2   stream --stream 200                  cpu_ms/tick   3.34  ticks 100  maxrss 12288  rss_fd5 [3120, 89]  gap_max 236.2
+  r1 s2   stream --stream 1000 --proc gnome-shell cpu_ms/tick  10.47  ticks  20  maxrss 12288  rss_fd5 [3200, 89]  gap_max 1043.9
+  r1 x14  stream --stream 1000                 cpu_ms/tick   8.89  ticks  20  maxrss 12160  rss_fd5 [3124, 89]  gap_max 1041.2
+  r1 x14  stream --stream 200                  cpu_ms/tick   2.88  ticks 100  maxrss 12416  rss_fd5 [3116, 90]  gap_max 237.5
+  r1 x14  stream --stream 1000 --proc gnome-shell cpu_ms/tick  10.17  ticks  20  maxrss 12416  rss_fd5 [3200, 90]  gap_max 1031.1
+  r2 s2   stream --stream 1000                 cpu_ms/tick   9.22  ticks  20  maxrss 12288  rss_fd5 [3116, 89]  gap_max 1027.9
+  r2 s2   stream --stream 200                  cpu_ms/tick   3.34  ticks 100  maxrss 12288  rss_fd5 [3100, 89]  gap_max 236.0
+  r2 s2   stream --stream 1000 --proc gnome-shell cpu_ms/tick  11.02  ticks  20  maxrss 12288  rss_fd5 [3204, 89]  gap_max 1032.2
+  r2 x14  stream --stream 1000                 cpu_ms/tick   8.34  ticks  20  maxrss 12288  rss_fd5 [3124, 89]  gap_max 1029.7
+  r2 x14  stream --stream 200                  cpu_ms/tick   2.81  ticks 100  maxrss 12544  rss_fd5 [3104, 89]  gap_max 236.8
+  r2 x14  stream --stream 1000 --proc gnome-shell cpu_ms/tick  10.46  ticks  20  maxrss 12544  rss_fd5 [3196, 89]  gap_max 1020.3
+== pinned MCP cpu2, 30 rounds (bench.py --only mcp, hook off)
+  r1 s2   {'diag med/p90 ms': (19.54, 40.4), 'snap med ms': 0.22, 'process CPU ms': 215.9, 'fds end': [3276, 89]}
+  r1 x14  {'diag med/p90 ms': (20.5, 40.35), 'snap med ms': 0.25, 'process CPU ms': 208.4, 'fds end': [3268, 89]}
+  r2 s2   {'diag med/p90 ms': (19.7, 41.18), 'snap med ms': 0.28, 'process CPU ms': 208.6, 'fds end': [3264, 90]}
+  r2 x14  {'diag med/p90 ms': (18.75, 39.41), 'snap med ms': 0.27, 'process CPU ms': 184.6, 'fds end': [3252, 90]}

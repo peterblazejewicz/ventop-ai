@@ -1,0 +1,22 @@
+== cpu2
+r1 s2   ticks 59 | gpu.fdinfo n 59 per-occ 457 amort 457 us/tick | reads 59 mean 457 median 519 | skips 0 mean 0.0 | gpu 1694 | gpu.rescan n 21 | proc_sweep n 3 | proc CPU/tick mean 5967 median 5348
+r1 x14  ticks 59 | gpu.fdinfo n 59 per-occ 249 amort 249 us/tick | reads 30 mean 484 median 520 | skips 29 mean 5.2 | gpu 1486 | gpu.rescan n 21 | proc_sweep n 3 | proc CPU/tick mean 5790 median 4849
+   delta r1 cpu2: gpu.fdinfo amort -209 us/tick | proc CPU mean -178 median -499
+r2 s2   ticks 59 | gpu.fdinfo n 59 per-occ 431 amort 431 us/tick | reads 59 mean 431 median 499 | skips 0 mean 0.0 | gpu 1809 | gpu.rescan n 19 | proc_sweep n 3 | proc CPU/tick mean 5475 median 4676
+r2 x14  ticks 59 | gpu.fdinfo n 59 per-occ 233 amort 233 us/tick | reads 30 mean 454 median 511 | skips 29 mean 5.6 | gpu 1690 | gpu.rescan n 20 | proc_sweep n 3 | proc CPU/tick mean 5728 median 5243
+   delta r2 cpu2: gpu.fdinfo amort -197 us/tick | proc CPU mean +253 median +567
+r3 s2   ticks 59 | gpu.fdinfo n 59 per-occ 439 amort 439 us/tick | reads 59 mean 439 median 484 | skips 0 mean 0.0 | gpu 1621 | gpu.rescan n 20 | proc_sweep n 3 | proc CPU/tick mean 5815 median 5061
+r3 x14  ticks 59 | gpu.fdinfo n 59 per-occ 238 amort 238 us/tick | reads 30 mean 462 median 550 | skips 29 mean 5.2 | gpu 1657 | gpu.rescan n 21 | proc_sweep n 3 | proc CPU/tick mean 5453 median 4574
+   delta r3 cpu2: gpu.fdinfo amort -202 us/tick | proc CPU mean -363 median -487
+   177 windows: s2 gpu.fdinfo amort 442 us/tick, proc CPU/tick mean 5753 median 4943 | x14 gpu.fdinfo amort 240 us/tick, proc CPU/tick mean 5657 median 4827
+== cpu5
+r1 s2   ticks 59 | gpu.fdinfo n 59 per-occ 1586 amort 1586 us/tick | reads 59 mean 1586 median 1728 | skips 0 mean 0.0 | gpu 6078 | gpu.rescan n 21 | proc_sweep n 3 | proc CPU/tick mean 17339 median 12104
+r1 x14  ticks 59 | gpu.fdinfo n 59 per-occ 822 amort 822 us/tick | reads 30 mean 1600 median 1714 | skips 29 mean 17.1 | gpu 5432 | gpu.rescan n 22 | proc_sweep n 3 | proc CPU/tick mean 16306 median 11187
+   delta r1 cpu5: gpu.fdinfo amort -765 us/tick | proc CPU mean -1034 median -917
+r2 s2   ticks 59 | gpu.fdinfo n 59 per-occ 1562 amort 1562 us/tick | reads 59 mean 1562 median 1636 | skips 0 mean 0.0 | gpu 8586 | gpu.rescan n 20 | proc_sweep n 3 | proc CPU/tick mean 17978 median 13998
+r2 x14  ticks 59 | gpu.fdinfo n 59 per-occ 827 amort 827 us/tick | reads 30 mean 1610 median 1718 | skips 29 mean 17.4 | gpu 3995 | gpu.rescan n 20 | proc_sweep n 3 | proc CPU/tick mean 16651 median 13572
+   delta r2 cpu5: gpu.fdinfo amort -735 us/tick | proc CPU mean -1327 median -426
+r3 s2   ticks 59 | gpu.fdinfo n 59 per-occ 1611 amort 1611 us/tick | reads 59 mean 1611 median 1672 | skips 0 mean 0.0 | gpu 4925 | gpu.rescan n 21 | proc_sweep n 3 | proc CPU/tick mean 17088 median 13103
+r3 x14  ticks 59 | gpu.fdinfo n 59 per-occ 801 amort 801 us/tick | reads 30 mean 1558 median 1648 | skips 29 mean 17.5 | gpu 5292 | gpu.rescan n 19 | proc_sweep n 3 | proc CPU/tick mean 16909 median 12850
+   delta r3 cpu5: gpu.fdinfo amort -811 us/tick | proc CPU mean -179 median -253
+   177 windows: s2 gpu.fdinfo amort 1586 us/tick, proc CPU/tick mean 17468 median 12876 | x14 gpu.fdinfo amort 817 us/tick, proc CPU/tick mean 16622 median 12850

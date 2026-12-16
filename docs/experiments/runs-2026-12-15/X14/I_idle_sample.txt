@@ -1,0 +1,4 @@
+2607 gnome-shell fds=28 samples=60 engine_changes=0 mem_changes=0 last=(680677, 17526784)
+68049 Xwayland fds=4 samples=60 engine_changes=0 mem_changes=0 last=(1856308, 14544896)
+68062 gsd-xsettings fds=3 samples=60 engine_changes=0 mem_changes=0 last=(0, 4096)
+68095 mutter-x11-fram fds=3 samples=60 engine_changes=0 mem_changes=0 last=(0, 12615680)
