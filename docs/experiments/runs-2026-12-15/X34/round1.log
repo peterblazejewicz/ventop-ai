@@ -1,0 +1,6 @@
+07:43:44 r1 core2 x34base start load=0.00
+07:44:46 r1 core2 x34 start load=0.05
+07:45:48 r1 core5 x34base start load=0.15
+07:46:50 r1 core5 x34 start load=0.08
+07:47:52 r1 done
+clean

@@ -1,0 +1,13 @@
+07:57:22 s200 x34base start
+07:58:24 s200 x34 start
+07:59:26 s200 done
+clean
+07:59:27 bench stream x34base
+08:00:30 bench stream x34
+08:01:33 mcp cpu2 x34base
+08:02:04 mcp cpu2 x34
+08:02:34 guard done
+clean
+08:02:34 parity x34base vs x34
+08:02:54 parity done
+clean
