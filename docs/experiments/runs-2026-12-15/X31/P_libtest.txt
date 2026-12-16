@@ -1,0 +1,9 @@
+
+running 4 tests
+test sysinfo_ext::tests::test_core_usage_follows_sysinfo_rules ... ok
+test sysinfo_ext::tests::test_cpu_mem_sampler_matches_sysinfo_live ... ok
+test sysinfo_ext::tests::test_direct_tracking_matches_sysinfo_fields ... ok
+test sysinfo_ext::tests::test_meminfo_follows_sysinfo_rules ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 70 filtered out; finished in 0.02s
+

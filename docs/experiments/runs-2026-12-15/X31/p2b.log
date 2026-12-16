@@ -1,0 +1,9 @@
+01:52:02 bench stream r1 s1
+01:53:05 bench stream r1 x31
+01:54:08 mcp cpu2 r1 s1
+01:54:39 mcp cpu2 r1 x31
+01:55:10 bench stream r2 x31
+01:56:13 bench stream r2 s1
+01:57:16 mcp cpu2 r2 x31
+01:57:47 mcp cpu2 r2 s1
+01:58:18 p2b done

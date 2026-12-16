@@ -1,0 +1,20 @@
+ticks base=31 cand=31
+timestamp skew cand - base ms: median 4 min 4 max 5
+per_core_pct lengths (base, cand): [(8, 8)]
+CPU fields (pp):
+  total_load_pct           n  31  equal  12  mean base          0.729 cand          0.726  |diff| mean      0.081 max        0.200
+  big_cluster_load_pct     n  31  equal  11  mean base          0.890 cand          0.887  |diff| mean      0.165 max        0.500
+  little_cluster_load_pct  n  31  equal  22  mean base          0.565 cand          0.558  |diff| mean      0.045 max        0.200
+  user_pct                 n  31  equal  16  mean base          0.164 cand          0.164  |diff| mean      0.024 max        0.125
+  system_pct               n  31  equal   7  mean base          0.247 cand          0.247  |diff| mean      0.057 max        0.126
+  iowait_pct               n  31  equal  28  mean base          0.026 cand          0.026  |diff| mean      0.000 max        0.000
+  idle_pct                 n  31  equal   7  mean base         99.563 cand         99.563  |diff| mean      0.057 max        0.126
+  per_core_pct (all cores) n 248  equal 177  mean base          0.730 cand          0.727  |diff| mean      0.126 max        1.010
+first tick per_core base [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] cand [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+Memory fields (bytes):
+  total_bytes              n  31  equal  31  mean base 16027422720.000 cand 16027422720.000  |diff| mean      0.000 max        0.000
+  used_bytes               n  31  equal  28  mean base 4820060754.581 cand 4820061943.742  |diff| mean  13345.032 max   225280.000
+  available_bytes          n  31  equal  28  mean base 11207361965.419 cand 11207360776.258  |diff| mean  13345.032 max   225280.000
+  free_bytes               n  31  equal  29  mean base 7977483363.097 cand 7977481645.419  |diff| mean  13080.774 max   229376.000
+  swap_total_bytes         n  31  equal  31  mean base          0.000 cand          0.000  |diff| mean      0.000 max        0.000
+  swap_used_bytes          n  31  equal  31  mean base          0.000 cand          0.000  |diff| mean      0.000 max        0.000

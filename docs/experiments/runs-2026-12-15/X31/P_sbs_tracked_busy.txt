@@ -1,0 +1,20 @@
+ticks base=20 cand=20
+tracked: [(120782, 'vbusyx31')]
+ticks with a different pid set: 0
+  big_cores_count          compared  20  different 0
+  cmdline                  compared  20  different 0
+  core_distribution        compared  20  different 0
+  little_cores_count       compared  20  different 0
+  name                     compared  20  different 0
+  pid                      compared  20  different 0
+  rss_bytes                compared  20  different 0
+  rss_mb                   compared  20  different 0
+  thread_count             compared  20  different 0
+  big_cores_cpu_pct        compared  20  > 0.5 pp 0  max diff 0.000 pp
+  cpu_pct                  compared  20  > 0.5 pp 3  max diff 0.971 pp
+  little_cores_cpu_pct     compared  20  > 0.5 pp 2  max diff 1.000 pp
+events base: []
+events cand: []
+x31 tracked [('vbusyx31', 0.0, 0.0, 0.0)]
+x31 tracked [('vbusyx31', 5.006258, 5.0, 0.0)]
+x31 tracked [('vbusyx31', 3.990025, 4.0, 0.0)]

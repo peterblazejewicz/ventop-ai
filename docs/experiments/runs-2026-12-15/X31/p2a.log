@@ -1,0 +1,9 @@
+01:47:08 mcp-snap prof r1 core2 s1
+01:47:41 mcp-snap prof r1 core2 x31
+01:48:14 mcp-snap prof r1 core5 s1
+01:48:47 mcp-snap prof r1 core5 x31
+01:49:20 mcp-snap prof r2 core2 x31
+01:49:53 mcp-snap prof r2 core2 s1
+01:50:26 mcp-snap prof r2 core5 x31
+01:50:59 mcp-snap prof r2 core5 s1
+01:51:32 p2a done

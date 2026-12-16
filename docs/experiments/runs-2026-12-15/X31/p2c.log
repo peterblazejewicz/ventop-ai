@@ -1,0 +1,11 @@
+01:58:24 parity s1 vs x31
+01:58:44 mcp_compare
+01:59:51 cpumem side by side 31 s
+02:00:23 live unit tests on the board
+02:00:23 events s1 1
+02:00:32 events x31 1
+02:00:41 events s1 2
+02:00:50 events x31 2
+02:00:59 events s1 3
+02:01:08 events x31 3
+02:01:17 p2c done

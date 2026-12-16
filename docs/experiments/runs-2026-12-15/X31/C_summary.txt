@@ -1,0 +1,68 @@
+== cpu2: per tick (us), s1 -> x31
+  r1:
+     s1   ticks 59: sysinfo n/tick 1.00 per-occ 469 amort 469; cpu.stat n/tick 1.00 per-occ 229 amort 229; sum 698; proc CPU mean 6082 median 5570
+     x31  ticks 59: sysinfo n/tick 1.00 per-occ 376 amort 376; cpu.stat n/tick 1.00 per-occ 1 amort 1; sum 377; proc CPU mean 5915 median 5004
+     sum delta -322 (need <= -250: PASS); proc CPU delta mean -167 median -566
+  r2:
+     s1   ticks 59: sysinfo n/tick 1.00 per-occ 462 amort 462; cpu.stat n/tick 1.00 per-occ 222 amort 222; sum 684; proc CPU mean 6108 median 5111
+     x31  ticks 59: sysinfo n/tick 1.00 per-occ 411 amort 411; cpu.stat n/tick 1.00 per-occ 1 amort 1; sum 413; proc CPU mean 5852 median 5206
+     sum delta -271 (need <= -250: PASS); proc CPU delta mean -256 median +95
+  r3:
+     s1   ticks 59: sysinfo n/tick 1.00 per-occ 462 amort 462; cpu.stat n/tick 1.00 per-occ 178 amort 178; sum 640; proc CPU mean 5771 median 4995
+     x31  ticks 59: sysinfo n/tick 1.00 per-occ 375 amort 375; cpu.stat n/tick 1.00 per-occ 1 amort 1; sum 376; proc CPU mean 5859 median 4953
+     sum delta -265 (need <= -250: PASS); proc CPU delta mean +88 median -42
+  target rule: 3 of 3 rounds
+== cpu5: per tick (us), s1 -> x31
+  r1:
+     s1   ticks 59: sysinfo n/tick 1.00 per-occ 1366 amort 1366; cpu.stat n/tick 1.00 per-occ 655 amort 655; sum 2021; proc CPU mean 18476 median 15189
+     x31  ticks 59: sysinfo n/tick 1.00 per-occ 1124 amort 1124; cpu.stat n/tick 1.00 per-occ 4 amort 4; sum 1129; proc CPU mean 17426 median 12092
+     sum delta -893 (need <= -750: PASS); proc CPU delta mean -1049 median -3097
+  r2:
+     s1   ticks 59: sysinfo n/tick 1.00 per-occ 1349 amort 1349; cpu.stat n/tick 1.00 per-occ 674 amort 674; sum 2023; proc CPU mean 18973 median 15264
+     x31  ticks 59: sysinfo n/tick 1.00 per-occ 1040 amort 1040; cpu.stat n/tick 1.00 per-occ 5 amort 5; sum 1045; proc CPU mean 17407 median 13799
+     sum delta -978 (need <= -750: PASS); proc CPU delta mean -1566 median -1465
+  r3:
+     s1   ticks 59: sysinfo n/tick 1.00 per-occ 1313 amort 1313; cpu.stat n/tick 1.00 per-occ 637 amort 637; sum 1950; proc CPU mean 18341 median 14844
+     x31  ticks 59: sysinfo n/tick 1.00 per-occ 1094 amort 1094; cpu.stat n/tick 1.00 per-occ 5 amort 5; sum 1098; proc CPU mean 17875 median 14161
+     sum delta -852 (need <= -750: PASS); proc CPU delta mean -466 median -683
+  target rule: 3 of 3 rounds
+median process CPU down in 5 of 6 pairs (need 5 of 6)
+== cpu2 sections, all rounds, amortised us/tick (|delta| >= 30 or target)
+    tick                                     s1    5794 (n  177) | x31    5685 (n  177) |   -108
+    tick/collect                             s1    5718 (n  177) | x31    5614 (n  177) |   -103
+    tick/collect/gpu                         s1    1758 (n  177) | x31    1633 (n  177) |   -125
+    tick/collect/power_fan                   s1    1411 (n  177) | x31    1490 (n  177) |    +78
+    tick/collect/gpu/gpu.rescan              s1     925 (n   61) | x31     959 (n   62) |    +34
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist s1     823 (n   61) | x31     870 (n   62) |    +47
+    tick/collect/power_fan/power.fan_scan    s1     821 (n   39) | x31     989 (n   47) |   +169
+    tick/collect/power_fan/power.fan_scan/power.fan_input s1     811 (n  195) | x31     986 (n  235) |   +175
+    tick/collect/npu                         s1     555 (n  177) | x31     754 (n  177) |   +198
+    tick/collect/thermals                    s1     537 (n  177) | x31     579 (n  177) |    +42
+    tick/collect/npu/npu.fastrpc             s1     465 (n  177) | x31     662 (n  177) |   +197
+    tick/collect/sysinfo                     s1     464 (n  177) | x31     387 (n  177) |    -77
+    tick/collect/gpu/gpu.fdinfo              s1     417 (n  177) | x31     480 (n  177) |    +63
+    tick/collect/gpu/proc_sweep              s1     370 (n    5) | x31     156 (n    2) |   -214
+    tick/collect/npu/npu.fastrpc/proc_sweep  s1     303 (n    4) | x31     518 (n    7) |   +215
+    tick/collect/cpu.stat                    s1     210 (n  177) | x31       1 (n  177) |   -209
+    tick/collect/power_fan/power.fan_fast    s1      77 (n   10) | x31       0 (n    0) |    -77
+    tick/collect/power_fan/power.fan_fast/power.fan_input s1      46 (n   10) | x31       0 (n    0) |    -46
+    tick/collect/power_fan/power.fan_fast/power.fan_fault s1      31 (n    9) | x31       0 (n    0) |    -31
+== cpu5 sections, all rounds, amortised us/tick (|delta| >= 30 or target)
+    tick                                     s1   18120 (n  177) | x31   17057 (n  177) |  -1063
+    tick/collect                             s1   17893 (n  177) | x31   16832 (n  177) |  -1061
+    tick/collect/gpu                         s1    6491 (n  177) | x31    6033 (n  177) |   -458
+    tick/collect/gpu/gpu.rescan              s1    3256 (n   63) | x31    3139 (n   60) |   -117
+    tick/collect/power_fan                   s1    3113 (n  177) | x31    3051 (n  177) |    -62
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist s1    2941 (n   63) | x31    2834 (n   60) |   -107
+    tick/collect/npu                         s1    2746 (n  177) | x31    3106 (n  177) |   +361
+    tick/collect/npu/npu.fastrpc             s1    2474 (n  177) | x31    2837 (n  177) |   +363
+    tick/collect/npu/npu.fastrpc/proc_sweep  s1    1967 (n    5) | x31    2355 (n    6) |   +388
+    tick/collect/gpu/proc_sweep              s1    1617 (n    4) | x31    1217 (n    3) |   -401
+    tick/collect/gpu/gpu.fdinfo              s1    1507 (n  177) | x31    1570 (n  177) |    +63
+    tick/collect/sysinfo                     s1    1343 (n  177) | x31    1086 (n  177) |   -257
+    tick/collect/thermals                    s1    1315 (n  177) | x31    1348 (n  177) |    +33
+    tick/collect/power_fan/power.fan_scan    s1    1243 (n   47) | x31    1117 (n   42) |   -126
+    tick/collect/power_fan/power.fan_scan/power.fan_input s1    1231 (n  235) | x31    1097 (n  210) |   -134
+    tick/collect/cpu.stat                    s1     655 (n  177) | x31       5 (n  177) |   -651
+    tick/collect/power_fan/power.fan_fast/power.fan_input s1       0 (n    0) | x31      33 (n    6) |    +33
+    tick/collect/power_fan/power.fan_fast    s1       0 (n    0) | x31      60 (n    6) |    +60

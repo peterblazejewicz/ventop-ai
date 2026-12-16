@@ -1,0 +1,43 @@
+== MCP get_telemetry_snapshot x30, hook on: per window (one call each)
+  cpu2 r1 s1   windows 31: cpu.stat n/call 0.97 per-occ 179; sysinfo n/call 0.97 per-occ 468; sum 626; proc CPU per call mean 6307 median 5177
+  cpu2 r1 x31  windows 31: cpu.stat n/call 0.97 per-occ 1; sysinfo n/call 0.97 per-occ 392; sum 380; proc CPU per call mean 6579 median 5373
+  cpu2 r1 delta sum -246, proc CPU mean +271 median +196
+  cpu2 r2 s1   windows 31: cpu.stat n/call 0.97 per-occ 192; sysinfo n/call 0.97 per-occ 462; sum 632; proc CPU per call mean 7070 median 5850
+  cpu2 r2 x31  windows 31: cpu.stat n/call 0.97 per-occ 1; sysinfo n/call 0.97 per-occ 396; sum 384; proc CPU per call mean 7005 median 5797
+  cpu2 r2 delta sum -248, proc CPU mean -65 median -53
+  cpu5 r1 s1   windows 31: cpu.stat n/call 0.97 per-occ 638; sysinfo n/call 0.97 per-occ 1292; sum 1868; proc CPU per call mean 19992 median 11543
+  cpu5 r1 x31  windows 31: cpu.stat n/call 0.97 per-occ 7; sysinfo n/call 0.97 per-occ 1100; sum 1072; proc CPU per call mean 20109 median 12669
+  cpu5 r1 delta sum -797, proc CPU mean +117 median +1126
+  cpu5 r2 s1   windows 31: cpu.stat n/call 0.97 per-occ 700; sysinfo n/call 0.97 per-occ 1333; sum 1967; proc CPU per call mean 20417 median 11440
+  cpu5 r2 x31  windows 31: cpu.stat n/call 0.97 per-occ 4; sysinfo n/call 0.97 per-occ 1076; sum 1046; proc CPU per call mean 18737 median 9137
+  cpu5 r2 delta sum -921, proc CPU mean -1679 median -2303
+== guard bench.py --quick --only stream (hook off), cpu_ms_per_tick / bytes_per_tick / maxrss_kb
+  r1 s1   stream --stream 1000                 cpu_ms/tick   9.26  cpu%  0.93  ticks  20  bytes/tick 6456  maxrss 12160  rss_fd5 [3196, 88]
+  r1 s1   stream --stream 200                  cpu_ms/tick   3.49  cpu%  1.74  ticks 100  bytes/tick 6413  maxrss 12160  rss_fd5 [3180, 88]
+  r1 s1   stream --stream 1000 --proc gnome-shell cpu_ms/tick  11.55  cpu%  1.15  ticks  20  bytes/tick 7105  maxrss 12160  rss_fd5 [3256, 88]
+  r1 x31  stream --stream 1000                 cpu_ms/tick   8.58  cpu%  0.86  ticks  20  bytes/tick 6456  maxrss 12288  rss_fd5 [3108, 90]
+  r1 x31  stream --stream 200                  cpu_ms/tick   3.18  cpu%  1.59  ticks 100  bytes/tick 6418  maxrss 12288  rss_fd5 [3116, 90]
+  r1 x31  stream --stream 1000 --proc gnome-shell cpu_ms/tick  10.98  cpu%  1.10  ticks  20  bytes/tick 7117  maxrss 12288  rss_fd5 [3200, 90]
+  r2 s1   stream --stream 1000                 cpu_ms/tick   9.34  cpu%  0.93  ticks  20  bytes/tick 6445  maxrss 12160  rss_fd5 [3176, 88]
+  r2 s1   stream --stream 200                  cpu_ms/tick   3.46  cpu%  1.73  ticks 100  bytes/tick 6423  maxrss 12160  rss_fd5 [3176, 88]
+  r2 s1   stream --stream 1000 --proc gnome-shell cpu_ms/tick  11.84  cpu%  1.18  ticks  20  bytes/tick 7120  maxrss 12160  rss_fd5 [3280, 88]
+  r2 x31  stream --stream 1000                 cpu_ms/tick   9.51  cpu%  0.95  ticks  20  bytes/tick 6453  maxrss 12416  rss_fd5 [3116, 89]
+  r2 x31  stream --stream 200                  cpu_ms/tick   5.71  cpu%  2.85  ticks 100  bytes/tick 6425  maxrss 12416  rss_fd5 [3104, 89]
+  r2 x31  stream --stream 1000 --proc gnome-shell cpu_ms/tick  11.18  cpu%  1.12  ticks  20  bytes/tick 7110  maxrss 12416  rss_fd5 [3200, 89]
+  r3 s1   stream --stream 1000                 cpu_ms/tick   9.82  cpu%  0.98  ticks  20  bytes/tick 6478  maxrss 12416  rss_fd5 [3200, 88]
+  r3 s1   stream --stream 200                  cpu_ms/tick   3.70  cpu%  1.85  ticks 100  bytes/tick 6427  maxrss 12416  rss_fd5 [3176, 88]
+  r3 s1   stream --stream 1000 --proc gnome-shell cpu_ms/tick  12.48  cpu%  1.25  ticks  20  bytes/tick 7131  maxrss 12416  rss_fd5 [3280, 88]
+  r3 x31  stream --stream 1000                 cpu_ms/tick   9.34  cpu%  0.93  ticks  20  bytes/tick 6477  maxrss 12160  rss_fd5 [3128, 89]
+  r3 x31  stream --stream 200                  cpu_ms/tick   3.53  cpu%  1.76  ticks 100  bytes/tick 6424  maxrss 12288  rss_fd5 [3116, 90]
+  r3 x31  stream --stream 1000 --proc gnome-shell cpu_ms/tick  11.65  cpu%  1.16  ticks  20  bytes/tick 7138  maxrss 12288  rss_fd5 [3212, 90]
+  r4 s1   stream --stream 1000                 cpu_ms/tick   9.70  cpu%  0.97  ticks  20  bytes/tick 6470  maxrss 12416  rss_fd5 [3204, 88]
+  r4 s1   stream --stream 200                  cpu_ms/tick   3.72  cpu%  1.86  ticks 100  bytes/tick 6424  maxrss 12416  rss_fd5 [3180, 88]
+  r4 s1   stream --stream 1000 --proc gnome-shell cpu_ms/tick  11.15  cpu%  1.11  ticks  20  bytes/tick 7133  maxrss 12416  rss_fd5 [3280, 88]
+  r4 x31  stream --stream 1000                 cpu_ms/tick   9.89  cpu%  0.99  ticks  20  bytes/tick 6472  maxrss 12288  rss_fd5 [3128, 90]
+  r4 x31  stream --stream 200                  cpu_ms/tick   3.67  cpu%  1.83  ticks 100  bytes/tick 6423  maxrss 12288  rss_fd5 [3120, 89]
+  r4 x31  stream --stream 1000 --proc gnome-shell cpu_ms/tick  12.40  cpu%  1.24  ticks  20  bytes/tick 7138  maxrss 12288  rss_fd5 [3212, 89]
+== pinned MCP cpu2 (bench.py --only mcp, hook off)
+  r1 s1   {'diag med/p90': (20.16, 41.36), 'snap med': 1.28, 'CPU ms': 246.9}
+  r1 x31  {'diag med/p90': (19.76, 41.35), 'snap med': 1.29, 'CPU ms': 244.0}
+  r2 s1   {'diag med/p90': (20.58, 40.58), 'snap med': 1.31, 'CPU ms': 245.2}
+  r2 x31  {'diag med/p90': (20.75, 41.0), 'snap med': 1.2, 'CPU ms': 239.4}
