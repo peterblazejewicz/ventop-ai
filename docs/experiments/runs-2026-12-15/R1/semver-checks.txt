@@ -1,0 +1,12 @@
+    Building edgetop-core v0.3.0 (current)
+       Built [   2.510s] (current)
+     Parsing edgetop-core v0.3.0 (current)
+      Parsed [   0.004s] (current)
+    Building edgetop-core v0.3.0 (baseline)
+       Built [   0.249s] (baseline)
+     Parsing edgetop-core v0.3.0 (baseline)
+      Parsed [   0.003s] (baseline)
+    Checking edgetop-core v0.3.0 -> v0.3.0 (no change; assume minor)
+     Checked [   0.005s] 208 checks: 208 pass, 71 skip
+     Summary no semver update required
+    Finished [   3.476s] edgetop-core

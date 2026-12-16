@@ -1,0 +1,17 @@
+    Building edgetop-core v0.3.0 (current)
+       Built [   0.243s] (current)
+     Parsing edgetop-core v0.3.0 (current)
+      Parsed [   0.003s] (current)
+    Building edgetop-core v0.3.0 (baseline)
+       Built [   0.217s] (baseline)
+     Parsing edgetop-core v0.3.0 (baseline)
+      Parsed [   0.003s] (baseline)
+    Checking edgetop-core v0.3.0 -> v0.3.0 (assume patch change)
+     Checked [   0.005s] 235 checks: 235 pass, 44 skip
+     Summary no semver update required
+    Finished [   1.078s] edgetop-core
+---
+debug
+doc
+semver-checks
+local-edgetop_core-0_3_0-x86_64_unknown_linux_gnu-3aa8fb95fdc764f7
