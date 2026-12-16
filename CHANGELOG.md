@@ -50,6 +50,12 @@ All notable changes to `ventop-ai` are documented in this file.
   register's 40 mW steps, and is on average about 6 mW higher than the register value. The power
   register is read only when voltage or current is missing; otherwise it is not opened (one open
   file fewer).
+- **A stopped fan is read every 15 s**: when the last full fan scan found no spinning fan channel,
+  the fan inputs are read only on the 15 s full scan (before: all channels every 3 s, each read a
+  slow I2C transfer). This applies on every board. A fan that starts can show 0 RPM for up to about
+  15 s plus one collect; a fan that stops is still seen within 3 s. A faulted fan shows 0 RPM as
+  before, and its recovery can also show up to about 16 s late. ventop-ai only reads the fan, so
+  only the report is late, not the fan.
 - **About 10 more open files**: the CAN interface statistics (`operstate`, `rx_bytes`, `tx_bytes`,
   3 files per interface), the GLINK IRQ counter and `/proc/meminfo` now stay open between ticks
   instead of being opened on each read. On the Ventuno Q (3 CAN interfaces) `--stream` has 89-90
