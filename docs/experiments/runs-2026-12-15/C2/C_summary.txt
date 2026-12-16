@@ -1,0 +1,68 @@
+BENCH (ventuno-two, --quick, hook off): s2 / b0 / 051 per pass p1 p2
+s2 1
+   oneshot--json {'wall_ms_med': 367.0, 'cpu_ms_med': 94.1, 'maxrss_kb': 12288}
+   oneshot--oneshot {'wall_ms_med': 365.3, 'cpu_ms_med': 94.0, 'maxrss_kb': 12288}
+   stream --stream 1000 {'cpu_pct_one_core': 0.92, 'cpu_ms_per_tick': 9.24, 'maxrss_kb': 12288, 'rss_fd_tick5': [3120, 89], 'gap_ms_max': 1034.8}
+   stream --stream 200 {'cpu_pct_one_core': 1.7, 'cpu_ms_per_tick': 3.41, 'maxrss_kb': 12288, 'rss_fd_tick5': [3116, 89], 'gap_ms_max': 236.0}
+   stream --stream 1000 --proc gnome-shell {'cpu_pct_one_core': 1.07, 'cpu_ms_per_tick': 10.66, 'maxrss_kb': 12288, 'rss_fd_tick5': [3208, 89], 'gap_ms_max': 1042.0}
+   mcp get_ai_diagnostics {'lat_ms_med': 14.22, 'lat_ms_p90': 26.67}
+   mcp get_telemetry_snapshot {'lat_ms_med': 0.58, 'lat_ms_p90': 1.03}
+   mcp process {'cpu_ms_total': 125.6, 'maxrss_kb': 12288}
+   tui 160x48 {'cpu_pct_one_core': 3.0, 'tty_bytes_per_s': 2843, 'maxrss_kb': 10348, 'rss_fd_5s': [4704, 482]}
+s2 2
+   oneshot--json {'wall_ms_med': 367.3, 'cpu_ms_med': 94.5, 'maxrss_kb': 12160}
+   oneshot--oneshot {'wall_ms_med': 368.1, 'cpu_ms_med': 92.6, 'maxrss_kb': 12160}
+   stream --stream 1000 {'cpu_pct_one_core': 0.92, 'cpu_ms_per_tick': 9.18, 'maxrss_kb': 12160, 'rss_fd_tick5': [3128, 89], 'gap_ms_max': 1029.1}
+   stream --stream 200 {'cpu_pct_one_core': 1.65, 'cpu_ms_per_tick': 3.31, 'maxrss_kb': 12160, 'rss_fd_tick5': [3120, 89], 'gap_ms_max': 234.9}
+   stream --stream 1000 --proc gnome-shell {'cpu_pct_one_core': 0.99, 'cpu_ms_per_tick': 9.94, 'maxrss_kb': 12160, 'rss_fd_tick5': [3200, 89], 'gap_ms_max': 1028.5}
+   mcp get_ai_diagnostics {'lat_ms_med': 14.56, 'lat_ms_p90': 28.19}
+   mcp get_telemetry_snapshot {'lat_ms_med': 0.88, 'lat_ms_p90': 1.04}
+   mcp process {'cpu_ms_total': 91.0, 'maxrss_kb': 12160}
+   tui 160x48 {'cpu_pct_one_core': 5.38, 'tty_bytes_per_s': 2430, 'maxrss_kb': 10352, 'rss_fd_5s': [4708, 481]}
+b0 1
+   oneshot--json {'wall_ms_med': 370.5, 'cpu_ms_med': 95.5, 'maxrss_kb': 12416}
+   oneshot--oneshot {'wall_ms_med': 370.5, 'cpu_ms_med': 95.5, 'maxrss_kb': 12416}
+   stream --stream 1000 {'cpu_pct_one_core': 1.08, 'cpu_ms_per_tick': 10.8, 'maxrss_kb': 12416, 'rss_fd_tick5': [3128, 89], 'gap_ms_max': 1028.2}
+   stream --stream 200 {'cpu_pct_one_core': 1.74, 'cpu_ms_per_tick': 3.48, 'maxrss_kb': 12416, 'rss_fd_tick5': [3116, 89], 'gap_ms_max': 238.7}
+   stream --stream 1000 --proc gnome-shell {'cpu_pct_one_core': 1.48, 'cpu_ms_per_tick': 14.76, 'maxrss_kb': 12416, 'rss_fd_tick5': [3184, 90], 'gap_ms_max': 1027.2}
+   mcp get_ai_diagnostics {'lat_ms_med': 17.05, 'lat_ms_p90': 25.85}
+   mcp get_telemetry_snapshot {'lat_ms_med': 2.12, 'lat_ms_p90': 2.76}
+   mcp process {'cpu_ms_total': 145.3, 'maxrss_kb': 12416}
+   tui 160x48 {'cpu_pct_one_core': 3.04, 'tty_bytes_per_s': 2481, 'maxrss_kb': 10332, 'rss_fd_5s': [4628, 482]}
+b0 2
+   oneshot--json {'wall_ms_med': 367.1, 'cpu_ms_med': 92.9, 'maxrss_kb': 12160}
+   oneshot--oneshot {'wall_ms_med': 368.7, 'cpu_ms_med': 94.6, 'maxrss_kb': 12160}
+   stream --stream 1000 {'cpu_pct_one_core': 1.02, 'cpu_ms_per_tick': 10.18, 'maxrss_kb': 12160, 'rss_fd_tick5': [3132, 88], 'gap_ms_max': 1032.1}
+   stream --stream 200 {'cpu_pct_one_core': 1.86, 'cpu_ms_per_tick': 3.72, 'maxrss_kb': 12160, 'rss_fd_tick5': [3116, 88], 'gap_ms_max': 240.2}
+   stream --stream 1000 --proc gnome-shell {'cpu_pct_one_core': 1.44, 'cpu_ms_per_tick': 14.41, 'maxrss_kb': 12160, 'rss_fd_tick5': [3184, 90], 'gap_ms_max': 1027.9}
+   mcp get_ai_diagnostics {'lat_ms_med': 16.27, 'lat_ms_p90': 55.8}
+   mcp get_telemetry_snapshot {'lat_ms_med': 2.21, 'lat_ms_p90': 5.31}
+   mcp process {'cpu_ms_total': 198.1, 'maxrss_kb': 12160}
+   tui 160x48 {'cpu_pct_one_core': 2.99, 'tty_bytes_per_s': 2684, 'maxrss_kb': 10324, 'rss_fd_5s': [4580, 481]}
+051 1
+   oneshot--json {'wall_ms_med': 395.4, 'cpu_ms_med': 121.5, 'maxrss_kb': 12416}
+   oneshot--oneshot {'wall_ms_med': 391.4, 'cpu_ms_med': 119.2, 'maxrss_kb': 12416}
+   stream --stream 1000 {'cpu_pct_one_core': 1.38, 'cpu_ms_per_tick': 13.79, 'maxrss_kb': 12416, 'rss_fd_tick5': [3104, 78], 'gap_ms_max': 1034.7}
+   stream --stream 200 {'cpu_pct_one_core': 2.87, 'cpu_ms_per_tick': 5.74, 'maxrss_kb': 12544, 'rss_fd_tick5': [3092, 78], 'gap_ms_max': 240.7}
+   stream --stream 1000 --proc gnome-shell {'cpu_pct_one_core': 1.98, 'cpu_ms_per_tick': 19.77, 'maxrss_kb': 12544, 'rss_fd_tick5': [3184, 80], 'gap_ms_max': 1059.6}
+   mcp get_ai_diagnostics {'lat_ms_med': 16.48, 'lat_ms_p90': 28.39}
+   mcp get_telemetry_snapshot {'lat_ms_med': 3.67, 'lat_ms_p90': 4.36}
+   mcp process {'cpu_ms_total': 167.2, 'maxrss_kb': 12544}
+   tui 160x48 {'cpu_pct_one_core': 3.43, 'tty_bytes_per_s': 2553, 'maxrss_kb': 10340, 'rss_fd_5s': [4580, 473]}
+051 2
+   oneshot--json {'wall_ms_med': 395.4, 'cpu_ms_med': 121.5, 'maxrss_kb': 12160}
+   oneshot--oneshot {'wall_ms_med': 395.5, 'cpu_ms_med': 121.0, 'maxrss_kb': 12160}
+   stream --stream 1000 {'cpu_pct_one_core': 1.39, 'cpu_ms_per_tick': 13.95, 'maxrss_kb': 12160, 'rss_fd_tick5': [3124, 78], 'gap_ms_max': 1055.4}
+   stream --stream 200 {'cpu_pct_one_core': 2.88, 'cpu_ms_per_tick': 5.76, 'maxrss_kb': 12160, 'rss_fd_tick5': [3076, 78], 'gap_ms_max': 238.4}
+   stream --stream 1000 --proc gnome-shell {'cpu_pct_one_core': 1.94, 'cpu_ms_per_tick': 19.44, 'maxrss_kb': 12160, 'rss_fd_tick5': [3172, 80], 'gap_ms_max': 1054.2}
+   mcp get_ai_diagnostics {'lat_ms_med': 25.31, 'lat_ms_p90': 48.92}
+   mcp get_telemetry_snapshot {'lat_ms_med': 3.7, 'lat_ms_p90': 12.92}
+   mcp process {'cpu_ms_total': 236.4, 'maxrss_kb': 12160}
+   tui 160x48 {'cpu_pct_one_core': 3.36, 'tty_bytes_per_s': 2829, 'maxrss_kb': 10340, 'rss_fd_5s': [4580, 472]}
+MCP pinned
+cpu2 diag {'s1': [19.35, 20.13, 19.79], 's2': [19.66, 20.17, 19.6]} {'s1': 19.757, 's2': 19.81} p90 {'s1': [42.3, 42.76, 41.22], 's2': [41.83, 40.38, 37.54]}
+cpu2 snap {'s1': [1.39, 1.26, 1.33], 's2': [0.23, 0.25, 0.27]} {'s1': 1.327, 's2': 0.25} p90 
+cpu2 proc {'s1': [241.7, 246.2, 251.5], 's2': [205.8, 213.6, 190.6]} {'s1': 246.467, 's2': 203.333} p90 
+cpu5 diag {'s1': [38.14, 37.34, 38.32], 's2': [37.96, 37.06, 36.24]} {'s1': 37.933, 's2': 37.087} p90 {'s1': [57.2, 70.42, 58.57], 's2': [66.36, 61.09, 68.34]}
+cpu5 snap {'s1': [5.42, 5.41, 5.29], 's2': [0.9, 0.89, 0.9]} {'s1': 5.373, 's2': 0.897} p90 
+cpu5 proc {'s1': [805.7, 793.8, 785.7], 's2': [642.6, 675.1, 635.8]} {'s1': 795.067, 's2': 651.167} p90 
