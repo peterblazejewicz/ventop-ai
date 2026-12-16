@@ -48,8 +48,10 @@ struct GpuClientPidCache {
 }
 
 /// A DRM client whose fdinfo values (`drm-engine-gpu`, `drm-total-memory`) stayed the same for this
-/// many reads in a row is idle: it is read only every `IDLE_CLIENT_POLL`, and any change returns
-/// it to a read on every call. Its busy and memory may so lag up to `IDLE_CLIENT_POLL` + 1 tick.
+/// many reads in a row, and for at least `IDLE_CLIENT_POLL` since the first read with these
+/// values, is idle: it is read only every `IDLE_CLIENT_POLL`, and any change returns it to a read
+/// on every call. Its busy and memory may so lag up to `IDLE_CLIENT_POLL` + 1 tick. The time
+/// condition keeps short ticks (200 ms) from taking a client that paused for 0.4 s as idle.
 const IDLE_CLIENT_READS: u8 = 3;
 /// 2 s less a margin for tick jitter, so that a 1 s tick reads an idle client every 2nd tick.
 const IDLE_CLIENT_POLL: Duration = Duration::from_millis(1900);
@@ -62,14 +64,23 @@ struct ClientRead {
     mem_bytes: u64,
     /// Reads in a row with the same values, this one included.
     same_reads: u8,
+    /// Time of the first read with the current values.
+    same_since: Instant,
     read_at: Instant,
 }
 
 impl ClientRead {
+    /// Whether the client is idle at `now`: the same values for `IDLE_CLIENT_READS` reads and for
+    /// at least `IDLE_CLIENT_POLL` since the first of them.
+    fn is_idle(&self, now: Instant) -> bool {
+        self.same_reads >= IDLE_CLIENT_READS
+            && now.duration_since(self.same_since) >= IDLE_CLIENT_POLL
+    }
+
     /// Whether the client must be read now: its fds changed, it is not idle, or its poll is due.
     fn is_due(&self, fds: &[String], now: Instant) -> bool {
         self.fds != fds
-            || self.same_reads < IDLE_CLIENT_READS
+            || !self.is_idle(now)
             || now.duration_since(self.read_at) >= IDLE_CLIENT_POLL
     }
 
@@ -82,11 +93,11 @@ impl ClientRead {
         mem_bytes: u64,
         now: Instant,
     ) -> ClientRead {
-        let same_reads = match prev {
+        let (same_reads, same_since) = match prev {
             Some(p) if p.fds == fds && p.engine_ns == engine_ns && p.mem_bytes == mem_bytes => {
-                p.same_reads.saturating_add(1)
+                (p.same_reads.saturating_add(1), p.same_since)
             }
-            _ => 1,
+            _ => (1, now),
         };
         ClientRead {
             pid,
@@ -94,6 +105,7 @@ impl ClientRead {
             engine_ns,
             mem_bytes,
             same_reads,
+            same_since,
             read_at: now,
         }
     }
@@ -792,6 +804,43 @@ mod tests {
         assert!(busy.is_due(&fds(), at(5000)));
         let alloc = ClientRead::after_read(Some(&r), 7, fds(), 500, 8192, at(4000));
         assert_eq!(alloc.same_reads, 1);
+    }
+
+    #[test]
+    fn test_idle_client_needs_1_9s_at_200ms_ticks() {
+        let t0 = Instant::now();
+        let fds = || vec!["15".to_string()];
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        // A client that pauses for 0.4 s (3 reads at 200 ms) is not idle yet.
+        let mut r = ClientRead::after_read(None, 7, fds(), 500, 4096, at(0));
+        r = ClientRead::after_read(Some(&r), 7, fds(), 500, 4096, at(200));
+        r = ClientRead::after_read(Some(&r), 7, fds(), 500, 4096, at(400));
+        assert_eq!(r.same_reads, 3);
+        assert!(r.is_due(&fds(), at(600)));
+        // Unchanged values: read on every tick until 1.9 s have passed since the first read with
+        // them, then every `IDLE_CLIENT_POLL` (every 10th 200 ms tick).
+        let mut read_ticks = Vec::new();
+        for tick in 3..=30u64 {
+            let now = at(tick * 200);
+            if r.is_due(&fds(), now) {
+                read_ticks.push(tick);
+                r = ClientRead::after_read(Some(&r), 7, fds(), 500, 4096, now);
+            }
+        }
+        let mut expected: Vec<u64> = (3..=9).collect();
+        expected.extend([19, 29]);
+        assert_eq!(read_ticks, expected);
+
+        // A bursty client (engine time grows once per second) is read on every 200 ms tick.
+        let mut r = ClientRead::after_read(None, 8, fds(), 0, 4096, at(0));
+        for tick in 1..=50u64 {
+            let now = at(tick * 200);
+            assert!(
+                r.is_due(&fds(), now),
+                "bursty client skipped at tick {tick}"
+            );
+            r = ClientRead::after_read(Some(&r), 8, fds(), tick / 5 * 1_000_000, 4096, now);
+        }
     }
 
     #[test]
