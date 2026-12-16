@@ -1,0 +1,4 @@
+ticks base=18 new=18 fields base=319 new=319
+only in base: -
+only in new: -
+numeric fields checked=247 within tolerance=247

@@ -1,0 +1,5 @@
+server ready after 3s
+{"tokens_predicted":27,"timings":{"prompt_per_second":243.2080573398761,"predicted_per_second":44.34037720017804}}
+{"tokens_predicted":41,"timings":{"prompt_per_second":78.53855457644157,"predicted_per_second":51.062026319921465}}
+{"tokens_predicted":50,"timings":{"prompt_per_second":83.4640937468701,"predicted_per_second":48.683073193510246}}
+llama-server gone, lock removed

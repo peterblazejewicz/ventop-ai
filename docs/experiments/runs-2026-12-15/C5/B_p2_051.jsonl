@@ -1,0 +1,9 @@
+{"test": "oneshot--json", "wall_ms_med": 392.2, "wall_ms_max": 426.4, "cpu_ms_med": 121.2, "maxrss_kb": 12416, "bytes": 8977, "label": "051"}
+{"test": "oneshot--oneshot", "wall_ms_med": 389.4, "wall_ms_max": 435.4, "cpu_ms_med": 119.6, "maxrss_kb": 12416, "bytes": 2577, "label": "051"}
+{"test": "stream --stream 1000", "secs": 20.0, "cpu_pct_one_core": 2.23, "cpu_ms_per_tick": 22.36, "ticks": 20, "bytes_per_tick": 6446, "maxrss_kb": 12416, "rss_fd_tick5": [3100, 78], "gap_ms_max": 1157.8, "label": "051"}
+{"test": "stream --stream 200", "secs": 20.0, "cpu_pct_one_core": 2.59, "cpu_ms_per_tick": 5.19, "ticks": 100, "bytes_per_tick": 6399, "maxrss_kb": 12416, "rss_fd_tick5": [3092, 78], "gap_ms_max": 231.7, "label": "051"}
+{"test": "stream --stream 1000 --proc gnome-shell", "secs": 20.0, "cpu_pct_one_core": 1.9, "cpu_ms_per_tick": 19.02, "ticks": 20, "bytes_per_tick": 7113, "maxrss_kb": 12416, "rss_fd_tick5": [3188, 80], "gap_ms_max": 1037.1, "label": "051"}
+{"test": "mcp get_ai_diagnostics", "calls": 10, "lat_ms_med": 15.73, "lat_ms_p90": 24.84, "lat_ms_first": 106.89, "response_bytes": 980, "text_bytes": 820, "text_bytes_compact": 823, "label": "051"}
+{"test": "mcp get_telemetry_snapshot", "calls": 10, "lat_ms_med": 3.34, "lat_ms_p90": 4.1, "lat_ms_first": 4.27, "response_bytes": 6057, "text_bytes": 5387, "text_bytes_compact": 5344, "label": "051"}
+{"test": "mcp process", "init_ms": 5.4, "cpu_ms_total": 194.1, "maxrss_kb": 12416, "rss_fd_start": [2472, 3], "rss_fd_end": [3280, 79], "label": "051"}
+{"test": "tui 160x48", "secs": 20.4, "cpu_pct_one_core": 3.49, "tty_bytes_per_s": 2495, "maxrss_kb": 10272, "rss_fd_5s": [4580, 470], "rss_fd_end": [4580, 470], "label": "051"}

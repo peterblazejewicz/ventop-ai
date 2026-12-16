@@ -1,0 +1,40 @@
+Wed Dec 16 08:05:31 AM CET 2026
+ 08:05:31 up  1:23,  2 users,  load average: 0.39, 0.23, 0.16
+               total        used        free      shared  buff/cache   available
+Mem:           15284        1822       11662         110        2138       13462
+Swap:              0           0           0
+MemTotal:       15651812 kB
+MemFree:        11942836 kB
+MemAvailable:   13785304 kB
+Cached:          2034140 kB
+AnonPages:        982904 kB
+Shmem:            113200 kB
+SUnreclaim:       188372 kB
+--- dmesg fastrpc
+[   14.949311] qcom,fastrpc 3000000.remoteproc:glink-edge.fastrpcglink-apps-dsp.-1.-1: no reserved DMA memory for FASTRPC
+[   14.979936] fastrpc: fastrpc_setup_service_locator: pdr_add_lookup enabled for avs/audio (audio_pdr_adsp, msm/adsp/audio_pd)
+[   14.980321] fastrpc: fastrpc_setup_service_locator: pdr_add_lookup enabled for tms/servreg (sensors_pdr_adsp, msm/adsp/sensor_pd)
+[   14.997263] qcom,fastrpc-cb 3000000.remoteproc:glink-edge:fastrpc:compute-cb@3: Adding to iommu group 18
+[   15.016558] qcom,fastrpc-cb 3000000.remoteproc:glink-edge:fastrpc:compute-cb@4: Adding to iommu group 19
+[   15.062983] qcom,fastrpc-cb 3000000.remoteproc:glink-edge:fastrpc:compute-cb@5: Adding to iommu group 20
+[   15.078737] qcom,fastrpc 26300000.remoteproc:glink-edge.fastrpcglink-apps-dsp.-1.-1: no reserved DMA memory for FASTRPC
+[   15.163511] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@1: Adding to iommu group 21
+[   15.238507] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@2: Adding to iommu group 22
+[   15.310027] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@3: Adding to iommu group 23
+[   15.350538] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@4: Adding to iommu group 24
+[   15.404739] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@5: Adding to iommu group 25
+[   15.407596] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@6: Adding to iommu group 26
+[   15.409146] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@7: Adding to iommu group 27
+[   15.413533] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@8: Adding to iommu group 28
+[   15.414560] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@9: Adding to iommu group 29
+[   15.415367] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@11: Adding to iommu group 30
+[   15.416111] qcom,fastrpc-cb 26300000.remoteproc:glink-edge:fastrpc:compute-cb@12: Adding to iommu group 31
+[   15.417462] qcom,fastrpc 20c00000.remoteproc:glink-edge.fastrpcglink-apps-dsp.-1.-1: no reserved DMA memory for FASTRPC
+[   15.418125] qcom,fastrpc-cb 20c00000.remoteproc:glink-edge:fastrpc:compute-cb@1: Adding to iommu group 32
+[   15.419675] qcom,fastrpc-cb 20c00000.remoteproc:glink-edge:fastrpc:compute-cb@2: Adding to iommu group 33
+[   15.420501] qcom,fastrpc-cb 20c00000.remoteproc:glink-edge:fastrpc:compute-cb@3: Adding to iommu group 34
+[   17.792738] qcom,fastrpc 3000000.remoteproc:glink-edge.fastrpcglink-apps-dsp.-1.-1: fastrpc_pdr_cb: msm/adsp/audio_pd (audio_pdr_adsp) is up for PDR on 0
+--- remoteproc
+/sys/class/remoteproc/remoteproc0 3000000.remoteproc running
+/sys/class/remoteproc/remoteproc1 20c00000.remoteproc running
+/sys/class/remoteproc/remoteproc2 26300000.remoteproc running

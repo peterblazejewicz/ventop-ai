@@ -1,0 +1,65 @@
+BENCH --quick (ventuno-two, hook off), p1 order s5 s4 051, p2 order s4 051 s5
+test                                       metric                     s5 p1/p2 (mean)          s4 p1/p2 (mean)         051 p1/p2 (mean)
+oneshot--json                              cpu_ms_med          91.60/  92.30 (  91.95)   90.90/  73.90 (  82.40)  117.70/ 121.20 ( 119.45)
+oneshot--oneshot                           cpu_ms_med          92.40/  92.30 (  92.35)   90.80/  91.00 (  90.90)  120.20/ 119.60 ( 119.90)
+stream --stream 1000                       cpu_ms_per_tick      7.49/   7.40 (   7.45)    8.21/   8.88 (   8.55)   13.28/  22.36 (  17.82)
+stream --stream 200                        cpu_ms_per_tick      2.65/   2.62 (   2.63)    2.83/   2.92 (   2.88)    5.27/   5.19 (   5.23)
+stream --stream 1000 --proc gnome-shell    cpu_ms_per_tick      9.51/   9.11 (   9.31)   10.12/   9.74 (   9.93)   18.41/  19.02 (  18.71)
+mcp get_ai_diagnostics                     lat_ms_med           9.24/  16.26 (  12.75)   11.69/  10.61 (  11.15)   48.83/  15.73 (  32.28)
+mcp get_telemetry_snapshot                 lat_ms_med           1.02/   1.25 (   1.14)    0.99/   0.72 (   0.85)   11.44/   3.34 (   7.39)
+mcp process                                cpu_ms_total        99.00/ 136.80 ( 117.90)  119.00/ 116.30 ( 117.65)  374.20/ 194.10 ( 284.15)
+tui 160x48                                 cpu_pct_one_core     2.77/   5.19 (   3.98)    2.91/   2.95 (   2.93)    3.37/   3.49 (   3.43)
+secondary (p1/p2): rss_fd_tick5 / rss_fd_5s, maxrss_kb, gap_ms_max
+  oneshot--json                              s5   maxrss_kb 12416/12416
+  oneshot--json                              s4   maxrss_kb 12416/12416
+  oneshot--json                              051  maxrss_kb 12288/12416
+  oneshot--oneshot                           s5   maxrss_kb 12416/12416
+  oneshot--oneshot                           s4   maxrss_kb 12416/12416
+  oneshot--oneshot                           051  maxrss_kb 12288/12416
+  stream --stream 1000                       s5   rss_fd_tick5 [3116, 88]/[3116, 89]; maxrss_kb 12416/12416; gap_ms_max 1027.8/1021.3
+  stream --stream 1000                       s4   rss_fd_tick5 [3116, 88]/[3120, 88]; maxrss_kb 12416/12416; gap_ms_max 1029.4/1031.7
+  stream --stream 1000                       051  rss_fd_tick5 [3104, 79]/[3100, 78]; maxrss_kb 12288/12416; gap_ms_max 1071.1/1157.8
+  stream --stream 200                        s5   rss_fd_tick5 [3112, 88]/[3112, 88]; maxrss_kb 12416/12416; gap_ms_max 234.8/236.7
+  stream --stream 200                        s4   rss_fd_tick5 [3112, 88]/[3112, 88]; maxrss_kb 12416/12416; gap_ms_max 233.3/232.1
+  stream --stream 200                        051  rss_fd_tick5 [3092, 79]/[3092, 78]; maxrss_kb 12288/12416; gap_ms_max 241.3/231.7
+  stream --stream 1000 --proc gnome-shell    s5   rss_fd_tick5 [3208, 88]/[3196, 88]; maxrss_kb 12416/12416; gap_ms_max 1047.4/1024.9
+  stream --stream 1000 --proc gnome-shell    s4   rss_fd_tick5 [3200, 88]/[3192, 88]; maxrss_kb 12416/12416; gap_ms_max 1038.7/1028.6
+  stream --stream 1000 --proc gnome-shell    051  rss_fd_tick5 [3192, 81]/[3188, 80]; maxrss_kb 12288/12416; gap_ms_max 1046.0/1037.1
+  mcp get_ai_diagnostics                     s5   
+  mcp get_ai_diagnostics                     s4   
+  mcp get_ai_diagnostics                     051  
+  mcp get_telemetry_snapshot                 s5   
+  mcp get_telemetry_snapshot                 s4   
+  mcp get_telemetry_snapshot                 051  
+  mcp process                                s5   rss_fd_end [3240, 88]/[3236, 88]; maxrss_kb 12416/12416
+  mcp process                                s4   rss_fd_end [3236, 88]/[3236, 88]; maxrss_kb 12416/12416
+  mcp process                                051  rss_fd_end [3268, 79]/[3280, 79]; maxrss_kb 12288/12416
+  tui 160x48                                 s5   rss_fd_5s [4700, 474]/[4688, 479]; rss_fd_end [4700, 473]/[4688, 475]; maxrss_kb 10352/10336
+  tui 160x48                                 s4   rss_fd_5s [4688, 475]/[4704, 477]; rss_fd_end [4692, 474]/[4704, 477]; maxrss_kb 10348/10352
+  tui 160x48                                 051  rss_fd_5s [4584, 469]/[4580, 470]; rss_fd_end [4584, 469]/[4580, 470]; maxrss_kb 10344/10272
+
+PINNED MCP (30 calls, bench.py --only mcp), r1 s4 first, r2 s5 first
+  cpu2 diag med     s4 [14.29, 14.76] (14.52) -> s5 [14.08, 13.55] (13.82)  d -0.71
+  cpu2 diag p90     s4 [35.87, 36.03] (35.95) -> s5 [33.57, 34.23] (33.90)  d -2.05
+  cpu2 snap med     s4 [0.24, 0.24] (0.24) -> s5 [0.24, 0.27] (0.26)  d +0.02
+  cpu2 proc cpu ms  s4 [192.9, 194.8] (193.85) -> s5 [163.0, 160.5] (161.75)  d -32.10
+  cpu2 rss_fd_end {'s4': [[3272, 88], [3248, 88]], 's5': [[3280, 88], [3264, 88]]}
+  cpu5 diag med     s4 [27.98, 25.85] (26.91) -> s5 [26.17, 24.7] (25.44)  d -1.48
+  cpu5 diag p90     s4 [56.89, 59.4] (58.14) -> s5 [57.19, 58.6] (57.89)  d -0.25
+  cpu5 snap med     s4 [0.9, 0.87] (0.89) -> s5 [0.84, 0.85] (0.84)  d -0.04
+  cpu5 proc cpu ms  s4 [546.7, 545.8] (546.25) -> s5 [532.9, 502.2] (517.55)  d -28.70
+  cpu5 rss_fd_end {'s4': [[3256, 88], [3268, 89]], 's5': [[3272, 88], [3260, 88]]}
+
+POWER (side-by-side raw run, 20 s, --proc gnome-shell)
+  s5: ticks where power != round_mW(V x I): 0 of 20
+  ticks with equal V and I in both builds: 18; s5 - s4 there mW: min -0.448 max +0.470 mean -0.035
+  fan_rpm s4 [0] s5 [0]
+  s4 [8.590224, 7.276272, 7.24282, 7.264704, 7.27753, 7.266588, 7.243446, 7.24282, 7.23, 7.243446, 7.23125, 7.27753, 7.243446, 7.2891, 7.24282, 7.2891, 7.608454, 7.321278, 7.263448, 7.32904]
+  s5 [8.35, 7.276, 7.243, 7.265, 7.278, 7.267, 7.243, 7.243, 7.23, 7.243, 7.231, 7.278, 7.243, 7.289, 7.243, 7.289, 7.289, 7.321, 7.263, 7.329]
+  max decimals s4 6 s5 3
+  s5 - s4 per tick mW: n 20 median -0.1 mean -28.0 min -319.5 max +0.5
+  s4 mean 7.3487 W, s5 mean 7.3206 W
+
+TUI recheck (bench.py --quick --only tui, r1 s4 first, r2 s5 first): cpu_pct_one_core
+  s4 [2.89, 2.9] (2.90)
+  s5 [2.85, 2.88] (2.87)
