@@ -63,3 +63,7 @@ Same as the 12-13 ledger: `docs/experiments/tools/bench.py <bin> <label> --quick
 | unpinned MCP process CPU ms | 95.3 / 108.3 / 101.8 | 148.1 | 194.3 | -29 / -63 / -46 (-31 %) | -92 / -94 / -93 (-48 %) |
 | unpinned MCP diag ms | 16.1 / 14.4 / 15.3 | 17.4 | 21.1 | -2.1 / -2.3 / -2.2 | -5.2 / -6.5 / -5.9 |
 | pinned MCP snapshot, s2 vs s1 (cpu2 / cpu5) | one 0.26 / 0.89, two 0.25 / 0.90 | s1 one 1.17 / 4.88, two 1.33 / 5.37 | | -78 % / -82 % vs s1 | |
+
+## Orchestrator observations
+
+- 2026-12-16 01:00, ventuno-two, read-only (`free -m`, `/proc/meminfo`, top RSS), after the X29 NPU failures: used 4592 MB of 15284 MB (watchdog 30 %, 9-11 % before 00:26); AnonPages 1062 MB, SUnreclaim 197 MB, Shmem 141 MB, Cached 3321 MB; largest processes LabRadio.Speech 525 MB (not ours), gnome-shell 251 MB, mutter-x11-frames 103 MB, Xwayland 98 MB; `/sys/kernel/dmabuf/buffers` empty to the user. About 3 GB of used memory is not accounted to processes or slab; consistent with about ten 285 MB fastrpc mappings never released (hypothesis). Steady at 30 % through 02:58 per the watchdog.
