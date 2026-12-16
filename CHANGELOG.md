@@ -9,6 +9,15 @@ All notable changes to `ventop-ai` are documented in this file.
   reported as exited (an `exited` event at the next 5 s name re-check). Before, it stayed in the
   tracked list with the values frozen at the exec until it exited. This also applies to a child that
   matched between fork and exec (for example while it still ran as the parent's binary).
+- **Snapshot JSON key order**: the MCP snapshot (`get_telemetry_snapshot`, the snapshot resource)
+  now writes object keys in struct order (`timestamp_unix`, `timestamp_unix_ms`, `run_facts`, `host`,
+  `cpu`, `memory`, ...) instead of alphabetical order. Key sets and values are unchanged; only a
+  client that diffs the text or relies on key order sees it.
+- **MCP calls within 250 ms share one snapshot (edgetop-core)**: `get_ai_diagnostics` and
+  `get_telemetry_snapshot` answer from the previous snapshot when its collect started less than
+  250 ms ago, so a diagnostics call followed by a snapshot call pays for one collect. Values can be
+  up to 250 ms older, and rate fields in the second call repeat the first call's values. A call 1 s
+  later collects again.
 
 ## [0.5.1] - 2026-12-13
 
