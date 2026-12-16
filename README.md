@@ -7,7 +7,7 @@
 [![Target](https://img.shields.io/badge/Target-aarch64--unknown--linux--gnu-blue)]()
 [![Overhead](https://img.shields.io/badge/CPU%20Overhead-%3C0.5%25%20of%208%20cores-brightgreen)](#6-measured-overhead-across-versions)
 [![License](https://img.shields.io/badge/License-MIT%20AND%20BSD--3--Clause-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-62%20passed-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-101%20passed-brightgreen)]()
 [![Rust](https://img.shields.io/badge/Rust-1.88%2B%20%282021%20Edition%29-orange)]()
 
 Low-overhead system monitor and Hexagon NPU telemetry daemon engineered specifically for the **Arduino Ventuno Q** single-board computer (Qualcomm Snapdragon QCS8275 SoC + STM32H5F5 MCU).
@@ -234,7 +234,7 @@ CPU time that ventop-ai itself uses on an Arduino Ventuno Q (QCS8275, 4 big Cort
 Cortex-A55 cores, kernel 6.8.0-1090-qcom, idle GNOME desktop). Every version was measured in one
 session on 2026-12-13 (16:48-16:56 CEST) with the same harness, [`docs/experiments/tools/bench.py --quick`](docs/experiments/tools/bench.py),
 on both boards, one ventop-ai process at a time, the boards in opposite version order.
-Values are `ventuno-one / ventuno-two`. 0.5.1 is the release candidate (`8a38053`).
+Values are `ventuno-one / ventuno-two`. 0.5.1 was built from `8a38053`, the same code as the `v0.5.1` tag.
 
 | Mode | 0.4.0 | 0.4.1 | 0.5.0 | 0.5.1 |
 |---|---:|---:|---:|---:|
@@ -267,6 +267,11 @@ Values are `ventuno-one / ventuno-two`. 0.5.1 is the release candidate (`8a38053
   about 160 bytes per tick for as long as it runs. Without `--summary` nothing is kept.
 - **Older numbers**: the 0.4.0 CHANGELOG gave 1.95 % of one core for 1 Hz streaming; with this harness
   0.4.0 measures 3.5-4.1 % (`--stream 1000`, 35-41 ms per tick).
+- **0.6.0** is not in these tables: it was measured in a later session with other test settings
+  (CPU ms per tick at 200 ms, MCP pinned to cores 2 and 5). Its numbers are in
+  `docs/experiments/2026-12-15-board-opt-ledger.md`: row C2 against 0.5.1 (stream, `--proc`, MCP
+  process CPU), rows C4 and C5 for the later pinned MCP diagnostics gains; summary in the 0.6.0
+  entry of the CHANGELOG.
 
 What changed, version by version: [CHANGELOG.md](CHANGELOG.md). Step-by-step logs:
 `docs/experiments/2026-12-13-board-overhead-ledger.md` (0.4.0 -> 0.4.1),
