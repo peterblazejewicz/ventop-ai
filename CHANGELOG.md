@@ -43,6 +43,13 @@ All notable changes to `ventop-ai` are documented in this file.
   250 ms ago, so a diagnostics call followed by a snapshot call pays for one collect. Values can be
   up to 250 ms older, and rate fields in the second call repeat the first call's values. A call 1 s
   later collects again.
+- **Board power from bus voltage x current**: on INA2xx power monitors (the Ventuno Q INA232),
+  `board_power_watts` is now computed from the bus voltage and current readings (mV x mA) instead
+  of read from the power register, which is one I2C read fewer per collect (pinned MCP diagnostics
+  about 3.5-4 ms faster on the Ventuno Q). The value is finer than the register's 40 mW steps (it
+  now has more decimals) and is on average about 6 mW higher than the register value. The power
+  register is read only when voltage or current is missing; otherwise it is not opened (one open
+  file fewer).
 - **About 10 more open files**: the CAN interface statistics (`operstate`, `rx_bytes`, `tx_bytes`,
   3 files per interface), the GLINK IRQ counter and `/proc/meminfo` now stay open between ticks
   instead of being opened on each read. On the Ventuno Q (3 CAN interfaces) `--stream` has 89-90
