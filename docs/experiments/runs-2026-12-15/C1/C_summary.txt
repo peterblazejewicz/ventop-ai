@@ -1,0 +1,187 @@
+== cpu2 plain: process CPU per tick us (mean / median), x02 -> s1
+  r1: 6907 / 6404 -> 5769 / 4934  delta mean -1139 median -1470  (ticks 59/59; sweeps 0/0)
+  r2: 6494 / 6248 -> 6145 / 5117  delta mean -349 median -1131  (ticks 59/59; sweeps 0/0)
+  mean delta -744 us (expected -1100; 68 % of expectation, pass >= 70 %)
+  sections (all rounds, amortised us/tick, n) -- s1 >= 250 us:
+    tick                                               x02    6504 (n  118) | s1    5768 (n  118) |    -736
+    tick/collect                                       x02    6430 (n  118) | s1    5696 (n  118) |    -734
+    tick/collect/gpu                                   x02    1853 (n  118) | s1    1614 (n  118) |    -240
+    tick/collect/power_fan                             x02    1328 (n  118) | s1    1379 (n  118) |     +51
+    tick/collect/gpu/gpu.rescan                        x02    1169 (n   40) | s1     922 (n   40) |    -247
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist      x02       0 (n    0) | s1     806 (n   40) |    +806
+    tick/collect/power_fan/power.fan_scan              x02       0 (n    0) | s1     797 (n   25) |    +797
+    tick/collect/power_fan/power.fan_scan/power.fan_input x02       0 (n    0) | s1     784 (n  125) |    +784
+    tick/collect/npu                                   x02    1292 (n  118) | s1     727 (n  118) |    -565
+    tick/collect/npu/npu.fastrpc                       x02    1201 (n  118) | s1     637 (n  118) |    -564
+    tick/collect/thermals                              x02     561 (n  118) | s1     527 (n  118) |     -34
+    tick/collect/sysinfo                               x02     446 (n  118) | s1     481 (n  118) |     +35
+    tick/collect/npu/npu.fastrpc/proc_sweep            x02     572 (n    5) | s1     459 (n    4) |    -112
+    tick/collect/gpu/gpu.fdinfo                        x02     413 (n  118) | s1     425 (n  118) |     +12
+    tick/collect/power_fan/power.ina_power             x02       0 (n    0) | s1     282 (n  118) |    +282
+  biggest deltas (|d| >= 100):
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist      x02       0 (n    0) | s1     806 (n   40) |    +806
+    tick/collect/power_fan/power.fan_scan              x02       0 (n    0) | s1     797 (n   25) |    +797
+    tick/collect/power_fan/power.fan_scan/power.fan_input x02       0 (n    0) | s1     784 (n  125) |    +784
+    tick                                               x02    6504 (n  118) | s1    5768 (n  118) |    -736
+    tick/collect                                       x02    6430 (n  118) | s1    5696 (n  118) |    -734
+    tick/collect/npu                                   x02    1292 (n  118) | s1     727 (n  118) |    -565
+    tick/collect/npu/npu.fastrpc                       x02    1201 (n  118) | s1     637 (n  118) |    -564
+    tick/collect/npu/npu.fastrpc/npu.rescan            x02     624 (n   62) | s1     171 (n   63) |    -453
+    tick/collect/power_fan/power.ina_power             x02       0 (n    0) | s1     282 (n  118) |    +282
+    tick/collect/gpu/gpu.rescan                        x02    1169 (n   40) | s1     922 (n   40) |    -247
+    tick/collect/gpu                                   x02    1853 (n  118) | s1    1614 (n  118) |    -240
+    tick/collect/npu/npu.fastrpc/npu.rescan/npu.rescan.walk x02       0 (n    0) | s1     139 (n   14) |    +139
+    tick/collect/npu/npu.fastrpc/proc_sweep            x02     572 (n    5) | s1     459 (n    4) |    -112
+    tick/collect/gpu/gpu.rescan/gpu.rescan.walk        x02       0 (n    0) | s1     103 (n   11) |    +103
+== cpu2 proc: process CPU per tick us (mean / median), x02 -> s1
+  r1: 9969 / 8572 -> 7618 / 7376  delta mean -2351 median -1196  (ticks 59/59; sweeps 0/0)
+  r2: 9986 / 9211 -> 7977 / 6909  delta mean -2009 median -2302  (ticks 59/59; sweeps 0/0)
+  mean delta -2180 us (expected -2800; 78 % of expectation, pass >= 70 %)
+  sections (all rounds, amortised us/tick, n) -- s1 >= 250 us:
+    tick                                               x02    9807 (n  118) | s1    7608 (n  118) |   -2199
+    tick/collect                                       x02    9735 (n  118) | s1    7530 (n  118) |   -2205
+    tick/collect/proc.refresh                          x02    2401 (n  118) | s1    1779 (n  118) |    -622
+    tick/collect/proc.refresh/proc.prefilter           x02    2128 (n  118) | s1    1635 (n  118) |    -493
+    tick/collect/gpu                                   x02    1538 (n  118) | s1    1534 (n  118) |      -4
+    tick/collect/power_fan                             x02    1259 (n  118) | s1    1367 (n  118) |    +108
+    tick/collect/power_fan/power.fan_scan              x02       0 (n    0) | s1     859 (n   29) |    +859
+    tick/collect/power_fan/power.fan_scan/power.fan_input x02       0 (n    0) | s1     852 (n  145) |    +852
+    tick/collect/gpu/gpu.rescan                        x02     735 (n   39) | s1     729 (n   39) |      -6
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist      x02       0 (n    0) | s1     639 (n   39) |    +639
+    tick/collect/thermals                              x02     542 (n  118) | s1     544 (n  118) |      +2
+    tick/collect/npu                                   x02    1332 (n  118) | s1     528 (n  118) |    -804
+    tick/collect/sysinfo                               x02     493 (n  118) | s1     476 (n  118) |     -17
+    tick/collect/npu/npu.fastrpc                       x02    1243 (n  118) | s1     438 (n  118) |    -805
+    tick/collect/gpu/proc_sweep                        x02     427 (n    4) | s1     403 (n    4) |     -24
+    tick/collect/proc.tracked                          x02    1288 (n  118) | s1     385 (n  118) |    -903
+    tick/collect/proc.tracked/proc.threads             x02    1181 (n  236) | s1     374 (n   59) |    -806
+    tick/collect/gpu/gpu.fdinfo                        x02     344 (n  118) | s1     366 (n  118) |     +22
+  biggest deltas (|d| >= 100):
+    tick/collect                                       x02    9735 (n  118) | s1    7530 (n  118) |   -2205
+    tick                                               x02    9807 (n  118) | s1    7608 (n  118) |   -2199
+    tick/collect/proc.tracked                          x02    1288 (n  118) | s1     385 (n  118) |    -903
+    tick/collect/power_fan/power.fan_scan              x02       0 (n    0) | s1     859 (n   29) |    +859
+    tick/collect/power_fan/power.fan_scan/power.fan_input x02       0 (n    0) | s1     852 (n  145) |    +852
+    tick/collect/proc.tracked/proc.threads             x02    1181 (n  236) | s1     374 (n   59) |    -806
+    tick/collect/npu/npu.fastrpc                       x02    1243 (n  118) | s1     438 (n  118) |    -805
+    tick/collect/npu                                   x02    1332 (n  118) | s1     528 (n  118) |    -804
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist      x02       0 (n    0) | s1     639 (n   39) |    +639
+    tick/collect/proc.refresh                          x02    2401 (n  118) | s1    1779 (n  118) |    -622
+    tick/collect/proc.refresh/proc.prefilter           x02    2128 (n  118) | s1    1635 (n  118) |    -493
+    tick/collect/npu/npu.fastrpc/proc_sweep            x02     660 (n    6) | s1     206 (n    2) |    -454
+    tick/collect/npu/npu.fastrpc/npu.rescan            x02     576 (n   64) | s1     224 (n   66) |    -352
+    tick/collect/proc.refresh/proc.sysinfo             x02     256 (n  118) | s1       0 (n    0) |    -256
+    tick/collect/power_fan/power.ina_power             x02       0 (n    0) | s1     230 (n  118) |    +230
+    tick/collect/npu/npu.fastrpc/npu.rescan/npu.rescan.walk x02       0 (n    0) | s1     186 (n   21) |    +186
+    tick/collect/proc.refresh/proc.read                x02       0 (n    0) | s1     116 (n  118) |    +116
+    tick/collect/power_fan                             x02    1259 (n  118) | s1    1367 (n  118) |    +108
+== cpu5 plain: process CPU per tick us (mean / median), x02 -> s1
+  r1: 21393 / 16895 -> 18458 / 13874  delta mean -2935 median -3021  (ticks 59/59; sweeps 0/0)
+  r2: 24065 / 15989 -> 18905 / 14782  delta mean -5161 median -1207  (ticks 59/59; sweeps 0/0)
+  mean delta -4048 us (expected -4900; 83 % of expectation, pass >= 70 %)
+  sections (all rounds, amortised us/tick, n) -- s1 >= 250 us:
+    tick                                               x02   22258 (n  118) | s1   18204 (n  118) |   -4053
+    tick/collect                                       x02   22025 (n  118) | s1   17976 (n  118) |   -4049
+    tick/collect/gpu                                   x02    7983 (n  118) | s1    5606 (n  118) |   -2376
+    tick/collect/npu                                   x02    5741 (n  118) | s1    3936 (n  118) |   -1805
+    tick/collect/npu/npu.fastrpc                       x02    5470 (n  118) | s1    3667 (n  118) |   -1802
+    tick/collect/gpu/gpu.rescan                        x02    3894 (n   40) | s1    3342 (n   39) |    -553
+    tick/collect/power_fan                             x02    2827 (n  118) | s1    2930 (n  118) |    +103
+    tick/collect/npu/npu.fastrpc/proc_sweep            x02    3456 (n    6) | s1    2858 (n    5) |    -598
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist      x02       0 (n    0) | s1    2738 (n   39) |   +2738
+    tick/collect/gpu/gpu.fdinfo                        x02    1559 (n  118) | s1    1524 (n  118) |     -34
+    tick/collect/thermals                              x02    1272 (n  118) | s1    1332 (n  118) |     +60
+    tick/collect/sysinfo                               x02    1320 (n  118) | s1    1310 (n  118) |     -10
+    tick/collect/power_fan/power.fan_scan              x02       0 (n    0) | s1    1015 (n   25) |   +1015
+    tick/collect/power_fan/power.fan_scan/power.fan_input x02       0 (n    0) | s1     991 (n  125) |    +991
+    tick/collect/power_fan/power.ina_power             x02       0 (n    0) | s1     978 (n  118) |    +978
+    tick/collect/npu/npu.fastrpc/npu.rescan            x02    1997 (n   63) | s1     789 (n   66) |   -1208
+    tick/collect/npu/npu.fastrpc/npu.rescan/npu.rescan.walk x02       0 (n    0) | s1     679 (n   21) |    +679
+    tick/collect/network                               x02     655 (n  118) | s1     650 (n  118) |      -6
+    tick/collect/cpu.stat                              x02     669 (n  118) | s1     643 (n  118) |     -26
+    tick/collect/gpu/proc_sweep                        x02    2424 (n    4) | s1     620 (n    1) |   -1804
+    tick/collect/gpu/gpu.rescan/gpu.rescan.walk        x02       0 (n    0) | s1     561 (n   19) |    +561
+    tick/collect/mem.transfers                         x02     345 (n  118) | s1     368 (n  118) |     +23
+    tick/collect/power_fan/power.ina_volt              x02       0 (n    0) | s1     361 (n  118) |    +361
+    tick/collect/action_brain                          x02     353 (n  118) | s1     360 (n  118) |      +7
+    tick/collect/power_fan/power.ina_curr              x02       0 (n    0) | s1     360 (n  118) |    +360
+  biggest deltas (|d| >= 100):
+    tick                                               x02   22258 (n  118) | s1   18204 (n  118) |   -4053
+    tick/collect                                       x02   22025 (n  118) | s1   17976 (n  118) |   -4049
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist      x02       0 (n    0) | s1    2738 (n   39) |   +2738
+    tick/collect/gpu                                   x02    7983 (n  118) | s1    5606 (n  118) |   -2376
+    tick/collect/npu                                   x02    5741 (n  118) | s1    3936 (n  118) |   -1805
+    tick/collect/gpu/proc_sweep                        x02    2424 (n    4) | s1     620 (n    1) |   -1804
+    tick/collect/npu/npu.fastrpc                       x02    5470 (n  118) | s1    3667 (n  118) |   -1802
+    tick/collect/npu/npu.fastrpc/npu.rescan            x02    1997 (n   63) | s1     789 (n   66) |   -1208
+    tick/collect/power_fan/power.fan_scan              x02       0 (n    0) | s1    1015 (n   25) |   +1015
+    tick/collect/power_fan/power.fan_scan/power.fan_input x02       0 (n    0) | s1     991 (n  125) |    +991
+    tick/collect/power_fan/power.ina_power             x02       0 (n    0) | s1     978 (n  118) |    +978
+    tick/collect/npu/npu.fastrpc/npu.rescan/npu.rescan.walk x02       0 (n    0) | s1     679 (n   21) |    +679
+    tick/collect/npu/npu.fastrpc/proc_sweep            x02    3456 (n    6) | s1    2858 (n    5) |    -598
+    tick/collect/gpu/gpu.rescan/gpu.rescan.walk        x02       0 (n    0) | s1     561 (n   19) |    +561
+    tick/collect/gpu/gpu.rescan                        x02    3894 (n   40) | s1    3342 (n   39) |    -553
+    tick/collect/power_fan/power.ina_volt              x02       0 (n    0) | s1     361 (n  118) |    +361
+    tick/collect/power_fan/power.ina_curr              x02       0 (n    0) | s1     360 (n  118) |    +360
+    tick/collect/power_fan/power.fan_fast              x02       0 (n    0) | s1     104 (n    7) |    +104
+    tick/collect/power_fan                             x02    2827 (n  118) | s1    2930 (n  118) |    +103
+== cpu5 proc: process CPU per tick us (mean / median), x02 -> s1
+  r1: 37615 / 29412 -> 26059 / 19714  delta mean -11556 median -9698  (ticks 59/59; sweeps 0/0)
+  r2: 34804 / 24940 -> 25904 / 21017  delta mean -8899 median -3923  (ticks 59/59; sweeps 0/0)
+  mean delta -10228 us (expected -12800; 80 % of expectation, pass >= 70 %)
+  sections (all rounds, amortised us/tick, n) -- s1 >= 250 us:
+    tick                                               x02   35738 (n  118) | s1   25476 (n  118) |  -10262
+    tick/collect                                       x02   35479 (n  118) | s1   25223 (n  118) |  -10256
+    tick/collect/gpu                                   x02    8685 (n  118) | s1    7317 (n  118) |   -1368
+    tick/collect/proc.refresh                          x02    8425 (n  118) | s1    5162 (n  118) |   -3262
+    tick/collect/proc.refresh/proc.prefilter           x02    7446 (n  118) | s1    4673 (n  118) |   -2772
+    tick/collect/gpu/gpu.rescan                        x02    3818 (n   39) | s1    3397 (n   40) |    -421
+    tick/collect/power_fan                             x02    2763 (n  118) | s1    2931 (n  118) |    +168
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist      x02       0 (n    0) | s1    2783 (n   40) |   +2783
+    tick/collect/npu                                   x02    4087 (n  118) | s1    2385 (n  118) |   -1703
+    tick/collect/gpu/proc_sweep                        x02    3274 (n    6) | s1    2332 (n    4) |    -942
+    tick/collect/npu/npu.fastrpc                       x02    3815 (n  118) | s1    2117 (n  118) |   -1698
+    tick/collect/proc.tracked                          x02    5842 (n  118) | s1    1868 (n  118) |   -3974
+    tick/collect/proc.tracked/proc.threads             x02    5467 (n  236) | s1    1831 (n   64) |   -3636
+    tick/collect/gpu/gpu.fdinfo                        x02    1482 (n  118) | s1    1476 (n  118) |      -6
+    tick/collect/sysinfo                               x02    1324 (n  118) | s1    1311 (n  118) |     -13
+    tick/collect/thermals                              x02    1326 (n  118) | s1    1269 (n  118) |     -57
+    tick/collect/npu/npu.fastrpc/proc_sweep            x02    1736 (n    3) | s1    1175 (n    2) |    -561
+    tick/collect/power_fan/power.fan_scan              x02       0 (n    0) | s1    1110 (n   28) |   +1110
+    tick/collect/power_fan/power.fan_scan/power.fan_input x02       0 (n    0) | s1    1092 (n  140) |   +1092
+    tick/collect/power_fan/power.ina_power             x02       0 (n    0) | s1     972 (n  118) |    +972
+    tick/collect/npu/npu.fastrpc/npu.rescan            x02    2063 (n   66) | s1     920 (n   67) |   -1143
+    tick/collect/npu/npu.fastrpc/npu.rescan/npu.rescan.walk x02       0 (n    0) | s1     799 (n   23) |    +799
+    tick/collect/cpu.stat                              x02     725 (n  118) | s1     721 (n  118) |      -4
+    tick/collect/network                               x02     654 (n  118) | s1     667 (n  118) |     +13
+    tick/collect/gpu/gpu.rescan/gpu.rescan.walk        x02       0 (n    0) | s1     573 (n   19) |    +573
+    tick/collect/proc.refresh/proc.read                x02       0 (n    0) | s1     395 (n  118) |    +395
+    tick/collect/action_brain                          x02     390 (n  118) | s1     363 (n  118) |     -27
+    tick/collect/mem.transfers                         x02     368 (n  118) | s1     353 (n  118) |     -15
+    tick/collect/power_fan/power.ina_volt              x02       0 (n    0) | s1     335 (n  118) |    +335
+    tick/collect/power_fan/power.ina_curr              x02       0 (n    0) | s1     324 (n  118) |    +324
+  biggest deltas (|d| >= 100):
+    tick                                               x02   35738 (n  118) | s1   25476 (n  118) |  -10262
+    tick/collect                                       x02   35479 (n  118) | s1   25223 (n  118) |  -10256
+    tick/collect/proc.tracked                          x02    5842 (n  118) | s1    1868 (n  118) |   -3974
+    tick/collect/proc.tracked/proc.threads             x02    5467 (n  236) | s1    1831 (n   64) |   -3636
+    tick/collect/proc.refresh                          x02    8425 (n  118) | s1    5162 (n  118) |   -3262
+    tick/collect/gpu/gpu.rescan/gpu.rescan.relist      x02       0 (n    0) | s1    2783 (n   40) |   +2783
+    tick/collect/proc.refresh/proc.prefilter           x02    7446 (n  118) | s1    4673 (n  118) |   -2772
+    tick/collect/npu                                   x02    4087 (n  118) | s1    2385 (n  118) |   -1703
+    tick/collect/npu/npu.fastrpc                       x02    3815 (n  118) | s1    2117 (n  118) |   -1698
+    tick/collect/gpu                                   x02    8685 (n  118) | s1    7317 (n  118) |   -1368
+    tick/collect/npu/npu.fastrpc/npu.rescan            x02    2063 (n   66) | s1     920 (n   67) |   -1143
+    tick/collect/power_fan/power.fan_scan              x02       0 (n    0) | s1    1110 (n   28) |   +1110
+    tick/collect/power_fan/power.fan_scan/power.fan_input x02       0 (n    0) | s1    1092 (n  140) |   +1092
+    tick/collect/power_fan/power.ina_power             x02       0 (n    0) | s1     972 (n  118) |    +972
+    tick/collect/gpu/proc_sweep                        x02    3274 (n    6) | s1    2332 (n    4) |    -942
+    tick/collect/proc.refresh/proc.sysinfo             x02     926 (n  118) | s1       0 (n    0) |    -926
+    tick/collect/npu/npu.fastrpc/npu.rescan/npu.rescan.walk x02       0 (n    0) | s1     799 (n   23) |    +799
+    tick/collect/gpu/gpu.rescan/gpu.rescan.walk        x02       0 (n    0) | s1     573 (n   19) |    +573
+    tick/collect/npu/npu.fastrpc/proc_sweep            x02    1736 (n    3) | s1    1175 (n    2) |    -561
+    tick/collect/gpu/gpu.rescan                        x02    3818 (n   39) | s1    3397 (n   40) |    -421
+    tick/collect/proc.refresh/proc.read                x02       0 (n    0) | s1     395 (n  118) |    +395
+    tick/collect/power_fan/power.ina_volt              x02       0 (n    0) | s1     335 (n  118) |    +335
+    tick/collect/power_fan/power.ina_curr              x02       0 (n    0) | s1     324 (n  118) |    +324
+    tick/collect/power_fan                             x02    2763 (n  118) | s1    2931 (n  118) |    +168

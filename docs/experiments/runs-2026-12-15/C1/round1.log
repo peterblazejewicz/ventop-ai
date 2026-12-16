@@ -1,0 +1,9 @@
+00:54:38 r1 core2 plain x02 start lastpid=92204
+00:55:40 r1 core2 plain s1 start lastpid=92405
+00:56:42 r1 core2 proc x02 start lastpid=92678
+00:57:45 r1 core2 proc s1 start lastpid=93288
+00:58:47 r1 core5 plain x02 start lastpid=93714
+00:59:49 r1 core5 plain s1 start lastpid=94125
+01:00:51 r1 core5 proc x02 start lastpid=94853
+01:01:53 r1 core5 proc s1 start lastpid=95465
+01:02:55 r1 done

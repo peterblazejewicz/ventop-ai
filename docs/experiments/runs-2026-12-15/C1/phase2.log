@@ -1,0 +1,19 @@
+01:12:14 mcp r1 core2 x02
+01:12:45 mcp r1 core2 s1
+01:13:16 mcp r1 core5 x02
+01:13:48 mcp r1 core5 s1
+01:14:20 mcp r2 core2 s1
+01:14:51 mcp r2 core2 x02
+01:15:22 mcp r2 core5 s1
+01:15:54 mcp r2 core5 x02
+01:16:26 parity s1 vs 051
+01:16:46 parity s1 vs b0
+01:17:06 parity x02 vs s1
+01:17:26 mcp_compare
+01:19:41 events x02 1
+01:19:50 events s1 1
+01:19:59 events x02 2
+01:20:08 events s1 2
+01:20:18 events x02 3
+01:20:27 events s1 3
+01:20:36 phase2 done

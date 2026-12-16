@@ -1,0 +1,16 @@
+r1_core2_plain_s1            ticks 59 sweeps 3 sweepcpu/tick    709  proc mean   5769 ex-sweep   5059 median   4934
+r1_core2_plain_x02           ticks 59 sweeps 4 sweepcpu/tick    898  proc mean   6907 ex-sweep   6010 median   6404
+r1_core2_proc_s1             ticks 59 sweeps 3 sweepcpu/tick    599  proc mean   7618 ex-sweep   7019 median   7376
+r1_core2_proc_x02            ticks 59 sweeps 6 sweepcpu/tick   1343  proc mean   9969 ex-sweep   8626 median   8572
+r1_core5_plain_s1            ticks 59 sweeps 3 sweepcpu/tick   3347  proc mean  18458 ex-sweep  15111 median  13874
+r1_core5_plain_x02           ticks 59 sweeps 4 sweepcpu/tick   4587  proc mean  21393 ex-sweep  16806 median  16895
+r1_core5_proc_s1             ticks 59 sweeps 3 sweepcpu/tick   3554  proc mean  26059 ex-sweep  22505 median  19714
+r1_core5_proc_x02            ticks 59 sweeps 6 sweepcpu/tick   6841  proc mean  37615 ex-sweep  30774 median  29412
+r2_core2_plain_s1            ticks 59 sweeps 3 sweepcpu/tick    663  proc mean   6145 ex-sweep   5483 median   5117
+r2_core2_plain_x02           ticks 59 sweeps 3 sweepcpu/tick    711  proc mean   6494 ex-sweep   5783 median   6248
+r2_core2_proc_s1             ticks 59 sweeps 3 sweepcpu/tick    619  proc mean   7977 ex-sweep   7358 median   6909
+r2_core2_proc_x02            ticks 59 sweeps 4 sweepcpu/tick    832  proc mean   9986 ex-sweep   9155 median   9211
+r2_core5_plain_s1            ticks 59 sweeps 3 sweepcpu/tick   3609  proc mean  18905 ex-sweep  15296 median  14782
+r2_core5_plain_x02           ticks 59 sweeps 6 sweepcpu/tick   7173  proc mean  24065 ex-sweep  16892 median  15989
+r2_core5_proc_s1             ticks 59 sweeps 3 sweepcpu/tick   3460  proc mean  25904 ex-sweep  22444 median  21017
+r2_core5_proc_x02            ticks 59 sweeps 3 sweepcpu/tick   3178  proc mean  34804 ex-sweep  31626 median  24940
