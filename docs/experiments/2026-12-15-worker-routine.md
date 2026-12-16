@@ -94,8 +94,9 @@ activity) may be measured and kept if they win. State the staleness bound in the
   release prep after the experiments (version bumps chosen by cargo-semver-checks, release notes,
   file_cache size limit; never tag, never push).
 - Rejected: X26-B1. Confirmed: X08 (5 s placement reuse, already in s3).
-- ventuno-two was restarted by the user at about 06:40. The NPU rule above stays until an
-  `npu_probe_check.sh` run on ventuno-two is clean.
+- ventuno-two was restarted by the user at about 06:40; N2 (07:39) was clean, so the ventuno-two
+  NPU ban is lifted. Both boards: at most 5 llama-server launches per task, only through
+  `npu_probe_check.sh`, stop and report at the first mapping failure.
 - Hard stop for board work: 10:03.
 
 ## Reporting
