@@ -15,7 +15,7 @@ use std::fs;
 use std::fs::File;
 use std::path::Path;
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Qualcomm Adreno GPU telemetry
 #[derive(Debug, Clone, serde::Serialize, Default)]
@@ -47,8 +47,79 @@ struct GpuClientPidCache {
     walk_last_pid: Option<u32>,
 }
 
+/// A DRM client whose fdinfo values (`drm-engine-gpu`, `drm-total-memory`) stayed the same for this
+/// many reads in a row is idle: it is read only every `IDLE_CLIENT_POLL`, and any change returns
+/// it to a read on every call. Its busy and memory may so lag up to `IDLE_CLIENT_POLL` + 1 tick.
+const IDLE_CLIENT_READS: u8 = 3;
+/// 2 s less a margin for tick jitter, so that a 1 s tick reads an idle client every 2nd tick.
+const IDLE_CLIENT_POLL: Duration = Duration::from_millis(1900);
+
+/// The last fdinfo read of one DRM client pid.
+struct ClientRead {
+    pid: u32,
+    fds: Vec<String>,
+    engine_ns: u64,
+    mem_bytes: u64,
+    /// Reads in a row with the same values, this one included.
+    same_reads: u8,
+    read_at: Instant,
+}
+
+impl ClientRead {
+    /// Whether the client must be read now: its fds changed, it is not idle, or its poll is due.
+    fn is_due(&self, fds: &[String], now: Instant) -> bool {
+        self.fds != fds
+            || self.same_reads < IDLE_CLIENT_READS
+            || now.duration_since(self.read_at) >= IDLE_CLIENT_POLL
+    }
+
+    /// The record after a read that returned `engine_ns` and `mem_bytes`.
+    fn after_read(
+        prev: Option<&ClientRead>,
+        pid: u32,
+        fds: Vec<String>,
+        engine_ns: u64,
+        mem_bytes: u64,
+        now: Instant,
+    ) -> ClientRead {
+        let same_reads = match prev {
+            Some(p) if p.fds == fds && p.engine_ns == engine_ns && p.mem_bytes == mem_bytes => {
+                p.same_reads.saturating_add(1)
+            }
+            _ => 1,
+        };
+        ClientRead {
+            pid,
+            fds,
+            engine_ns,
+            mem_bytes,
+            same_reads,
+            read_at: now,
+        }
+    }
+}
+
+/// Engine time of a client read again after skipped polls that belongs before the previous call:
+/// the delta since its last read is spread evenly over that interval, so that busy shows the
+/// client's mean rate (late) and not the skipped calls' work in one call.
+fn engine_ns_before_prev_call(
+    delta_ns: u64,
+    last_read: Instant,
+    prev_call: Instant,
+    now: Instant,
+) -> u64 {
+    if last_read >= prev_call {
+        return 0;
+    }
+    let span = now.duration_since(last_read).as_nanos();
+    let before = prev_call.duration_since(last_read).as_nanos();
+    (delta_ns as u128 * before / span) as u64
+}
+
 static PREV_GPU_ENGINE: Mutex<Option<PrevGpuEngineNs>> = Mutex::new(None);
 static GPU_CLIENT_PID_CACHE: Mutex<Option<GpuClientPidCache>> = Mutex::new(None);
+/// Last fdinfo read per DRM client (only for the default root; fixture roots read every call).
+static GPU_CLIENT_READS: Mutex<Vec<ClientRead>> = Mutex::new(Vec::new());
 
 /// Reset GPU engine delta tracker (useful for deterministic fixture tests)
 pub fn reset_gpu_tracker() {
@@ -57,6 +128,9 @@ pub fn reset_gpu_tracker() {
     }
     if let Ok(mut guard) = GPU_CLIENT_PID_CACHE.lock() {
         *guard = None;
+    }
+    if let Ok(mut guard) = GPU_CLIENT_READS.lock() {
+        guard.clear();
     }
     reset_unified_proc_sweep();
 }
@@ -434,9 +508,40 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     let mut total_vram_bytes = 0u64;
     let mut found_drm = false;
 
+    // Idle clients are read every `IDLE_CLIENT_POLL`; in between their last values are summed.
+    let mut last_reads = if is_default_root {
+        GPU_CLIENT_READS
+            .lock()
+            .map(|mut g| std::mem::take(&mut *g))
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let mut next_reads = Vec::with_capacity(candidate_pids.len());
+    let prev_call = PREV_GPU_ENGINE
+        .lock()
+        .ok()
+        .and_then(|g| g.map(|p| p.timestamp));
+    let mut engine_ns_before_prev = 0u64;
+
     // Read fdinfo of the deduplicated DRM fds using stack buffers.
     let mut fdinfo_buf = [0u8; 2048];
     for (pid, fds) in candidate_pids {
+        let last = last_reads
+            .iter()
+            .position(|r| r.pid == pid)
+            .map(|i| last_reads.swap_remove(i));
+        let last = match last {
+            Some(r) if !r.is_due(&fds, now) => {
+                found_drm = true;
+                total_engine_ns = total_engine_ns.saturating_add(r.engine_ns);
+                total_vram_bytes = total_vram_bytes.saturating_add(r.mem_bytes);
+                next_reads.push(r);
+                continue;
+            }
+            other => other,
+        };
+        let mut pid_found = false;
         let fdinfo_dir = resolve_sysfs_path(format!("/proc/{}/fdinfo", pid));
         #[cfg(unix)]
         let dir_file = File::open(&fdinfo_dir).ok();
@@ -470,6 +575,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                 if let Ok(content) = std::str::from_utf8(bytes) {
                     if let Some((ns, mem)) = parse_drm_fdinfo(content) {
                         found_drm = true;
+                        pid_found = true;
                         max_pid_ns = max_pid_ns.max(ns);
                         max_pid_mem = max_pid_mem.max(mem);
                     }
@@ -478,6 +584,31 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
         }
         total_engine_ns = total_engine_ns.saturating_add(max_pid_ns);
         total_vram_bytes = total_vram_bytes.saturating_add(max_pid_mem);
+        if is_default_root && pid_found {
+            if let (Some(r), Some(prev_call)) = (&last, prev_call) {
+                if r.fds == fds && max_pid_ns >= r.engine_ns {
+                    engine_ns_before_prev += engine_ns_before_prev_call(
+                        max_pid_ns - r.engine_ns,
+                        r.read_at,
+                        prev_call,
+                        now,
+                    );
+                }
+            }
+            next_reads.push(ClientRead::after_read(
+                last.as_ref(),
+                pid,
+                fds,
+                max_pid_ns,
+                max_pid_mem,
+                now,
+            ));
+        }
+    }
+    if is_default_root {
+        if let Ok(mut g) = GPU_CLIENT_READS.lock() {
+            *g = next_reads;
+        }
     }
 
     drop(fdinfo_section);
@@ -494,7 +625,8 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
         let res = if let Some(prev) = *guard {
             let elapsed_ns = now.duration_since(prev.timestamp).as_nanos() as u64;
             if elapsed_ns > 10_000_000 && total_engine_ns >= prev.engine_ns {
-                let delta_ns = total_engine_ns - prev.engine_ns;
+                let delta_ns =
+                    (total_engine_ns - prev.engine_ns).saturating_sub(engine_ns_before_prev);
                 let pct = (((delta_ns as f64 / elapsed_ns as f64) * 100.0) * 10.0).round() / 10.0;
                 Some((pct as f32).clamp(0.0, 100.0))
             } else {
@@ -635,6 +767,52 @@ mod tests {
 
         drop(_guard);
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_idle_client_polled_every_2s() {
+        let t0 = Instant::now();
+        let fds = || vec!["15".to_string(), "21".to_string()];
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        // Three reads with the same values make the client idle.
+        let mut r = ClientRead::after_read(None, 7, fds(), 500, 4096, at(0));
+        assert!(r.is_due(&fds(), at(1000)));
+        r = ClientRead::after_read(Some(&r), 7, fds(), 500, 4096, at(1000));
+        assert!(r.is_due(&fds(), at(2000)));
+        r = ClientRead::after_read(Some(&r), 7, fds(), 500, 4096, at(2000));
+        assert_eq!(r.same_reads, 3);
+        // Idle: skipped on the next 1 s tick, read on the 2nd (tick jitter of a few ms included).
+        assert!(!r.is_due(&fds(), at(3000)));
+        assert!(r.is_due(&fds(), at(3995)));
+        // Other fds (a relist changed them) are read at once.
+        assert!(r.is_due(&["15".to_string()], at(2500)));
+        // Any change of engine time or memory makes it active again.
+        let busy = ClientRead::after_read(Some(&r), 7, fds(), 900, 4096, at(4000));
+        assert_eq!(busy.same_reads, 1);
+        assert!(busy.is_due(&fds(), at(5000)));
+        let alloc = ClientRead::after_read(Some(&r), 7, fds(), 500, 8192, at(4000));
+        assert_eq!(alloc.same_reads, 1);
+    }
+
+    #[test]
+    fn test_engine_ns_before_prev_call() {
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        // Read every call: all of the delta belongs to this call.
+        assert_eq!(
+            engine_ns_before_prev_call(1_000, at(1000), at(1000), at(2000)),
+            0
+        );
+        // Last read 2 s ago, previous call 1 s ago: half belongs before it.
+        assert_eq!(
+            engine_ns_before_prev_call(800_000_000, at(0), at(1000), at(2000)),
+            400_000_000
+        );
+        // 200 ms ticks, last read 2 s ago: 9 of 10 parts belong before the previous call.
+        assert_eq!(
+            engine_ns_before_prev_call(1_000_000_000, at(0), at(1800), at(2000)),
+            900_000_000
+        );
     }
 
     #[test]
