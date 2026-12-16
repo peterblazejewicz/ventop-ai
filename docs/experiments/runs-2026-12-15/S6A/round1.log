@@ -1,0 +1,10 @@
+18:16:48 r1 fan before hwmon0/fan1_input=5386 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+18:16:48 r1 core2 s4 start load=0.00 fan1=5386
+18:17:50 r1 core2 s5 start load=0.26 fan1=5278
+18:18:52 r1 core2 s6 start load=0.09 fan1=5278
+18:19:54 r1 core5 s4 start load=0.03 fan1=5274
+18:20:56 r1 core5 s5 start load=0.01 fan1=5404
+18:21:58 r1 core5 s6 start load=0.00 fan1=5400
+18:23:00 r1 fan after hwmon0/fan1_input=5392 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+18:23:00 r1 done
+clean
