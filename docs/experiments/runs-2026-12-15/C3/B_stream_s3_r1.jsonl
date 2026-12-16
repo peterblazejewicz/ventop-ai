@@ -1,0 +1,3 @@
+{"test": "stream --stream 1000", "secs": 20.0, "cpu_pct_one_core": 0.89, "cpu_ms_per_tick": 8.9, "ticks": 20, "bytes_per_tick": 6462, "maxrss_kb": 12160, "rss_fd_tick5": [3124, 89], "gap_ms_max": 1021.2, "label": "s3"}
+{"test": "stream --stream 200", "secs": 20.0, "cpu_pct_one_core": 1.45, "cpu_ms_per_tick": 2.91, "ticks": 100, "bytes_per_tick": 6416, "maxrss_kb": 12288, "rss_fd_tick5": [3112, 89], "gap_ms_max": 236.6, "label": "s3"}
+{"test": "stream --stream 1000 --proc gnome-shell", "secs": 20.0, "cpu_pct_one_core": 0.99, "cpu_ms_per_tick": 9.91, "ticks": 20, "bytes_per_tick": 7119, "maxrss_kb": 12288, "rss_fd_tick5": [3204, 89], "gap_ms_max": 1024.4, "label": "s3"}

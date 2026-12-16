@@ -1,0 +1,17 @@
+== bench.py --quick --only stream (hook off), ms CPU per tick
+  r1  s2  stream --stream 1000                         8.46  maxrss 12416  rss_fd5 [3120, 90]  gap_max 1030.9
+  r1  s2  stream --stream 200                          3.04  maxrss 12416  rss_fd5 [3116, 90]  gap_max 241.4
+  r1  s2  stream --stream 1000 --proc gnome-shell      9.70  maxrss 12416  rss_fd5 [3200, 90]  gap_max 1029.8
+  r2  s2  stream --stream 1000                         8.44  maxrss 12416  rss_fd5 [3100, 90]  gap_max 1032.0
+  r2  s2  stream --stream 200                          3.10  maxrss 12416  rss_fd5 [3104, 90]  gap_max 244.9
+  r2  s2  stream --stream 1000 --proc gnome-shell      9.93  maxrss 12416  rss_fd5 [3196, 90]  gap_max 1050.2
+  r1  s3  stream --stream 1000                         7.87  maxrss 12160  rss_fd5 [3100, 90]  gap_max 1025.8
+  r1  s3  stream --stream 200                          2.82  maxrss 12160  rss_fd5 [3116, 90]  gap_max 238.3
+  r1  s3  stream --stream 1000 --proc gnome-shell      9.43  maxrss 12160  rss_fd5 [3192, 90]  gap_max 1022.0
+  r2  s3  stream --stream 1000                         8.29  maxrss 12416  rss_fd5 [3128, 90]  gap_max 1029.5
+  r2  s3  stream --stream 200                          2.71  maxrss 12416  rss_fd5 [3116, 90]  gap_max 239.4
+  r2  s3  stream --stream 1000 --proc gnome-shell      9.78  maxrss 12416  rss_fd5 [3200, 90]  gap_max 1032.0
+== per test: s3 r1/r2 (mean) vs s2 r1/r2 (mean), delta
+  stream --stream 1000                       s3 7.87/8.29 (8.08)  s2 8.46/8.44 (8.45)  delta -0.37
+  stream --stream 200                        s3 2.82/2.71 (2.76)  s2 3.04/3.10 (3.07)  delta -0.31
+  stream --stream 1000 --proc gnome-shell    s3 9.43/9.78 (9.61)  s2 9.70/9.93 (9.81)  delta -0.21

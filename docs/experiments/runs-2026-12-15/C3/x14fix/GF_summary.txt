@@ -1,0 +1,9 @@
+GF_stream_s2_r1    stream --stream 1000                       9.24 ms/tick maxrss 12416 rss_fd5 [3120, 89] gap 1028.7
+GF_stream_s2_r1    stream --stream 200                        3.10 ms/tick maxrss 12416 rss_fd5 [3112, 89] gap 238.1
+GF_stream_s2_r1    stream --stream 1000 --proc gnome-shell   10.27 ms/tick maxrss 12416 rss_fd5 [3212, 89] gap 1030.4
+GF_stream_x14f_r1  stream --stream 1000                       8.88 ms/tick maxrss 12416 rss_fd5 [3124, 89] gap 1027.0
+GF_stream_x14f_r1  stream --stream 200                        2.97 ms/tick maxrss 12416 rss_fd5 [3116, 89] gap 230.0
+GF_stream_x14f_r1  stream --stream 1000 --proc gnome-shell   10.40 ms/tick maxrss 12416 rss_fd5 [3192, 89] gap 1030.8
+GF_stream_s2_r1b   stream --stream 1000                       8.95 ms/tick maxrss 12288 rss_fd5 [3116, 89] gap 1041.4
+GF_stream_s2_r1b   stream --stream 200                        3.12 ms/tick maxrss 12416 rss_fd5 [3116, 89] gap 231.9
+GF_stream_s2_r1b   stream --stream 1000 --proc gnome-shell   10.08 ms/tick maxrss 12416 rss_fd5 [3200, 89] gap 1033.9

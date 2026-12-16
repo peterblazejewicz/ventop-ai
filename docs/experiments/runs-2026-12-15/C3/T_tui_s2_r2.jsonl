@@ -1,0 +1,1 @@
+{"test": "tui 160x48", "secs": 60.4, "cpu_pct_one_core": 2.77, "tty_bytes_per_s": 2107, "maxrss_kb": 10224, "rss_fd_5s": [4692, 485], "rss_fd_end": [4692, 486], "label": "s2"}

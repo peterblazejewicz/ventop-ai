@@ -1,0 +1,26 @@
+== bench.py --quick --only stream (hook off), ms CPU per tick
+  r1  s2  stream --stream 1000                         8.70  maxrss 12160  rss_fd5 [3128, 90]  gap_max 1027.8
+  r1  s2  stream --stream 200                          3.25  maxrss 12160  rss_fd5 [3104, 90]  gap_max 238.4
+  r1  s2  stream --stream 1000 --proc gnome-shell     10.01  maxrss 12288  rss_fd5 [3196, 90]  gap_max 1029.7
+  r2  s2  stream --stream 1000                         8.50  maxrss 12416  rss_fd5 [3124, 90]  gap_max 1024.5
+  r2  s2  stream --stream 200                          3.36  maxrss 12416  rss_fd5 [3108, 89]  gap_max 237.4
+  r2  s2  stream --stream 1000 --proc gnome-shell     10.70  maxrss 12416  rss_fd5 [3200, 89]  gap_max 1031.2
+  r1  s3  stream --stream 1000                         8.90  maxrss 12160  rss_fd5 [3124, 89]  gap_max 1021.2
+  r1  s3  stream --stream 200                          2.91  maxrss 12288  rss_fd5 [3112, 89]  gap_max 236.6
+  r1  s3  stream --stream 1000 --proc gnome-shell      9.91  maxrss 12288  rss_fd5 [3204, 89]  gap_max 1024.4
+  r2  s3  stream --stream 1000                         8.83  maxrss 12288  rss_fd5 [3128, 89]  gap_max 1031.8
+  r2  s3  stream --stream 200                          2.99  maxrss 12288  rss_fd5 [3124, 89]  gap_max 237.1
+  r2  s3  stream --stream 1000 --proc gnome-shell     10.69  maxrss 12288  rss_fd5 [3200, 89]  gap_max 1035.3
+== per test: s3 r1/r2 (mean) vs s2 r1/r2 (mean), delta
+  stream --stream 1000                       s3 8.90/8.83 (8.87)  s2 8.70/8.50 (8.60)  delta +0.27
+  stream --stream 200                        s3 2.91/2.99 (2.95)  s2 3.25/3.36 (3.30)  delta -0.35
+  stream --stream 1000 --proc gnome-shell    s3 9.91/10.69 (10.30)  s2 10.01/10.70 (10.36)  delta -0.05
+== bench.py --only tui (60 s), % of one core
+  r1  b0  {'test': 'tui 160x48', 'secs': 60.5, 'cpu_pct_one_core': 2.82, 'tty_bytes_per_s': 2123, 'maxrss_kb': 10224, 'rss_fd_5s': [4644, 480], 'rss_fd_end': [4644, 485]}
+  r2  b0  {'test': 'tui 160x48', 'secs': 60.3, 'cpu_pct_one_core': 2.85, 'tty_bytes_per_s': 2429, 'maxrss_kb': 10224, 'rss_fd_5s': [4648, 485], 'rss_fd_end': [4648, 484]}
+  r3  b0  {'test': 'tui 160x48', 'secs': 60.4, 'cpu_pct_one_core': 2.82, 'tty_bytes_per_s': 2208, 'maxrss_kb': 10228, 'rss_fd_5s': [4644, 485], 'rss_fd_end': [4644, 484]}
+  r1  s2  {'test': 'tui 160x48', 'secs': 60.3, 'cpu_pct_one_core': 2.75, 'tty_bytes_per_s': 2380, 'maxrss_kb': 10160, 'rss_fd_5s': [4704, 480], 'rss_fd_end': [4708, 480]}
+  r2  s2  {'test': 'tui 160x48', 'secs': 60.4, 'cpu_pct_one_core': 2.77, 'tty_bytes_per_s': 2107, 'maxrss_kb': 10224, 'rss_fd_5s': [4692, 485], 'rss_fd_end': [4692, 486]}
+  r3  s2  {'test': 'tui 160x48', 'secs': 60.5, 'cpu_pct_one_core': 2.77, 'tty_bytes_per_s': 2349, 'maxrss_kb': 10224, 'rss_fd_5s': [4704, 483], 'rss_fd_end': [4704, 484]}
+  b0  mean 2.83 %  (2.82 / 2.85 / 2.82)
+  s2  mean 2.76 %  (2.75 / 2.77 / 2.77)
