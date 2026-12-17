@@ -7,7 +7,7 @@
 [![Target](https://img.shields.io/badge/Target-aarch64--unknown--linux--gnu-blue)]()
 [![Overhead](https://img.shields.io/badge/CPU%20Overhead-%3C0.5%25%20of%208%20cores-brightgreen)](#6-measured-overhead-across-versions)
 [![License](https://img.shields.io/badge/License-MIT%20AND%20BSD--3--Clause-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-101%20passed-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-111%20passed-brightgreen)]()
 [![Rust](https://img.shields.io/badge/Rust-1.88%2B%20%282021%20Edition%29-orange)]()
 
 Low-overhead system monitor and Hexagon NPU telemetry daemon engineered specifically for the **Arduino Ventuno Q** single-board computer (Qualcomm Snapdragon QCS8275 SoC + STM32H5F5 MCU).
@@ -144,6 +144,12 @@ The Arduino Ventuno Q pairs high-throughput Edge AI inference with deterministic
 - **Microchip EMC2305 Fan Controller**: Discovered via `/sys/class/hwmon/*/name` (live PWM tachometer RPM).
 - **Consolidated Thermals**: Condenses 48 hardware TSENS channels into 6 key zones (`CPU Gold`, `CPU Silver`, `GPU`, `Hexagon NPU`, `LPDDR5 RAM`, `Board / PMIC`).
 
+### D. Storage (eMMC and the M.2 NVMe drive)
+- **Every built-in drive** from `/sys/block` (eMMC `mmcblk*`, NVMe `nvme*n*`, `sd*`, `vd*`; removable media skipped) in `storage.drives[]`: kind, model, capacity, each mounted filesystem with used / available bytes (`statvfs`), read and write MB/s, IOPS and util from `/sys/block/<dev>/stat`. The flat `storage.*` fields still describe the drive that holds `/`.
+- **NVMe extras**: firmware, the Composite temperature from the drive's hwmon with its own warning and critical limits, and the PCIe link (`current_link_speed` / `width` against the maximum). A narrowed link, for example x1 of x4, is reported as `pcie_link_degraded_<device>`. Temperature and link are read every 10 s on a background thread, because each temperature read is an admin command that takes 8-12 ms.
+- **TUI and text**: one extra line per drive in the Memory & Storage panel (`NVMe Disk : /data ... 42C | R: W:`, a red `PCIe x1/4` tag on a narrowed link); `--oneshot` lists every drive and mount.
+- **Diagnostics**: mounts besides `/` at 85 % / 95 % full, I/O saturation of extra drives, NVMe temperature near or at its limits, narrowed PCIe link.
+
 ---
 
 ## 4. Interactive Terminal UI (TUI)
@@ -272,6 +278,8 @@ Values are `ventuno-one / ventuno-two`. 0.5.1 was built from `8a38053`, the same
   `docs/experiments/2026-12-15-board-opt-ledger.md`: row C2 against 0.5.1 (stream, `--proc`, MCP
   process CPU), rows C4 and C5 for the later pinned MCP diagnostics gains; summary in the 0.6.0
   entry of the CHANGELOG.
+- **0.7.0** adds the drive list: about 0.08 ms CPU per tick on a big core against 0.6.0 (pinned, 60 s
+  `--stream 1000`, 2 rounds), plus the 10 s NVMe thread; see `docs/experiments/2026-12-17-nvme-storage.md`.
 
 What changed, version by version: [CHANGELOG.md](CHANGELOG.md). Step-by-step logs:
 `docs/experiments/2026-12-13-board-overhead-ledger.md` (0.4.0 -> 0.4.1),
@@ -361,6 +369,7 @@ To validate execution across diverse kernel versions and device-tree configurati
 | **INA232 Power & EMC2305 Fan** | Full | Full | Direct hwmon read (`/sys/class/hwmon/`) |
 | **48-Zone TSENS Thermals** | Full | Full | Direct thermal zone read (`/sys/class/thermal/`) |
 | **CAN-FD Network State** | Full | Full | Direct sysfs read (`/sys/class/net/can*/`) |
+| **Storage Drives, NVMe Temperature & PCIe Link** | Full | Full | Direct sysfs, hwmon and `/proc/mounts` reads; no SMART log (`/dev/nvme0` is root-only) |
 | **STM32H5 Serial Bridge** | Requires `dialout` | Full | Displays `Disconnected` if `/dev/ttySTM0` cannot be opened |
 | **`arduino-router` Socket** | Full | Full | Connects or detects listening socket state |
 | **NPU FastRPC Process Scan** | Same-user / Cmdline | Full | Falls back to cmdline signature if `/proc/<pid>/fd` is restricted |

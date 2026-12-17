@@ -2,7 +2,13 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-17
+
+Built on edgetop-core 0.3.1 (no core change). Checked on two Ventuno Q boards with a Viper
+VP4000M 500GB NVMe at `/data`: NVMe rates, IOPS and util agree with `/proc/diskstats`, `iostat` and
+fio within 2 % (1 point for util), before and after a reboot, at PCIe x1 and x4; drive sizes equal
+`df -B1`. Cost: the `storage` section adds about 0.08 ms CPU per tick on a big core (pinned,
+against 0.6.0). Log: `docs/experiments/2026-12-17-nvme-storage.md`.
 
 ### Added
 
