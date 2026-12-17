@@ -1,0 +1,8 @@
+18:25:12 r2 fan before hwmon0/fan1_input=2770 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+18:25:12 r2 core2 nvme start load=0.00 fan1=2770
+18:26:14 r2 core2 s6 start load=0.08 fan1=2758
+18:27:16 r2 core5 nvme start load=0.03 fan1=2770
+18:28:18 r2 core5 s6 start load=0.01 fan1=2826
+18:29:20 r2 fan after hwmon0/fan1_input=2824 hwmon0/fan2_input=0 hwmon0/fan3_input=0 hwmon0/fan4_input=0 hwmon0/fan5_input=0 
+18:29:20 r2 done
+clean

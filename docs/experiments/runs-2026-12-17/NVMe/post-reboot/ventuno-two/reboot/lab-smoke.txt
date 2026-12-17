@@ -1,0 +1,17 @@
+INFO host ventuno-two 6.8.0-1090-qcom 2026-12-17T17:17:57Z
+OK   ntp synchronized
+OK   failed-units none
+OK   evdi built for 6.8.0-1090-qcom
+INFO thinksmart not connected (no 17e9 device on USB)
+INFO dlm NRestarts=0 inactive
+INFO remoteproc 3 running
+OK   fastrpc nodes
+OK   cdsprpcd active
+OK   disk 30G free
+OK   end0 10.0.0.10/24
+OK   default-route wlp3s0
+OK   lab-lan spark answers
+OK   docker up
+OK   audio-SINK alsa_output.usb-QTIL_Jabra_Speak2_40_UC_6CFBED9C55B9-00.analog-stereo
+OK   audio-SOURCE alsa_input.usb-QTIL_Jabra_Speak2_40_UC_6CFBED9C55B9-00.mono-fallback
+OK   gl OpenGL core profile renderer: Adreno623

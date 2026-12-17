@@ -1,0 +1,33 @@
+
+== cpu2: amortised CPU us/tick, s6 (118 ticks) vs nvme (118 ticks); paths with |delta| >= 5 us or new
+  tick                                             4680    4982    +302
+  tick/collect                                     4535    4826    +291
+  tick/collect/action_brain                         136     130      -6
+  tick/collect/gpu                                  951    1144    +192
+  tick/collect/mem.transfers                        126     119      -7
+  tick/collect/npu                                  797     716     -81
+  tick/collect/power_fan                            932     922     -10
+  tick/collect/storage                               36     202    +165
+  tick/collect/sysinfo                              378     396     +18
+  tick/collect/thermals                             724     749     +24
+  tick/emit                                         129     140     +11
+  wall per occurrence storage.mounts: n 20, median 269 us, max 349 us
+  wall per occurrence storage.nvme_slow: n 10, median 8985 us, max 11715 us
+  wall per occurrence storage.statvfs: n 188, median 24 us, max 52 us
+
+== cpu5: amortised CPU us/tick, s6 (118 ticks) vs nvme (118 ticks); paths with |delta| >= 5 us or new
+  tick                                            13551   14176    +625
+  tick/collect                                    13140   13727    +587
+  tick/collect/action_brain                         388     370     -18
+  tick/collect/cpu.clusters                         149     137     -12
+  tick/collect/gpu                                 4466    3870    -595
+  tick/collect/mem.transfers                        342     362     +20
+  tick/collect/network                              656     649      -7
+  tick/collect/npu                                 2282    2937    +656
+  tick/collect/power_fan                           1586    1594      +8
+  tick/collect/storage                              103     617    +513
+  tick/collect/thermals                            1585    1598     +13
+  tick/emit                                         374     414     +40
+  wall per occurrence storage.mounts: n 20, median 792 us, max 965 us
+  wall per occurrence storage.nvme_slow: n 10, median 10614 us, max 12810 us
+  wall per occurrence storage.statvfs: n 172, median 84 us, max 118 us

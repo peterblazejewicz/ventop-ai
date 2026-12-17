@@ -1,0 +1,7 @@
+OK   / 18G free (34 % free) of 54G; floors WARN 8G/15%, STOP 4G/10%
+OK   /data 457G free (99 % free) of 457G; floors WARN 50G/15%, STOP 25G/10%
+INFO journal 534.8M
+INFO apt-cache 47M
+INFO snap disabled revisions: 2
+INFO docker Images 3.727GB Containers 98.3kB Local Volumes 0B Build Cache 0B 
+Before any install, build, download, docker pull, model copy, unpack or sync: judge free space AFTER the job (see ~/AGENTS.md Disk space).

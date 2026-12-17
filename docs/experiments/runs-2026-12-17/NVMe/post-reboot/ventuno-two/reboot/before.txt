@@ -1,0 +1,1 @@
+kernel 6.8.0-1090-qcom link x4 power_cycles 9 unsafe_shutdowns 6 boot 2026-12-17 07:02:47

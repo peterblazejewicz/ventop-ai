@@ -1,0 +1,28 @@
+[   12.558875] systemd[1]: Starting modprobe@nvme_fabrics.service - Load Kernel Module nvme_fabrics...
+[   15.963762] pcieport 0000:00:00.0: AER: Multiple Correctable error message received from 0000:02:01.0
+[   15.963885] pcieport 0000:02:01.0: PCIe Bus Error: severity=Correctable, type=Physical Layer, (Receiver ID)
+[   15.963890] pcieport 0000:02:01.0:   device [12d8:b304] error status/mask=00000001/00002000
+[   15.963921] pcieport 0000:00:00.0: AER: Multiple Uncorrectable (Non-Fatal) error message received from 0000:00:00.0
+[   15.964011] pcieport 0000:00:00.0: PCIe Bus Error: severity=Uncorrectable (Non-Fatal), type=Transaction Layer, (Requester ID)
+[   15.975748] pcieport 0000:00:00.0:   device [17cb:0115] error status/mask=00100000/04400000
+[   15.991314] pcieport 0000:00:00.0: AER:   TLP Header: 30000000 02080032 00000000 00000000
+[   16.001183] ath11k_pci 0000:03:00.0: AER: can't recover (no error_detected callback)
+[   16.001210] xhci_hcd 0000:04:00.0: AER: can't recover (no error_detected callback)
+[   16.001239] pcieport 0000:00:00.0: AER: device recovery failed
+[   16.904321] EXT4-fs (nvme0n1p1): mounted filesystem 61240e81-c929-4c83-9bee-b7474e40ce18 r/w with ordered data mode. Quota mode: none.
+[    5.519170] qcom-pcie 1c10000.pci: PCIe Gen.4 x1 link up
+[    5.527316] qcom-pcie 1c00000.pci: PCIe Gen.2 x1 link up
+[    5.644805] pci 0001:01:00.0: 15.753 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x1 link at 0001:00:00.0 (capable of 63.012 Gb/s with 16.0 GT/s PCIe x4 link)
+[    5.757541] pcieport 0001:00:00.0: AER: enabled with IRQ 243
+[    5.889013] pci 0000:01:00.0: 4.000 Gb/s available PCIe bandwidth, limited by 5.0 GT/s PCIe x1 link at 0000:00:00.0 (capable of 8.000 Gb/s with 5.0 GT/s PCIe x2 link)
+[    6.052280] pci 0000:03:00.0: 4.000 Gb/s available PCIe bandwidth, limited by 5.0 GT/s PCIe x1 link at 0000:00:00.0 (capable of 7.876 Gb/s with 8.0 GT/s PCIe x1 link)
+[    6.282728] pcieport 0000:00:00.0: AER: enabled with IRQ 244
+[    7.100967] nvme 0001:01:00.0: Adding to iommu group 10
+[    7.115240] nvme nvme0: pci function 0001:01:00.0
+[    7.124974] nvme 0001:01:00.0: enabling device (0000 -> 0002)
+[    7.182426] nvme nvme0: allocated 40 MiB host memory buffer.
+[    7.212535] nvme nvme0: 8/0/0 default/read/poll queues
+[    7.220049] nvme nvme0: Ignoring bogus Namespace Identifiers
+[    7.267047]  nvme0n1: p1
+[   73.704680] warning: `ventop-ai-nvme' uses wireless extensions which will stop working for Wi-Fi 7 hardware; use nl80211
+Dec 17 18:17:54 ventuno-one kernel: warning: `ventop-ai-nvme' uses wireless extensions which will stop working for Wi-Fi 7 hardware; use nl80211

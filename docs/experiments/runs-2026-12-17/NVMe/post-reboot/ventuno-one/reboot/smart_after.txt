@@ -1,0 +1,25 @@
+Smart Log for NVME device:nvme0 namespace-id:ffffffff
+critical_warning			: 0
+temperature				: 42 °C (315 K)
+available_spare				: 100%
+available_spare_threshold		: 1%
+percentage_used				: 0%
+endurance group critical warning summary: 0
+Data Units Read				: 52119 (26.68 GB)
+Data Units Written			: 29837 (15.28 GB)
+host_read_commands			: 2506960
+host_write_commands			: 117046
+controller_busy_time			: 0
+power_cycles				: 8
+power_on_hours				: 0
+unsafe_shutdowns			: 5
+media_errors				: 0
+num_err_log_entries			: 0
+Warning Temperature Time		: 0
+Critical Composite Temperature Time	: 0
+Temperature Sensor 1           : 42 °C (315 K)
+Temperature Sensor 2           : 41 °C (314 K)
+Thermal Management T1 Trans Count	: 0
+Thermal Management T2 Trans Count	: 0
+Thermal Management T1 Total Time	: 0
+Thermal Management T2 Total Time	: 0

@@ -1,0 +1,42 @@
+host ventuno-two date 2026-12-17T18:18:01+01:00 uptime 74.21s kernel 6.8.0-1090-qcom boot 2026-12-17 18:16:47
+current_link_speed=16.0 GT/s PCIe
+current_link_width=4
+max_link_speed=16.0 GT/s PCIe
+max_link_width=4
+nvme pci 0001:01:00.0 root port 0001:00:00.0
+rootport current_link_speed=16.0 GT/s PCIe
+rootport current_link_width=4
+rootport max_link_speed=16.0 GT/s PCIe
+rootport max_link_width=4
+-- lspci nvme
+0001:01:00.0 Non-Volatile memory controller: MAXIO Technology (Hangzhou) Ltd. NVMe SSD Controller MAP1602 (DRAM-less) (rev 01) (prog-if 02 [NVM Express])
+		LnkCap:	Port #0, Speed 16GT/s, Width x4, ASPM L1, Exit Latency L1 <64us
+		LnkSta:	Speed 16GT/s, Width x4
+		LnkCtl2: Target Link Speed: 16GT/s, EnterCompliance- SpeedDis-
+		LnkSta2: Current De-emphasis Level: -6dB, EqualizationComplete+ EqualizationPhase1+
+		UESta:	DLP- SDES- TLP- FCP- CmpltTO- CmpltAbrt- UnxCmplt- RxOF- MalfTLP- ECRC- UnsupReq- ACSViol-
+		CESta:	RxErr- BadTLP- BadDLLP- Rollover- Timeout- AdvNonFatalErr-
+-- lspci root port
+0001:00:00.0 PCI bridge: Qualcomm Technologies, Inc Device 0115 (prog-if 00 [Normal decode])
+		LnkCap:	Port #0, Speed 16GT/s, Width x4, ASPM L0s L1, Exit Latency L0s <1us, L1 <64us
+		LnkSta:	Speed 16GT/s, Width x4
+		UESta:	DLP- SDES- TLP- FCP- CmpltTO- CmpltAbrt- UnxCmplt- RxOF- MalfTLP- ECRC- UnsupReq- ACSViol-
+		CESta:	RxErr- BadTLP- BadDLLP- Rollover- Timeout- AdvNonFatalErr-
+nvme0n1 queue: max_sectors_kb=128 max_hw_sectors_kb=128
+-- hwmon temps
+Composite temp1_input=51850
+Sensor 1 temp2_input=50850
+Sensor 2 temp3_input=51850
+-- kernel AER/pcie/nvme lines this boot
+15
+2
+-- ventop candidate one tick
+drive mmcblk0 emmc temp_c None pcie_link null
+drive nvme0n1 nvme temp_c 50.9 pcie_link {"speed": "16.0 GT/s", "width": 4, "max_speed": "16.0 GT/s", "max_width": 4, "degraded": false}
+pcie_link_degraded in tick: False []
+-- oneshot
+  Core: HTP0 (Hexagon v75 (HTP)) | Activity: Idle | GLINK IRQs: 0/s
+  Serial Link: /dev/ttySTM0 (115200 baud) | router.sock: ACTIVE
+  Drive: nvme0n1 (NVMe, Viper VP4000M 500GB, fw SVN27440) | Capacity: 465.8 GB | Mounts: /data 0.0 / 457.4 GB (0.0%)
+  I/O Rate: Read 0.00 MB/s (0 IOPS) | Write 0.00 MB/s (0 IOPS) | Active Util: 0.0% | Temp: 51.9°C (warn 90°C) | PCIe: 16.0 GT/s x4 of 16.0 GT/s x4
+  Health=NOMINAL: CPU 1.4% (iowait 0.5%), NPU=idle_online (VRAM 0MB, GLINK 0/s), GPU 479MHz (0% busy), RAM 12.0% (1.8/14.9GB), Disk util 0%, Power 10.5W, Peak Temp 38°C.

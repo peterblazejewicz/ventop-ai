@@ -1,0 +1,15 @@
+[   11.829948] systemd[1]: Starting modprobe@nvme_fabrics.service - Load Kernel Module nvme_fabrics...
+[   16.856955] EXT4-fs (nvme0n1p1): mounted filesystem 555ef897-2592-40c7-be8c-0e80f32e2a2b r/w with ordered data mode. Quota mode: none.
+[    5.526287] qcom-pcie 1c10000.pci: PCIe Gen.4 x4 link up
+[    5.569137] qcom-pcie 1c00000.pci: PCIe Gen.2 x1 link up
+[    5.842918] pcieport 0001:00:00.0: AER: enabled with IRQ 243
+[    5.900875] pci 0000:01:00.0: 4.000 Gb/s available PCIe bandwidth, limited by 5.0 GT/s PCIe x1 link at 0000:00:00.0 (capable of 8.000 Gb/s with 5.0 GT/s PCIe x2 link)
+[    6.068696] pci 0000:03:00.0: 4.000 Gb/s available PCIe bandwidth, limited by 5.0 GT/s PCIe x1 link at 0000:00:00.0 (capable of 7.876 Gb/s with 8.0 GT/s PCIe x1 link)
+[    6.299433] pcieport 0000:00:00.0: AER: enabled with IRQ 244
+[    7.208549] nvme 0001:01:00.0: Adding to iommu group 10
+[    7.220996] nvme nvme0: pci function 0001:01:00.0
+[    7.230480] nvme 0001:01:00.0: enabling device (0000 -> 0002)
+[    7.373571] nvme nvme0: allocated 40 MiB host memory buffer.
+[    7.521145] nvme nvme0: 8/0/0 default/read/poll queues
+[    7.523278] nvme nvme0: Ignoring bogus Namespace Identifiers
+[    7.524993]  nvme0n1: p1

@@ -1,0 +1,55 @@
+================================================================================
+  VENTOP-AI TELEMETRY SNAPSHOT - Arduino Ventuno Q (Snapdragon QCS8275)
+================================================================================
+Kernel: 6.8.0-1090-qcom | Arch: ARMv8 (A55+A78C) | Uptime: 95s
+Load Avg: 1.01, 0.50, 0.19
+
+--- CPU CLUSTERS (8 Cores) ---
+  Gold Cluster (Cores 0-1): 1017 MHz [governor: schedutil]
+  Prime Cluster (Cores 2-3): 940 MHz [governor: ondemand]
+  Silver Cluster (Cores 4-7): 844 MHz [governor: schedutil]
+  Total CPU Load: 0.0% (User: 0.0%, Sys: 0.5%, IOWait: 0.5%, Idle: 99.0%)
+
+--- THE AI BRAIN: Qualcomm Hexagon NPU (40 TOPS) ---
+  Core: HTP0 (Hexagon v75 (HTP)) | Activity: Idle | GLINK IRQs: 0/s
+  Silicon Units: 4x HW Threads | 4x HVX (1024-bit) | 1x HMX Matrix | 8 MB VTCM
+  Silicon Thermals: Core/HVX: 30°C | Matrix: 30°C | VTCM: - (Peak: 30°C)
+  Status: running | VRAM Allocated (DMA-BUF): Dynamic | Throttle Level: 0/4
+  Active FastRPC Workloads: None
+
+--- THE ACTION BRAIN: STM32H5 Real-Time Coprocessor ---
+  MCU: STM32H5F5 Arm Cortex-M33 @ 250MHz | RTOS: Zephyr RTOS (Arduino Core)
+  Serial Link: /dev/ttySTM0 (115200 baud) | router.sock: ACTIVE
+  CAN Interfaces: can0: DOWN  can1: DOWN  can2: DOWN  
+
+--- ADRENO 623 GPU ---
+  Clock: 479 MHz | Governor: simple_ondemand | Busy: N/A | VRAM: 16 MB
+
+--- HARDWARE POWER & FAN ---
+  Board Power: 9.37 W | Voltage: 11.56 V | Current: 0.81 A (ina232)
+  Fan Speed: 5292 RPM (emc2305)
+
+--- THERMALS (6 Consolidated Zones) ---
+  CPU Gold: 31°C | CPU Silver: 31°C | GPU: 31°C | NPU: 30°C | RAM: 34°C | Board: 33°C
+
+--- MEMORY & TRANSFERS ---
+  RAM Used: 1.30 / 14.93 GB (8.7%) | Available: 13.63 GB | Free: 12.59 GB
+  Page Transfers: In 0.0 KB/s | Out 0.0 KB/s | Faults: 64/s (Major: 0.0/s)
+  PSI (some avg10): CPU 0.10% | Mem 0.00% | IO 0.18%
+
+--- BUILT-IN STORAGE & I/O ---
+  Drive: mmcblk0 | Capacity: 59.3 GB | RootFS Used: 33.7 / 54.9 GB (64.1%)
+  I/O Rate: Read 0.00 MB/s (0 IOPS) | Write 0.00 MB/s (0 IOPS) | Active Util: 0.0% | Wear: 0x01 0x01
+  Other Mounts: /boot/efi 0.1 / 0.5 GB (20.8%) | /var/persist 0.0 / 0.0 GB (0.1%)
+  Drive: nvme0n1 (NVMe, Viper VP4000M 500GB, fw SVN27440) | Capacity: 465.8 GB | Mounts: /data 0.0 / 457.4 GB (0.0%)
+  I/O Rate: Read 0.00 MB/s (0 IOPS) | Write 0.00 MB/s (0 IOPS) | Active Util: 0.0% | Temp: 41.9°C (warn 90°C) | PCIe: 16.0 GT/s x1 of 16.0 GT/s x4 (DEGRADED)
+
+--- NETWORK INTERFACES (Ethernet & WLAN) ---
+  end0 (ethernet, UP): RX 0.00 MB/s (0.0 MB total) | TX 0.00 MB/s (0.0 MB total) | Speed: 1000 Mbps
+  wlp3s0 (wlan, UP): RX 0.00 MB/s (0.0 MB total) | TX 0.00 MB/s (0.0 MB total) | Quality: 57/70 | Signal: -53 dBm
+
+--- AI DIAGNOSTICS ---
+  Health=ELEVATED: CPU 0.0% (iowait 0.5%), NPU=idle_online (VRAM 0MB, GLINK 0/s), GPU 479MHz (0% busy), RAM 8.7% (1.3/14.9GB), Disk util 0%, Power 9.4W, Peak Temp 34°C.
+  Active Bottlenecks: pcie_link_degraded_nvme0n1
+  Recommendation: NVMe nvme0n1 PCIe link runs at 16.0 GT/s x1 of 16.0 GT/s x4; throughput is capped. Reseat the drive or check the slot after a clean power-off.
+================================================================================
