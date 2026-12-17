@@ -2949,6 +2949,20 @@ mod tests {
             .spawn()
             .expect("spawn sleep");
         let pid = child.id();
+        // Wait until the child has exec'd and finished loading (`comm` is "sleep" and its resident
+        // pages stop changing): before that, the two reads below can see different RSS values.
+        let statm = format!("/proc/{pid}/statm");
+        let comm = format!("/proc/{pid}/comm");
+        let mut last = String::new();
+        for _ in 0..100 {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            let now = std::fs::read_to_string(&statm).unwrap_or_default();
+            let name = std::fs::read_to_string(&comm).unwrap_or_default();
+            if name.trim() == "sleep" && !now.is_empty() && now == last {
+                break;
+            }
+            last = now;
+        }
         let pats = vec!["sleep".to_string()];
         let mut sys = System::new();
         refresh_tracked_processes(&mut sys, &pats);
