@@ -47,7 +47,14 @@ Probe facts (read-only, ventuno-one, 2026-12-17):
 4. **Agent text.** `--oneshot` lists every drive; MCP schema and `get_hardware_schema` describe
    `storage.drives[]` (and fix the stale `storage.primary_disk` entry); `--summary` disk rates sum
    all drives.
-5. **Board check.** Correctness: drives and mounts vs `df -B1`, `/sys/block/*/size`, hwmon, link
+5. **Board check.** Step 0, before any I/O test (user request 2026-12-17): read the PCIe link on
+   each board from sysfs (`current_link_speed/width`, `max_link_speed/width`) and `lspci -vv`
+   (`LnkCap`/`LnkSta`, with `sudo -n` if needed), and check that ventop-ai's `pcie_link` and the
+   `pcie_link_degraded_*` diagnosis agree with them. ventuno-one ran at x1 of x4 on 2026-12-17
+   (ventuno-two x4): its fio rates are judged against the x1 link, not against ventuno-two, so a
+   slower board is not mistaken for a ventop-ai error. If the owner reseats the drive or does a clean
+   power cycle first, step 0 is repeated and the new link is recorded (KB finding either way).
+   Correctness: drives and mounts vs `df -B1`, `/sys/block/*/size`, hwmon, link
    sysfs; rates vs `iostat -x 1` and `fio` during a 2 GiB direct-I/O write and read on `/data`
    (deleted after). Cost: pinned profile 60 s `--stream 1000`, cpu2 and cpu5, 0.6.0 vs candidate,
    2 rounds; budget about +0.15 ms per tick on cpu2 (one more `stat` read, one more `statvfs`
