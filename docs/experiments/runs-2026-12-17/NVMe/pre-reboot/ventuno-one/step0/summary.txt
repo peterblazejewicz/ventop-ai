@@ -1,0 +1,43 @@
+host ventuno-one date 2026-12-17T18:10:55+01:00 uptime 40250.67s kernel 6.8.0-1090-qcom boot 2026-12-17 07:00:04
+current_link_speed=16.0 GT/s PCIe
+current_link_width=1
+max_link_speed=16.0 GT/s PCIe
+max_link_width=4
+nvme pci 0001:01:00.0 root port 0001:00:00.0
+rootport current_link_speed=16.0 GT/s PCIe
+rootport current_link_width=1
+rootport max_link_speed=16.0 GT/s PCIe
+rootport max_link_width=4
+-- lspci nvme
+0001:01:00.0 Non-Volatile memory controller: MAXIO Technology (Hangzhou) Ltd. NVMe SSD Controller MAP1602 (DRAM-less) (rev 01) (prog-if 02 [NVM Express])
+		LnkCap:	Port #0, Speed 16GT/s, Width x4, ASPM L1, Exit Latency L1 <64us
+		LnkSta:	Speed 16GT/s, Width x1 (downgraded)
+		LnkCtl2: Target Link Speed: 16GT/s, EnterCompliance- SpeedDis-
+		LnkSta2: Current De-emphasis Level: -6dB, EqualizationComplete+ EqualizationPhase1+
+		UESta:	DLP- SDES- TLP- FCP- CmpltTO- CmpltAbrt- UnxCmplt- RxOF- MalfTLP- ECRC- UnsupReq- ACSViol-
+		CESta:	RxErr- BadTLP- BadDLLP- Rollover- Timeout- AdvNonFatalErr-
+-- lspci root port
+0001:00:00.0 PCI bridge: Qualcomm Technologies, Inc Device 0115 (prog-if 00 [Normal decode])
+		LnkCap:	Port #0, Speed 16GT/s, Width x4, ASPM L0s L1, Exit Latency L0s <1us, L1 <64us
+		LnkSta:	Speed 16GT/s, Width x1
+		UESta:	DLP- SDES- TLP- FCP- CmpltTO- CmpltAbrt- UnxCmplt- RxOF- MalfTLP- ECRC- UnsupReq- ACSViol-
+		CESta:	RxErr- BadTLP- BadDLLP- Rollover- Timeout- AdvNonFatalErr-
+-- hwmon temps
+Composite temp1_input=40850
+Sensor 1 temp2_input=40850
+Sensor 2 temp3_input=39850
+-- kernel AER/pcie/nvme lines this boot
+30
+17
+-- ventop candidate one tick
+drive mmcblk0 emmc temp_c None pcie_link null
+drive nvme0n1 nvme temp_c 41.9 pcie_link {"speed": "16.0 GT/s", "width": 1, "max_speed": "16.0 GT/s", "max_width": 4, "degraded": true}
+pcie_link_degraded in tick: True ['pcie_link_degraded_nvme0n1']
+-- oneshot
+  Core: HTP0 (Hexagon v75 (HTP)) | Activity: Idle | GLINK IRQs: 0/s
+  Serial Link: /dev/ttySTM0 (115200 baud) | router.sock: ACTIVE
+  Drive: nvme0n1 (NVMe, Viper VP4000M 500GB, fw SVN27440) | Capacity: 465.8 GB | Mounts: /data 0.0 / 457.4 GB (0.0%)
+  I/O Rate: Read 0.00 MB/s (0 IOPS) | Write 0.00 MB/s (0 IOPS) | Active Util: 0.0% | Temp: 40.9°C (warn 90°C) | PCIe: 16.0 GT/s x1 of 16.0 GT/s x4 (DEGRADED)
+  Health=ELEVATED: CPU 0.5% (iowait 0.5%), NPU=idle_online (VRAM 0MB, GLINK 0/s), GPU 479MHz (0% busy), RAM 8.8% (1.3/14.9GB), Disk util 0%, Power 9.6W, Peak Temp 33°C.
+  Active Bottlenecks: pcie_link_degraded_nvme0n1
+  Recommendation: NVMe nvme0n1 PCIe link runs at 16.0 GT/s x1 of 16.0 GT/s x4; throughput is capped. Reseat the drive or check the slot after a clean power-off.

@@ -1,0 +1,40 @@
+
+### ventuno-one (pre-reboot/ventuno-one/bench)
+a seqwrite: ventop per-tick MB/s [1532, 1546, 1532, 1544, 1524, 1520, 1511, 1517, 1511]
+b seqread: ventop per-tick MB/s [1691, 1690, 1692, 1692, 1692, 1691, 1692, 1691, 1691]
+c randread: ventop per-tick MB/s [360, 655, 545, 434, 396, 471, 529, 514, 514, 463, 495, 493, 532, 520, 524, 550, 503, 421, 438]
+
+| Job | ticks / iostat reports | ventop MB/s | kernel MB/s | iostat MB/s | fio MB/s | ventop IOPS | kernel IOPS | iostat IOPS | fio IOPS (x8 for bs=1M) | ventop util % | kernel util % | iostat %util | ventop vs kernel (MB/s, IOPS) | ventop vs iostat (MB/s, IOPS) | ventop vs fio (MB/s, IOPS) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a seqwrite | 9 / 8 | 1526 | 1526 | 1525 | 1525 | 11645 | 11646 | 11635 | 11634 | 80.8 | 80.7 | 80.4 | -0.0%, -0.0% | +0.1%, +0.1% | +0.1%, +0.1% |
+| b seqread | 9 / 8 | 1691 | 1686 | 1690 | 1686 | 12903 | 12859 | 12895 | 12862 | 79.0 | 78.8 | 79.1 | +0.3%, +0.3% | +0.1%, +0.1% | +0.3%, +0.3% |
+| c randread | 19 / 18 | 492 | 490 | 500 | 486 | 120226 | 119704 | 122066 | 118669 | 53.4 | 53.2 | 54.0 | +0.4%, +0.4% | -1.5%, -1.5% | +1.3%, +1.3% |
+
+Separation (max over the full-load ticks): nvme other direction MB/s, eMMC max(r,w) MB/s ventop / iostat, eMMC util % ventop
+  a seqwrite: nvme other dir 0.00 MB/s | eMMC ventop 0.056 MB/s, iostat 0.057 MB/s | eMMC util 0.9%
+  b seqread: nvme other dir 0.01 MB/s | eMMC ventop 0.301 MB/s, iostat 0.299 MB/s | eMMC util 1.4%
+  c randread: nvme other dir 0.00 MB/s | eMMC ventop 0.318 MB/s, iostat 0.308 MB/s | eMMC util 1.6%
+
+NVMe temp_c (ventop): first 40.9, max 46.9, last 45.9; 60 ticks, value changes at +s: 0:40.9, 11:45.9, 33:44.9, 44:46.9, 55:45.9; min gap between changes 11.0 s
+windows (s from first tick): a 5-15, b 19-30, c 34-54
+fio runtime s: a 10.0, b 10.0, c 20.0; ioengine libaio
+
+### ventuno-two (pre-reboot/ventuno-two/bench)
+a seqwrite: ventop per-tick MB/s [1861, 1851, 1863, 1865, 1863, 1863, 1854, 1808, 1842]
+b seqread: ventop per-tick MB/s [4648, 4642, 4640, 4595, 4641, 4641, 4604, 4637, 4643]
+c randread: ventop per-tick MB/s [774, 822, 709, 525, 531, 546, 597, 569, 663, 793, 828, 816, 659, 593, 517, 543, 569, 552, 554]
+
+| Job | ticks / iostat reports | ventop MB/s | kernel MB/s | iostat MB/s | fio MB/s | ventop IOPS | kernel IOPS | iostat IOPS | fio IOPS (x8 for bs=1M) | ventop util % | kernel util % | iostat %util | ventop vs kernel (MB/s, IOPS) | ventop vs iostat (MB/s, IOPS) | ventop vs fio (MB/s, IOPS) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a seqwrite | 9 / 8 | 1852 | 1852 | 1853 | 1850 | 14131 | 14134 | 14142 | 14111 | 86.3 | 86.4 | 86.7 | -0.0%, -0.0% | -0.1%, -0.1% | +0.1%, +0.1% |
+| b seqread | 9 / 8 | 4632 | 4611 | 4628 | 4604 | 35342 | 35177 | 35307 | 35127 | 80.3 | 79.9 | 79.5 | +0.5%, +0.5% | +0.1%, +0.1% | +0.6%, +0.6% |
+| c randread | 19 / 18 | 640 | 637 | 644 | 637 | 156274 | 155414 | 157311 | 155623 | 49.9 | 49.6 | 49.5 | +0.6%, +0.6% | -0.7%, -0.7% | +0.4%, +0.4% |
+
+Separation (max over the full-load ticks): nvme other direction MB/s, eMMC max(r,w) MB/s ventop / iostat, eMMC util % ventop
+  a seqwrite: nvme other dir 0.00 MB/s | eMMC ventop 0.090 MB/s, iostat 0.090 MB/s | eMMC util 1.6%
+  b seqread: nvme other dir 0.01 MB/s | eMMC ventop 0.221 MB/s, iostat 0.221 MB/s | eMMC util 1.4%
+  c randread: nvme other dir 0.01 MB/s | eMMC ventop 0.278 MB/s, iostat 0.279 MB/s | eMMC util 1.5%
+
+NVMe temp_c (ventop): first 51.9, max 56.9, last 56.9; 60 ticks, value changes at +s: 0:51.9, 11:54.9, 22:56.9, 33:55.9, 44:56.9; min gap between changes 11.0 s
+windows (s from first tick): a 5-15, b 19-30, c 34-54
+fio runtime s: a 10.0, b 10.0, c 20.0; ioengine libaio

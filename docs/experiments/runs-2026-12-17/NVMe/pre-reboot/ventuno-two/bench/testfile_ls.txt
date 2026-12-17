@@ -1,0 +1,5 @@
+total 2097156
+-rw-r--r-- 1 arduino arduino 2147483648 Dec 17 18:13 ventop-nvme-check.bin
+total 8
+drwxrwxr-x 2 arduino arduino 4096 Dec 17 18:14 .
+drwxr-xr-x 3 arduino arduino 4096 Dec 17 18:13 ..
