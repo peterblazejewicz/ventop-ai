@@ -143,6 +143,8 @@ The Arduino Ventuno Q pairs high-throughput Edge AI inference with deterministic
 - **Power Delta Above Idle**: Real-time `power_above_idle_w` calculation against the calibrated baseline.
 - **Microchip EMC2305 Fan Controller**: Discovered via `/sys/class/hwmon/*/name` (live PWM tachometer RPM).
 - **Consolidated Thermals**: Condenses 48 hardware TSENS channels into 6 key zones (`CPU Gold`, `CPU Silver`, `GPU`, `Hexagon NPU`, `LPDDR5 RAM`, `Board / PMIC`).
+- **Network**: Ethernet and WLAN interfaces with link state and speed (sysfs), RX/TX rates (`/proc/net/dev`), and WLAN signal and link quality (`/proc/net/wireless`).
+- **Memory Transfers & Pressure**: page-in/out and page-fault rates from `/proc/vmstat`, and PSI stall averages from `/proc/pressure/{cpu,memory,io}`.
 
 ### D. Storage (eMMC and the M.2 NVMe drive)
 - **Every built-in drive** from `/sys/block` (eMMC `mmcblk*`, NVMe `nvme*n*`, `sd*`, `vd*`; removable media skipped) in `storage.drives[]`: kind, model, capacity, each mounted filesystem with used / available bytes (`statvfs`), read and write MB/s, IOPS and util from `/sys/block/<dev>/stat`. The flat `storage.*` fields still describe the drive that holds `/`.
@@ -161,6 +163,24 @@ ventop-ai
 ```
 
 ![ventop-ai Terminal Dashboard Breakdown](docs/assets/ventop-ai-dashboard.png)
+
+*ventop-ai 0.7.0 on `ventuno-one` (idle, 2026-12-17): the eMMC and the M.2 NVMe at `/data` side by side in the storage panel.*
+
+### What the Panels Show
+
+- **Header**: board and SoC names, uptime, and the load average over 1, 5 and 15 minutes.
+- **CPU Subsystem (8 Cores)**: total CPU, then per cluster (Gold, Prime, Silver) the load, the current clock and the clock range with the governor, then the load of every core.
+- **Dual-Brain Telemetry (AI + Action)**:
+  - *The AI brain*: the Hexagon NPU state (`running` with `[Idle]` or the active workload), core geometry, NPU temperatures and throttling, running LLM workloads or `Idle`, whether `/dev/fastrpc-cdsp` is ready, how the NPU memory is allocated, and the Adreno 623 GPU clock, busy %, GPU memory and governor.
+  - *The action brain*: the STM32H5 serial link, the `arduino-router` socket and the three CAN buses.
+- **Memory, Transfers & Built-in Storage**:
+  - LPDDR5 RAM used and available, swap (and ZRAM when present).
+  - `Mem Xfer`: page-in and page-out rate (`/proc/vmstat`), page faults per second, and memory and I/O pressure (PSI `some avg10` from `/proc/pressure`).
+  - `eMMC Disk`: the drive that holds `/`, its usage, read and write rates and util.
+  - `NVMe Disk` (since 0.7.0): one line per extra built-in drive, here the M.2 NVMe at `/data`, with usage, drive temperature, rates and util; a red `PCIe x1/4` tag appears when the link runs narrower than the drive supports.
+- **Power, Thermals & Network (ETH / Wi-Fi)**: board power with bus voltage and current from the INA232, fan RPM, temperatures (CPU Gold and Silver, GPU, NPU, RAM, PMIC), Ethernet link state, speed and RX/TX rates (`/proc/net/dev`), and WLAN signal in dBm and link quality (`/proc/net/wireless`) with RX/TX rates.
+- **Process List**: PID, name, user, CPU %, memory %, nice, the core it last ran on with its cluster, thread count and state.
+- **Footer**: keys and the big/little core map (big 0-3 Cortex-A78C, little 4-7 Cortex-A55).
 
 ### Keyboard Controls
 
