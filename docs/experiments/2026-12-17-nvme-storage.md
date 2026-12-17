@@ -66,3 +66,4 @@ its three disk fields).
 ## Log
 - Slice 1 (`storage.drives[]`): fmt, clippy, tests 92 + 7 + 6 pass. ventuno-one: drives `mmcblk0` (emmc, `0WM20F`; `/`, `/boot/efi`, `/var/persist`) and `nvme0n1` (nvme, `Viper VP4000M 500GB`; `/data`); every mount total/used/available equal to `df -B1`.
 - Slice 2 (NVMe health + diagnostics): tests 96 + 7 + 6 pass. ventuno-one: temp 41.9 C (sysfs 41850), link 16.0 GT/s x1 of x4 -> `pcie_link_degraded_nvme0n1`, health elevated; ventuno-two: 51.9 C (sysfs 51850), x4 of x4, nominal. Firmware SVN27440, limits 89.85 / 94.85 C on both.
+- Slice 3 (TUI): tests 98 + 7 + 6 pass. tmux capture on the boards: 160 cols `NVMe Disk : /data 0.0/457.4GB (0%) 42C PCIe x1/4 | R:0.0 W:0.0MB/s (Util:0%)` (ventuno-one); 110 cols `NVMe Disk : /data 0%/457G 52C | R:0 W:0M/s` (ventuno-two). The middle grid grows by one row per extra drive (at most 2); at 132 cols the util tail is cut, same as the existing eMMC line.

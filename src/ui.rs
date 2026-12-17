@@ -13,8 +13,8 @@ use sysinfo::System;
 
 use crate::action_brain::ActionBrainSnapshot;
 use crate::hardware::{
-    AdrenoGpuMetrics, CpuCluster, HardwarePowerFan, MemoryTransferMetrics, NetworkSnapshot,
-    StorageSnapshot, VentunoThermals,
+    AdrenoGpuMetrics, CpuCluster, DriveSnapshot, HardwarePowerFan, MemoryTransferMetrics,
+    NetworkSnapshot, StorageSnapshot, VentunoThermals,
 };
 use crate::hexagon::HexagonNpuSnapshot;
 use crate::sysinfo_ext::{get_zram_info, ProcessInfo, ProcessSortMode};
@@ -56,16 +56,17 @@ pub fn render_ui(
     uptime_secs: u64,
 ) {
     let size = frame.area();
+    let extra_drive_rows = extra_drives(storage).count() as u16;
 
     // Main layout: Header, Top Grid (CPU & Dual Brain), Mid Grid (Memory/Storage & Power/Thermals/Net), Process Table
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(3),  // Header
-            Constraint::Length(12), // Top Grid (CPU + Dual Brain)
-            Constraint::Length(6),  // Mid Grid (Memory/Storage + Thermals/Power/Network)
-            Constraint::Min(8),     // Process table
-            Constraint::Length(1),  // Status / key help
+            Constraint::Length(3),                    // Header
+            Constraint::Length(12),                   // Top Grid (CPU + Dual Brain)
+            Constraint::Length(6 + extra_drive_rows), // Mid Grid (Memory/Storage + Thermals/Power/Network)
+            Constraint::Min(8),                       // Process table
+            Constraint::Length(1),                    // Status / key help
         ])
         .split(size);
 
@@ -83,6 +84,112 @@ pub fn render_ui(
     );
     render_process_table(frame, chunks[3], top_processes, ui_state);
     render_footer(frame, chunks[4]);
+}
+
+/// Drives shown on their own TUI line: every drive except the primary (root) one, at most two.
+fn extra_drives(storage: &StorageSnapshot) -> impl Iterator<Item = &DriveSnapshot> {
+    storage
+        .drives
+        .iter()
+        .filter(move |d| d.device != storage.primary_device)
+        .take(2)
+}
+
+/// One TUI line for a non-root drive: main mount and usage, NVMe temperature and a narrowed
+/// PCIe link, then read/write rates.
+fn drive_line(d: &DriveSnapshot, left_inner: usize) -> Line<'static> {
+    let label = match d.kind.as_str() {
+        "nvme" => "NVMe Disk : ",
+        "emmc" => "eMMC Disk : ",
+        "sd" => "SD Card   : ",
+        _ => "Disk      : ",
+    };
+    let gb = |b: u64| b as f64 / 1_073_741_824.0;
+    let (usage, pct) = match d.mounts.first() {
+        Some(m) => {
+            let text = if left_inner < 54 {
+                // Narrow: used share of the total only, so the rates still fit.
+                format!(
+                    "{} {:.0}%/{:.0}G ",
+                    m.mount_point,
+                    m.used_pct,
+                    gb(m.total_bytes)
+                )
+            } else {
+                let unit = if left_inner < 64 { "G" } else { "GB" };
+                format!(
+                    "{} {:.1}/{:.1}{} ({:.0}%) ",
+                    m.mount_point,
+                    gb(m.used_bytes),
+                    gb(m.total_bytes),
+                    unit,
+                    m.used_pct
+                )
+            };
+            (text, m.used_pct)
+        }
+        None => (
+            format!("{} {:.0}G not mounted ", d.device, gb(d.capacity_bytes)),
+            0.0,
+        ),
+    };
+    let mut spans = vec![
+        Span::styled(label, Style::default().fg(Color::Cyan)),
+        Span::styled(
+            usage,
+            Style::default().fg(if pct >= 90.0 {
+                Color::LightRed
+            } else {
+                Color::White
+            }),
+        ),
+    ];
+    if let Some(t) = d.temp_c {
+        let col = match d.temp_max_c {
+            Some(max) if t >= max => Color::LightRed,
+            Some(max) if t >= max - 10.0 => Color::Yellow,
+            _ => Color::White,
+        };
+        spans.push(Span::styled(
+            format!("{:.0}C ", t),
+            Style::default().fg(col),
+        ));
+    }
+    if let Some(link) = d.pcie_link.as_ref().filter(|l| l.degraded) {
+        spans.push(Span::styled(
+            if left_inner < 64 {
+                format!("x{}/{} ", link.width, link.max_width)
+            } else {
+                format!("PCIe x{}/{} ", link.width, link.max_width)
+            },
+            Style::default().fg(Color::LightRed),
+        ));
+    }
+    let mb = |b: f64| b / 1_048_576.0;
+    spans.push(Span::styled(
+        if left_inner < 54 {
+            format!(
+                "| R:{:.0} W:{:.0}M/s",
+                mb(d.read_bytes_per_sec),
+                mb(d.write_bytes_per_sec)
+            )
+        } else if left_inner < 64 {
+            format!(
+                "| R:{:.1} W:{:.1}M/s",
+                mb(d.read_bytes_per_sec),
+                mb(d.write_bytes_per_sec)
+            )
+        } else {
+            format!(
+                "| R:{:.1} W:{:.1}MB/s (Util:{:.0}%)",
+                mb(d.read_bytes_per_sec),
+                mb(d.write_bytes_per_sec),
+                d.util_pct
+            )
+        },
+        Style::default().fg(Color::DarkGray),
+    ));
+    Line::from(spans)
 }
 
 fn render_header(frame: &mut Frame, area: Rect, uptime_secs: u64) {
@@ -1221,6 +1328,8 @@ fn render_mid_grid(
         ]),
         disk_line,
     ];
+    let mut mem_lines = mem_lines;
+    mem_lines.extend(extra_drives(storage).map(|d| drive_line(d, left_inner)));
 
     let mem_block = Paragraph::new(mem_lines).block(
         Block::default()
@@ -1732,5 +1841,73 @@ mod tests {
             format_process_table_title(&state, 2),
             " Process List [Filter: llama_] "
         );
+    }
+
+    fn line_text(line: &Line) -> String {
+        line.spans.iter().map(|s| s.content.as_ref()).collect()
+    }
+
+    fn nvme(width: u8) -> DriveSnapshot {
+        use crate::hardware::{DriveMount, PcieLink};
+        DriveSnapshot {
+            device: "nvme0n1".to_string(),
+            kind: "nvme".to_string(),
+            capacity_bytes: 500_107_862_016,
+            mounts: vec![DriveMount {
+                mount_point: "/data".to_string(),
+                partition: "nvme0n1p1".to_string(),
+                fs_type: "ext4".to_string(),
+                total_bytes: 491_106_508_800,
+                used_bytes: 57_344,
+                available_bytes: 491_089_674_240,
+                used_pct: 0.0,
+            }],
+            write_bytes_per_sec: 1_572_864_000.0,
+            util_pct: 97.0,
+            temp_c: Some(41.9),
+            temp_max_c: Some(89.85),
+            pcie_link: Some(PcieLink {
+                speed: "16.0 GT/s".to_string(),
+                width,
+                max_speed: "16.0 GT/s".to_string(),
+                max_width: 4,
+                degraded: width < 4,
+            }),
+            ..DriveSnapshot::default()
+        }
+    }
+
+    #[test]
+    fn test_drive_line_nvme_widths() {
+        assert_eq!(
+            line_text(&drive_line(&nvme(4), 70)),
+            "NVMe Disk : /data 0.0/457.4GB (0%) 42C | R:0.0 W:1500.0MB/s (Util:97%)"
+        );
+        assert_eq!(
+            line_text(&drive_line(&nvme(1), 58)),
+            "NVMe Disk : /data 0.0/457.4G (0%) 42C x1/4 | R:0.0 W:1500.0M/s"
+        );
+        assert_eq!(
+            line_text(&drive_line(&nvme(1), 51)),
+            "NVMe Disk : /data 0%/457G 42C x1/4 | R:0 W:1500M/s"
+        );
+        assert!(line_text(&drive_line(&nvme(1), 51)).chars().count() <= 51);
+        let mut unmounted = nvme(4);
+        unmounted.mounts.clear();
+        assert!(line_text(&drive_line(&unmounted, 50))
+            .starts_with("NVMe Disk : nvme0n1 466G not mounted"));
+    }
+
+    #[test]
+    fn test_extra_drives_skip_primary_and_cap_at_two() {
+        let mut storage = StorageSnapshot {
+            primary_device: "mmcblk0".to_string(),
+            ..StorageSnapshot::default()
+        };
+        let mut emmc = nvme(4);
+        emmc.device = "mmcblk0".to_string();
+        storage.drives = vec![emmc, nvme(4), nvme(4), nvme(4)];
+        assert_eq!(extra_drives(&storage).count(), 2);
+        assert!(extra_drives(&storage).all(|d| d.device != "mmcblk0"));
     }
 }
