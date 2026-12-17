@@ -33,6 +33,37 @@ pub struct StorageSnapshot {
     pub read_iops: f64,
     pub write_iops: f64,
     pub util_pct: f32,
+    /// Every built-in drive (eMMC, NVMe, SATA/USB disk), root drive first by name order.
+    pub drives: Vec<DriveSnapshot>,
+}
+
+/// One mounted filesystem on a drive (from `/proc/mounts` and `statvfs`).
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+pub struct DriveMount {
+    pub mount_point: String,
+    pub partition: String, // e.g. "nvme0n1p1"
+    pub fs_type: String,
+    pub total_bytes: u64,
+    pub used_bytes: u64,
+    pub available_bytes: u64,
+    pub used_pct: f32,
+}
+
+/// One built-in block device with its mounted filesystems and I/O rates.
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct DriveSnapshot {
+    pub device: String, // e.g. "mmcblk0", "nvme0n1"
+    pub kind: String,   // "emmc", "sd", "nvme", "disk", "virtio"
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    pub capacity_bytes: u64,
+    /// Mounted filesystems, largest first (the first one is the drive's main mount).
+    pub mounts: Vec<DriveMount>,
+    pub read_bytes_per_sec: f64,
+    pub write_bytes_per_sec: f64,
+    pub read_iops: f64,
+    pub write_iops: f64,
+    pub util_pct: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -91,28 +122,46 @@ pub fn parse_block_stat_line(line: &str) -> Option<(u64, u64, u64, u64, u64, u64
     ))
 }
 
-fn query_root_statvfs() -> Option<(u64, u64, u64)> {
-    // Allow mock fixture override via /sys/block/root_statvfs_mock (`total used avail`)
-    let mock_path = resolve_sysfs_path("/sys/block/root_statvfs_mock");
-    if mock_path.exists() {
-        if let Ok(content) = fs::read_to_string(&mock_path) {
-            let parts: Vec<&str> = content.split_whitespace().collect();
-            if parts.len() >= 3 {
-                if let (Ok(tot), Ok(used), Ok(avail)) = (
-                    parts[0].parse::<u64>(),
-                    parts[1].parse::<u64>(),
-                    parts[2].parse::<u64>(),
-                ) {
-                    return Some((tot, used, avail));
+fn parse_statvfs_triple<'a>(mut parts: impl Iterator<Item = &'a str>) -> Option<(u64, u64, u64)> {
+    let tot = parts.next()?.parse::<u64>().ok()?;
+    let used = parts.next()?.parse::<u64>().ok()?;
+    let avail = parts.next()?.parse::<u64>().ok()?;
+    Some((tot, used, avail))
+}
+
+/// `statvfs` of a mount point as `(total, used, available)` bytes.
+///
+/// Fixture overrides: `/sys/block/statvfs_mock` (lines `<mount> total used avail`) for any mount,
+/// and `/sys/block/root_statvfs_mock` (`total used avail`) for `/`. Under a fixture root, mounts
+/// other than `/` without a mock line return `None` so tests never read the host's filesystems.
+fn query_statvfs(mount_point: &str) -> Option<(u64, u64, u64)> {
+    let multi_mock = resolve_sysfs_path("/sys/block/statvfs_mock");
+    if let Ok(content) = fs::read_to_string(&multi_mock) {
+        for line in content.lines() {
+            let mut parts = line.split_whitespace();
+            if parts.next() == Some(mount_point) {
+                if let Some(t) = parse_statvfs_triple(parts) {
+                    return Some(t);
                 }
             }
         }
+    }
+    if mount_point == "/" {
+        // Allow mock fixture override via /sys/block/root_statvfs_mock (`total used avail`)
+        let mock_path = resolve_sysfs_path("/sys/block/root_statvfs_mock");
+        if let Ok(content) = fs::read_to_string(&mock_path) {
+            if let Some(t) = parse_statvfs_triple(content.split_whitespace()) {
+                return Some(t);
+            }
+        }
+    } else if !crate::file_cache::is_default_sysfs_root() {
+        return None;
     }
 
     #[cfg(unix)]
     {
         use std::ffi::CString;
-        let root_c = CString::new("/").ok()?;
+        let root_c = CString::new(mount_point).ok()?;
         // SAFETY: `libc::statvfs` is a plain C struct; zero-initialization is valid before `statvfs` populates it.
         let mut vfs: libc::statvfs = unsafe { std::mem::zeroed() };
         // SAFETY: Passing a valid NUL-terminated path "/" and pointer to stack-allocated `statvfs`.
@@ -140,6 +189,117 @@ struct StaticStorageDeviceInfo {
     device_capacity_bytes: u64,
     emmc_life_time: Option<String>,
     emmc_pre_eol_info: Option<String>,
+    drives: Vec<StaticDrive>,
+}
+
+/// Fixed facts of one built-in drive, read once at start.
+struct StaticDrive {
+    device: String,
+    kind: &'static str,
+    model: Option<String>,
+    capacity_bytes: u64,
+    stat_path: String,
+}
+
+/// True for whole-disk names of built-in drives: `mmcblkN` (not boot/rpmb areas), `nvmeXnY`
+/// (not the hidden multipath `nvmeXcYnZ` paths), `sdX`, `vdX`.
+fn is_drive_name(name: &str) -> bool {
+    fn all_digits(s: &str) -> bool {
+        !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+    }
+    fn all_letters(s: &str) -> bool {
+        !s.is_empty() && s.bytes().all(|b| b.is_ascii_lowercase())
+    }
+    if let Some(rest) = name.strip_prefix("mmcblk") {
+        return all_digits(rest);
+    }
+    if let Some(rest) = name.strip_prefix("nvme") {
+        return match rest.split_once('n') {
+            Some((ctrl, ns)) => all_digits(ctrl) && all_digits(ns),
+            None => false,
+        };
+    }
+    if let Some(rest) = name.strip_prefix("sd").or_else(|| name.strip_prefix("vd")) {
+        return all_letters(rest);
+    }
+    false
+}
+
+/// True when `partition` (a `/dev/` basename) is `device` itself or one of its partitions:
+/// `mmcblk0p71` and `nvme0n1p1` use a `p` separator, `sda1` and `vdb2` do not.
+fn partition_of(partition: &str, device: &str) -> bool {
+    match partition.strip_prefix(device) {
+        Some("") => true,
+        Some(rest) => {
+            let digits = if device.ends_with(|c: char| c.is_ascii_digit()) {
+                rest.strip_prefix('p').unwrap_or("")
+            } else {
+                rest
+            };
+            !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+        }
+        None => false,
+    }
+}
+
+fn read_trimmed(path: String) -> Option<String> {
+    fs::read_to_string(resolve_sysfs_path(path))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn discover_drives(block_dir: &std::path::Path) -> Vec<StaticDrive> {
+    let mut names: Vec<String> = fs::read_dir(block_dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .filter(|n| is_drive_name(n))
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+
+    names
+        .into_iter()
+        .filter_map(|device| {
+            let dev_path = format!("/sys/block/{}", device);
+            if read_trimmed(format!("{}/removable", dev_path)).as_deref() == Some("1") {
+                return None;
+            }
+            let capacity_bytes = read_trimmed(format!("{}/size", dev_path))
+                .and_then(|s| s.parse::<u64>().ok())
+                .map(|sectors| sectors.saturating_mul(512))
+                .unwrap_or(0);
+            if capacity_bytes == 0 {
+                return None;
+            }
+            let (kind, model) = if device.starts_with("mmcblk") {
+                let kind = match read_trimmed(format!("{}/device/type", dev_path)).as_deref() {
+                    Some("SD") => "sd",
+                    _ => "emmc",
+                };
+                (kind, read_trimmed(format!("{}/device/name", dev_path)))
+            } else {
+                let kind = if device.starts_with("nvme") {
+                    "nvme"
+                } else if device.starts_with("vd") {
+                    "virtio"
+                } else {
+                    "disk"
+                };
+                (kind, read_trimmed(format!("{}/device/model", dev_path)))
+            };
+            Some(StaticDrive {
+                stat_path: format!("{}/stat", dev_path),
+                device,
+                kind,
+                model,
+                capacity_bytes,
+            })
+        })
+        .collect()
 }
 
 fn discover_static_storage_info() -> StaticStorageDeviceInfo {
@@ -201,59 +361,139 @@ fn discover_static_storage_info() -> StaticStorageDeviceInfo {
         device_capacity_bytes,
         emmc_life_time,
         emmc_pre_eol_info,
+        drives: discover_drives(&block_dir),
     }
 }
 
-/// Discover primary built-in block drive (`mmcblk0`, `nvme0n1`, `sda`) and collect capacity & I/O rates
-pub fn get_storage_snapshot() -> StorageSnapshot {
-    let owned_info;
-    let info: &StaticStorageDeviceInfo = if crate::file_cache::is_default_sysfs_root() {
-        static INFO: std::sync::OnceLock<StaticStorageDeviceInfo> = std::sync::OnceLock::new();
-        INFO.get_or_init(discover_static_storage_info)
-    } else {
-        owned_info = discover_static_storage_info();
-        &owned_info
-    };
+/// One `/dev/` block mount from `/proc/mounts`: (partition basename, mount point, fs type).
+type MountEntry = (String, String, String);
 
-    let primary_device = info.primary_device.as_str();
-    let stat_path = info.stat_path.as_str();
-    let device_capacity_bytes = info.device_capacity_bytes;
-
-    let vfs_tuple = if crate::file_cache::is_default_sysfs_root() {
-        type VfsBytesTuple = (u64, u64, u64);
-        static VFS_CACHE: Mutex<Option<(VfsBytesTuple, Instant)>> = Mutex::new(None);
-        let mut guard = VFS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((vals, ts)) = *guard {
-            if ts.elapsed().as_millis() < 2000 {
-                Some(vals)
-            } else {
-                let fresh = edgetop_core::prof::time("storage.statvfs", query_root_statvfs);
-                if let Some(f) = fresh {
-                    *guard = Some((f, Instant::now()));
-                }
-                fresh
+/// Undo the octal escapes `/proc/mounts` uses for space, tab, newline and backslash.
+fn unescape_mount_field(s: &str) -> String {
+    if !s.contains('\\') {
+        return s.to_string();
+    }
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' && i + 3 < bytes.len() {
+            if let Some(v) = s
+                .get(i + 1..i + 4)
+                .and_then(|oct| u8::from_str_radix(oct, 8).ok())
+            {
+                out.push(v);
+                i += 4;
+                continue;
             }
-        } else {
-            let fresh = query_root_statvfs();
-            if let Some(f) = fresh {
-                *guard = Some((f, Instant::now()));
-            }
-            fresh
         }
-    } else {
-        query_root_statvfs()
-    };
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
 
-    let (root_total_bytes, root_used_bytes, root_available_bytes) =
-        vfs_tuple.unwrap_or((device_capacity_bytes, 0, device_capacity_bytes));
+/// Parse `/proc/mounts` into block mounts (`/dev/...` sources), first mount per partition only
+/// (later lines for the same partition are bind mounts).
+fn parse_block_mounts(text: &str) -> Vec<MountEntry> {
+    let mut out: Vec<MountEntry> = Vec::new();
+    for line in text.lines() {
+        let mut it = line.split_whitespace();
+        let (Some(src), Some(mnt), Some(fs_type)) = (it.next(), it.next(), it.next()) else {
+            continue;
+        };
+        let Some(partition) = src.strip_prefix("/dev/") else {
+            continue;
+        };
+        if out.iter().any(|(p, _, _)| p == partition) {
+            continue;
+        }
+        out.push((
+            partition.to_string(),
+            unescape_mount_field(mnt),
+            fs_type.to_string(),
+        ));
+    }
+    out
+}
 
-    let root_used_pct = if root_total_bytes > 0 {
-        let denom = root_used_bytes.saturating_add(root_available_bytes).max(1);
-        (((root_used_bytes as f64 / denom as f64) * 100.0) * 10.0).round() as f32 / 10.0
+fn read_block_mounts() -> Vec<MountEntry> {
+    read_cached_bytes_with("/proc/mounts", |bytes| {
+        parse_block_mounts(&String::from_utf8_lossy(bytes))
+    })
+    .unwrap_or_default()
+}
+
+/// Block mounts, re-read every 5 s on the real root so a late mount (`/data` at about 18 s after
+/// boot) shows up without a restart.
+fn block_mounts() -> Vec<MountEntry> {
+    if !crate::file_cache::is_default_sysfs_root() {
+        return read_block_mounts();
+    }
+    static MOUNTS: Mutex<Option<(Vec<MountEntry>, Instant)>> = Mutex::new(None);
+    let mut guard = MOUNTS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((mounts, ts)) = guard.as_ref() {
+        if ts.elapsed().as_millis() < 5000 {
+            return mounts.clone();
+        }
+    }
+    let fresh = edgetop_core::prof::time("storage.mounts", read_block_mounts);
+    *guard = Some((fresh.clone(), Instant::now()));
+    fresh
+}
+
+/// `statvfs` of a mount point, cached 2 s per mount point on the real root.
+fn cached_statvfs(mount_point: &str) -> Option<(u64, u64, u64)> {
+    if !crate::file_cache::is_default_sysfs_root() {
+        return query_statvfs(mount_point);
+    }
+    type VfsBytesTuple = (u64, u64, u64);
+    static VFS_CACHE: Mutex<Option<HashMap<String, (VfsBytesTuple, Instant)>>> = Mutex::new(None);
+    let mut guard = VFS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = guard.get_or_insert_with(HashMap::new);
+    if let Some((vals, ts)) = cache.get(mount_point) {
+        if ts.elapsed().as_millis() < 2000 {
+            return Some(*vals);
+        }
+    }
+    let fresh = edgetop_core::prof::time("storage.statvfs", || query_statvfs(mount_point));
+    if let Some(f) = fresh {
+        cache.insert(mount_point.to_string(), (f, Instant::now()));
+    }
+    fresh
+}
+
+fn used_pct(total: u64, used: u64, avail: u64) -> f32 {
+    if total > 0 {
+        let denom = used.saturating_add(avail).max(1);
+        (((used as f64 / denom as f64) * 100.0) * 10.0).round() as f32 / 10.0
     } else {
         0.0
-    };
+    }
+}
 
+/// Counters and rates of one block device since its previous sample.
+#[derive(Default, Clone, Copy)]
+struct BlockIo {
+    reads_completed: u64,
+    writes_completed: u64,
+    read_bytes_total: u64,
+    write_bytes_total: u64,
+    io_in_flight: u64,
+    io_ticks_ms: u64,
+    read_bytes_per_sec: f64,
+    write_bytes_per_sec: f64,
+    read_iops: f64,
+    write_iops: f64,
+    util_pct: f32,
+}
+
+fn sample_block_io(
+    device: &str,
+    stat_path: &str,
+    now: Instant,
+    tracker: &mut HashMap<String, PrevBlockStat>,
+) -> BlockIo {
     let (
         reads_completed,
         writes_completed,
@@ -270,51 +510,123 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
     .flatten()
     .unwrap_or((0, 0, 0, 0, 0, 0));
 
-    let now = Instant::now();
-    let mut read_bytes_per_sec = 0.0;
-    let mut write_bytes_per_sec = 0.0;
-    let mut read_iops = 0.0;
-    let mut write_iops = 0.0;
-    let mut util_pct = 0.0f32;
+    let mut io = BlockIo {
+        reads_completed,
+        writes_completed,
+        read_bytes_total,
+        write_bytes_total,
+        io_in_flight,
+        io_ticks_ms,
+        ..BlockIo::default()
+    };
 
-    {
+    if let Some(prev) = tracker.get(device) {
+        let elapsed = now.duration_since(prev.timestamp).as_secs_f64();
+        if elapsed >= 0.02 {
+            let dr_bytes = read_bytes_total.saturating_sub(prev.read_bytes);
+            let dw_bytes = write_bytes_total.saturating_sub(prev.write_bytes);
+            let dr_ops = reads_completed.saturating_sub(prev.reads_completed);
+            let dw_ops = writes_completed.saturating_sub(prev.writes_completed);
+            let dticks_ms = io_ticks_ms.saturating_sub(prev.io_ticks_ms);
+
+            io.read_bytes_per_sec = ((dr_bytes as f64 / elapsed) * 10.0).round() / 10.0;
+            io.write_bytes_per_sec = ((dw_bytes as f64 / elapsed) * 10.0).round() / 10.0;
+            io.read_iops = ((dr_ops as f64 / elapsed) * 10.0).round() / 10.0;
+            io.write_iops = ((dw_ops as f64 / elapsed) * 10.0).round() / 10.0;
+
+            let elapsed_ms = elapsed * 1000.0;
+            let raw_util = ((dticks_ms as f64 / elapsed_ms) * 100.0).clamp(0.0, 100.0);
+            io.util_pct = ((raw_util * 10.0).round() / 10.0) as f32;
+        }
+    }
+
+    tracker.insert(
+        device.to_string(),
+        PrevBlockStat {
+            reads_completed,
+            writes_completed,
+            read_bytes: read_bytes_total,
+            write_bytes: write_bytes_total,
+            io_ticks_ms,
+            timestamp: now,
+        },
+    );
+    io
+}
+
+/// Discover primary built-in block drive (`mmcblk0`, `nvme0n1`, `sda`) and collect capacity & I/O rates,
+/// plus every built-in drive with its mounted filesystems in `drives`.
+pub fn get_storage_snapshot() -> StorageSnapshot {
+    let owned_info;
+    let info: &StaticStorageDeviceInfo = if crate::file_cache::is_default_sysfs_root() {
+        static INFO: std::sync::OnceLock<StaticStorageDeviceInfo> = std::sync::OnceLock::new();
+        INFO.get_or_init(discover_static_storage_info)
+    } else {
+        owned_info = discover_static_storage_info();
+        &owned_info
+    };
+
+    let primary_device = info.primary_device.as_str();
+    let device_capacity_bytes = info.device_capacity_bytes;
+
+    let (root_total_bytes, root_used_bytes, root_available_bytes) =
+        cached_statvfs("/").unwrap_or((device_capacity_bytes, 0, device_capacity_bytes));
+    let root_used_pct = used_pct(root_total_bytes, root_used_bytes, root_available_bytes);
+
+    let mounts = if info.drives.is_empty() {
+        Vec::new()
+    } else {
+        block_mounts()
+    };
+
+    let now = Instant::now();
+    let (primary, drives) = {
         let mut guard = PREV_STORAGE_TRACKER
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let tracker = guard.get_or_insert_with(HashMap::new);
 
-        if let Some(prev) = tracker.get(primary_device) {
-            let elapsed = now.duration_since(prev.timestamp).as_secs_f64();
-            if elapsed >= 0.02 {
-                let dr_bytes = read_bytes_total.saturating_sub(prev.read_bytes);
-                let dw_bytes = write_bytes_total.saturating_sub(prev.write_bytes);
-                let dr_ops = reads_completed.saturating_sub(prev.reads_completed);
-                let dw_ops = writes_completed.saturating_sub(prev.writes_completed);
-                let dticks_ms = io_ticks_ms.saturating_sub(prev.io_ticks_ms);
-
-                read_bytes_per_sec = ((dr_bytes as f64 / elapsed) * 10.0).round() / 10.0;
-                write_bytes_per_sec = ((dw_bytes as f64 / elapsed) * 10.0).round() / 10.0;
-                read_iops = ((dr_ops as f64 / elapsed) * 10.0).round() / 10.0;
-                write_iops = ((dw_ops as f64 / elapsed) * 10.0).round() / 10.0;
-
-                let elapsed_ms = elapsed * 1000.0;
-                let raw_util = ((dticks_ms as f64 / elapsed_ms) * 100.0).clamp(0.0, 100.0);
-                util_pct = ((raw_util * 10.0).round() / 10.0) as f32;
+        let mut primary = None;
+        let mut drives = Vec::with_capacity(info.drives.len());
+        for d in &info.drives {
+            let io = sample_block_io(&d.device, &d.stat_path, now, tracker);
+            if d.device == primary_device {
+                primary = Some(io);
             }
+            let mut drive_mounts: Vec<DriveMount> = mounts
+                .iter()
+                .filter(|(part, _, _)| partition_of(part, &d.device))
+                .map(|(part, mnt, fs_type)| {
+                    let (total, used, avail) = cached_statvfs(mnt).unwrap_or((0, 0, 0));
+                    DriveMount {
+                        mount_point: mnt.clone(),
+                        partition: part.clone(),
+                        fs_type: fs_type.clone(),
+                        total_bytes: total,
+                        used_bytes: used,
+                        available_bytes: avail,
+                        used_pct: used_pct(total, used, avail),
+                    }
+                })
+                .collect();
+            drive_mounts.sort_by_key(|m| std::cmp::Reverse(m.total_bytes));
+            drives.push(DriveSnapshot {
+                device: d.device.clone(),
+                kind: d.kind.to_string(),
+                model: d.model.clone(),
+                capacity_bytes: d.capacity_bytes,
+                mounts: drive_mounts,
+                read_bytes_per_sec: io.read_bytes_per_sec,
+                write_bytes_per_sec: io.write_bytes_per_sec,
+                read_iops: io.read_iops,
+                write_iops: io.write_iops,
+                util_pct: io.util_pct,
+            });
         }
-
-        tracker.insert(
-            primary_device.to_string(),
-            PrevBlockStat {
-                reads_completed,
-                writes_completed,
-                read_bytes: read_bytes_total,
-                write_bytes: write_bytes_total,
-                io_ticks_ms,
-                timestamp: now,
-            },
-        );
-    }
+        let primary = primary
+            .unwrap_or_else(|| sample_block_io(primary_device, &info.stat_path, now, tracker));
+        (primary, drives)
+    };
 
     StorageSnapshot {
         primary_device: primary_device.to_string(),
@@ -325,17 +637,18 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
         root_used_pct,
         emmc_life_time: info.emmc_life_time.clone(),
         emmc_pre_eol_info: info.emmc_pre_eol_info.clone(),
-        reads_completed,
-        writes_completed,
-        read_bytes_total,
-        write_bytes_total,
-        io_in_flight,
-        io_ticks_ms,
-        read_bytes_per_sec,
-        write_bytes_per_sec,
-        read_iops,
-        write_iops,
-        util_pct,
+        reads_completed: primary.reads_completed,
+        writes_completed: primary.writes_completed,
+        read_bytes_total: primary.read_bytes_total,
+        write_bytes_total: primary.write_bytes_total,
+        io_in_flight: primary.io_in_flight,
+        io_ticks_ms: primary.io_ticks_ms,
+        read_bytes_per_sec: primary.read_bytes_per_sec,
+        write_bytes_per_sec: primary.write_bytes_per_sec,
+        read_iops: primary.read_iops,
+        write_iops: primary.write_iops,
+        util_pct: primary.util_pct,
+        drives,
     }
 }
 
@@ -402,6 +715,159 @@ mod tests {
         assert!(s2.read_iops > 0.0);
         assert!(s2.write_iops > 0.0);
         assert!(s2.util_pct > 0.0);
+
+        drop(_guard);
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_is_drive_name() {
+        for ok in [
+            "mmcblk0", "mmcblk1", "nvme0n1", "nvme1n2", "sda", "sdab", "vda",
+        ] {
+            assert!(is_drive_name(ok), "{ok}");
+        }
+        for no in [
+            "mmcblk0boot0",
+            "mmcblk0rpmb",
+            "mmcblk0p71",
+            "nvme0n1p1",
+            "nvme0c0n1",
+            "nvme0",
+            "sda1",
+            "loop0",
+            "zram0",
+            "dm-0",
+        ] {
+            assert!(!is_drive_name(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn test_partition_of() {
+        assert!(partition_of("mmcblk0p71", "mmcblk0"));
+        assert!(partition_of("nvme0n1p1", "nvme0n1"));
+        assert!(partition_of("nvme0n1", "nvme0n1"));
+        assert!(partition_of("sda1", "sda"));
+        assert!(!partition_of("mmcblk0boot0", "mmcblk0"));
+        assert!(!partition_of("nvme0n10p1", "nvme0n1"));
+        assert!(!partition_of("sdab1", "sda"));
+        assert!(!partition_of("mmcblk01", "mmcblk0"));
+    }
+
+    #[test]
+    fn test_parse_block_mounts_ventuno_lines() {
+        let text = "/dev/mmcblk0p71 / ext4 rw,relatime,discard 0 0\n\
+                    proc /proc proc rw 0 0\n\
+                    /dev/loop0 /snap/bare/5 squashfs ro 0 0\n\
+                    /dev/mmcblk0p69 /boot/efi vfat rw 0 0\n\
+                    /dev/nvme0n1p1 /data ext4 rw,noatime 0 0\n\
+                    /dev/nvme0n1p1 /srv/bind ext4 rw,noatime 0 0\n\
+                    /dev/sda1 /media/usb\\040stick vfat rw 0 0\n";
+        let m = parse_block_mounts(text);
+        let pairs: Vec<(&str, &str)> = m
+            .iter()
+            .map(|(p, mnt, _)| (p.as_str(), mnt.as_str()))
+            .collect();
+        assert_eq!(
+            pairs,
+            vec![
+                ("mmcblk0p71", "/"),
+                ("loop0", "/snap/bare/5"),
+                ("mmcblk0p69", "/boot/efi"),
+                ("nvme0n1p1", "/data"),
+                ("sda1", "/media/usb stick"),
+            ]
+        );
+        assert_eq!(m[3].2, "ext4");
+    }
+
+    #[test]
+    fn test_storage_snapshot_emmc_and_nvme_drives() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("ventop_storage_drives_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        let block = temp_dir.join("sys/block");
+        for (dev, sectors, stat) in [
+            ("mmcblk0", "124321792", "1000 0 2000 0 500 0 4000 0 0 100 0"),
+            ("nvme0n1", "976773168", "600 0 20000 0 20 0 600 0 0 200 0"),
+            ("mmcblk0boot0", "8192", "0 0 0 0 0 0 0 0 0 0 0"),
+            ("loop0", "1000", "0 0 0 0 0 0 0 0 0 0 0"),
+        ] {
+            std::fs::create_dir_all(block.join(dev).join("device")).unwrap();
+            std::fs::write(block.join(dev).join("size"), format!("{sectors}\n")).unwrap();
+            std::fs::write(block.join(dev).join("stat"), format!("{stat}\n")).unwrap();
+            std::fs::write(block.join(dev).join("removable"), "0\n").unwrap();
+        }
+        std::fs::write(block.join("mmcblk0/device/type"), "MMC\n").unwrap();
+        std::fs::write(block.join("mmcblk0/device/name"), "0WM20F\n").unwrap();
+        std::fs::write(
+            block.join("nvme0n1/device/model"),
+            "Viper VP4000M 500GB                     \n",
+        )
+        .unwrap();
+        std::fs::write(
+            block.join("statvfs_mock"),
+            "/ 58945257472 36200000000 19700000000\n\
+             /boot/efi 535805952 6000000 529805952\n\
+             /data 491012399104 57344 466000000000\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(temp_dir.join("proc")).unwrap();
+        std::fs::write(
+            temp_dir.join("proc/mounts"),
+            "/dev/mmcblk0p71 / ext4 rw 0 0\n\
+             /dev/mmcblk0p69 /boot/efi vfat rw 0 0\n\
+             /dev/nvme0n1p1 /data ext4 rw,noatime 0 0\n",
+        )
+        .unwrap();
+
+        let _guard = EnvGuard::set_root(&temp_dir);
+        reset_storage_tracker();
+
+        let s1 = get_storage_snapshot();
+        assert_eq!(s1.primary_device, "mmcblk0");
+        assert!(
+            (s1.root_used_pct - 64.8).abs() < 0.1,
+            "{}",
+            s1.root_used_pct
+        );
+        let names: Vec<&str> = s1.drives.iter().map(|d| d.device.as_str()).collect();
+        assert_eq!(names, vec!["mmcblk0", "nvme0n1"]);
+
+        let emmc = &s1.drives[0];
+        assert_eq!(emmc.kind, "emmc");
+        assert_eq!(emmc.model.as_deref(), Some("0WM20F"));
+        assert_eq!(emmc.capacity_bytes, 124_321_792 * 512);
+        let emmc_mounts: Vec<&str> = emmc.mounts.iter().map(|m| m.mount_point.as_str()).collect();
+        assert_eq!(emmc_mounts, vec!["/", "/boot/efi"]);
+
+        let nvme = &s1.drives[1];
+        assert_eq!(nvme.kind, "nvme");
+        assert_eq!(nvme.model.as_deref(), Some("Viper VP4000M 500GB"));
+        assert_eq!(nvme.capacity_bytes, 976_773_168 * 512);
+        assert_eq!(nvme.mounts.len(), 1);
+        assert_eq!(nvme.mounts[0].mount_point, "/data");
+        assert_eq!(nvme.mounts[0].partition, "nvme0n1p1");
+        assert_eq!(nvme.mounts[0].total_bytes, 491_012_399_104);
+        assert!(nvme.mounts[0].used_pct < 0.1);
+        assert_eq!(nvme.read_bytes_per_sec, 0.0);
+
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::fs::write(
+            block.join("nvme0n1/stat"),
+            "700 0 40000 0 30 0 2600 0 0 230 0\n",
+        )
+        .unwrap();
+        let s2 = get_storage_snapshot();
+        let nvme = &s2.drives[1];
+        assert!(nvme.read_bytes_per_sec > 0.0);
+        assert!(nvme.write_bytes_per_sec > 0.0);
+        assert!(nvme.read_iops > 0.0);
+        assert!(nvme.util_pct > 0.0);
+        // The eMMC counters did not move, and the flat fields follow the eMMC.
+        assert_eq!(s2.drives[0].read_bytes_per_sec, 0.0);
+        assert_eq!(s2.read_bytes_per_sec, 0.0);
 
         drop(_guard);
         let _ = std::fs::remove_dir_all(&temp_dir);

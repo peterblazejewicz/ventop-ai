@@ -57,3 +57,4 @@ edgetop-core: no change needed for slices 1-5 (storage lives in ventop-ai; `Summ
 its three disk fields).
 
 ## Log
+- Slice 1 (`storage.drives[]`): fmt, clippy, tests 92 + 7 + 6 pass. ventuno-one: drives `mmcblk0` (emmc, `0WM20F`; `/`, `/boot/efi`, `/var/persist`) and `nvme0n1` (nvme, `Viper VP4000M 500GB`; `/data`); every mount total/used/available equal to `df -B1`.
