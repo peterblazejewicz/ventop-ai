@@ -2,6 +2,27 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **NVMe data drive** (the Ventuno Q M.2 slot, `/data`): `storage.drives[]` lists every built-in
+  drive (eMMC and NVMe) with its mounted filesystems and usage, read/write rates, IOPS and util;
+  NVMe drives add model, firmware, the Composite temperature with the drive's own warning and
+  critical limits (read every 10 s: each read is an admin command of about 8 ms), and the PCIe
+  link against its maximum. The flat `storage.*` fields still describe the root drive.
+- TUI: one line per extra drive in the Memory & Storage panel (mount, used/total, temperature,
+  a red `PCIe x1/4` tag on a narrowed link, rates). `--oneshot` lists every drive and the other
+  eMMC mounts (`/boot/efi`, `/var/persist`); MCP `get_ai_diagnostics` headline metrics carry a
+  compact `drives` list; `--summary` disk rates are totals over all drives.
+- Diagnostics: usage of every mount besides `/` (85 % / 95 %), I/O saturation of extra drives,
+  NVMe temperature near or at its limits, and `pcie_link_degraded_<device>`.
+
+### Fixed
+
+- MCP schema: `storage.primary_disk` named a field that does not exist; it now documents
+  `storage.primary_device` and `storage.drives[]`.
+
 ## [0.6.0] - 2026-12-16
 
 Built on edgetop-core 0.3.1. Measured on two Ventuno Q boards (kernel 6.8.0-1090-qcom) in the

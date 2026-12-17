@@ -371,6 +371,75 @@ pub fn format_oneshot(s: &VentopSnapshot) -> String {
         s.storage.util_pct,
         s.storage.emmc_life_time.as_deref().unwrap_or("N/A")
     );
+    let gb = |b: u64| b as f64 / 1_073_741_824.0;
+    for d in &s.storage.drives {
+        let other_mounts: Vec<String> = d
+            .mounts
+            .iter()
+            .filter(|m| m.mount_point != "/")
+            .map(|m| {
+                format!(
+                    "{} {:.1} / {:.1} GB ({:.1}%)",
+                    m.mount_point,
+                    gb(m.used_bytes),
+                    gb(m.total_bytes),
+                    m.used_pct
+                )
+            })
+            .collect();
+        if d.device == s.storage.primary_device {
+            if !other_mounts.is_empty() {
+                let _ = writeln!(out, "  Other Mounts: {}", other_mounts.join(" | "));
+            }
+            continue;
+        }
+        let kind = match d.kind.as_str() {
+            "nvme" => "NVMe".to_string(),
+            "emmc" => "eMMC".to_string(),
+            "sd" => "SD".to_string(),
+            other => other.to_string(),
+        };
+        let mut facts = vec![kind];
+        facts.extend(d.model.clone());
+        facts.extend(d.firmware.as_ref().map(|f| format!("fw {}", f)));
+        let _ = writeln!(
+            out,
+            "  Drive: {} ({}) | Capacity: {:.1} GB | {}",
+            d.device,
+            facts.join(", "),
+            gb(d.capacity_bytes),
+            if other_mounts.is_empty() {
+                "not mounted".to_string()
+            } else {
+                format!("Mounts: {}", other_mounts.join(" | "))
+            }
+        );
+        let mut io = format!(
+            "  I/O Rate: Read {:.2} MB/s ({:.0} IOPS) | Write {:.2} MB/s ({:.0} IOPS) | Active Util: {:.1}%",
+            d.read_bytes_per_sec / 1_048_576.0,
+            d.read_iops,
+            d.write_bytes_per_sec / 1_048_576.0,
+            d.write_iops,
+            d.util_pct
+        );
+        if let Some(t) = d.temp_c {
+            io.push_str(&format!(" | Temp: {:.1}°C", t));
+            if let Some(max) = d.temp_max_c {
+                io.push_str(&format!(" (warn {:.0}°C)", max));
+            }
+        }
+        if let Some(link) = &d.pcie_link {
+            io.push_str(&format!(
+                " | PCIe: {} x{} of {} x{}{}",
+                link.speed,
+                link.width,
+                link.max_speed,
+                link.max_width,
+                if link.degraded { " (DEGRADED)" } else { "" }
+            ));
+        }
+        let _ = writeln!(out, "{}", io);
+    }
     let _ = writeln!(out);
     let _ = writeln!(out, "--- NETWORK INTERFACES (Ethernet & WLAN) ---");
     for iface in &s.network.interfaces {

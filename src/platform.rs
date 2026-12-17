@@ -169,6 +169,23 @@ impl EdgePlatform for VentunoPlatform {
         let accelerator_active =
             !npu.activity_status.starts_with("Idle") && !npu.activity_status.starts_with("Offline");
 
+        // Disk totals over every built-in drive (eMMC + NVMe); util is the busiest drive.
+        let (disk_read, disk_write, disk_util) = if s.storage.drives.is_empty() {
+            (
+                s.storage.read_bytes_per_sec,
+                s.storage.write_bytes_per_sec,
+                s.storage.util_pct,
+            )
+        } else {
+            s.storage.drives.iter().fold((0.0, 0.0, 0.0f32), |acc, d| {
+                (
+                    acc.0 + d.read_bytes_per_sec,
+                    acc.1 + d.write_bytes_per_sec,
+                    acc.2.max(d.util_pct),
+                )
+            })
+        };
+
         SummarySample {
             interval_secs: s.interval_ms.unwrap_or(200.0) / 1000.0,
             power_w: s.power_fan.board_power_watts,
@@ -178,9 +195,9 @@ impl EdgePlatform for VentunoPlatform {
             cpu_little_pct: s.cpu.little_cluster_load_pct,
             gpu_duty_pct: s.gpu.duty_cycle_pct,
             ram_available_gb: s.memory.available_bytes as f64 / 1_073_741_824.0,
-            disk_read_mb_s: s.storage.read_bytes_per_sec / 1_048_576.0,
-            disk_write_mb_s: s.storage.write_bytes_per_sec / 1_048_576.0,
-            disk_util_pct: s.storage.util_pct,
+            disk_read_mb_s: disk_read / 1_048_576.0,
+            disk_write_mb_s: disk_write / 1_048_576.0,
+            disk_util_pct: disk_util,
             net_rx_mb_s: net_rx / 1_048_576.0,
             net_tx_mb_s: net_tx / 1_048_576.0,
             temps,
@@ -249,7 +266,19 @@ impl EdgePlatform for VentunoPlatform {
                 "disk_util_pct": s.storage.util_pct,
                 "disk_used_pct": s.storage.root_used_pct,
                 "board_power_watts": s.power_fan.board_power_watts,
-                "fan_rpm": s.power_fan.fan_rpm
+                "fan_rpm": s.power_fan.fan_rpm,
+                "drives": s.storage.drives.iter().map(|d| {
+                    let main = d.mounts.first();
+                    serde_json::json!({
+                        "device": d.device,
+                        "kind": d.kind,
+                        "mount": main.map(|m| m.mount_point.as_str()),
+                        "used_pct": main.map(|m| m.used_pct),
+                        "util_pct": d.util_pct,
+                        "temp_c": d.temp_c,
+                        "pcie_link_degraded": d.pcie_link.as_ref().map(|l| l.degraded),
+                    })
+                }).collect::<Vec<_>>()
             }
         })
     }

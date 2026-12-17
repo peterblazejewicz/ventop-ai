@@ -23,7 +23,7 @@ pub fn get_schema_json() -> &'static str {
     "action_brain": { "type": "object", "description": "STM32H5 MCU coprocessor telemetry, UART, and CAN-FD links" },
     "thermals": { "type": "object", "description": "Consolidated 6 thermal zones" },
     "power_fan": { "type": "object", "description": "TI INA232 hardware power and EMC2305 fan metrics" },
-    "storage": { "type": "object", "description": "Built-in eMMC/NVMe storage capacity, rootfs usage, IOPS, throughput, and wear life_time" },
+    "storage": { "type": "object", "description": "Root drive (flat fields: capacity, rootfs usage, IOPS, throughput, eMMC wear life_time) and drives[]: every built-in drive (eMMC, NVMe) with mounted filesystems and usage, I/O rates, NVMe temperature with its limits, and PCIe link" },
     "network": { "type": "object", "description": "Ethernet (end0) and WLAN (wlp3s0) link state, Wi-Fi RSSI/quality, and live RX/TX transfer rates" },
     "ai_diagnostics": { "type": "object", "description": "AI-focused diagnostic abstraction layer: health status, active bottlenecks, NPU state, thermal headroom, and tuning recommendations" },
     "stats": { "type": "object", "description": "System uptime and load averages" },
@@ -314,9 +314,14 @@ pub const SCHEMA_FIELDS: &[SchemaField] = &[
         description: "EMC2305 PWM cooling fan speed in RPM",
     },
     SchemaField {
-        field: "storage.primary_disk",
-        field_type: "object?",
-        description: "Built-in eMMC (mmcblk0) capacity, rootfs usage, read/write MB/s, IOPS, util%, wear",
+        field: "storage.primary_device",
+        field_type: "string",
+        description: "Root drive (eMMC mmcblk0); the flat storage.* fields give its capacity, / usage (root_*), read/write bytes/s, IOPS, util%, eMMC wear",
+    },
+    SchemaField {
+        field: "storage.drives[]",
+        field_type: "array",
+        description: "Every built-in drive (eMMC mmcblk0, NVMe nvme0n1 at /data): kind, model, capacity, mounts[] (mount_point, used/total bytes, used_pct), read/write bytes/s, IOPS, util%; NVMe adds firmware, temp_c with temp_max_c/temp_crit_c (refreshed every 10 s) and pcie_link (speed, width, max, degraded)",
     },
     SchemaField {
         field: "network.interfaces[]",
@@ -346,10 +351,11 @@ mod tests {
 
     #[test]
     fn test_schema_completeness_dictionary() {
-        assert_eq!(SCHEMA_FIELDS.len(), 57);
+        assert_eq!(SCHEMA_FIELDS.len(), 58);
         for top in [
             "cpu.total_load_pct",
             "hexagon_npu.active_processes[]",
+            "storage.drives[]",
             "events[]",
         ] {
             assert!(SCHEMA_FIELDS.iter().any(|f| f.field == top), "{top}");
