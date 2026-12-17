@@ -329,33 +329,62 @@ fn read_pcie_link(pci_dir: &str) -> Option<PcieLink> {
     })
 }
 
-/// NVMe facts that cost a device command or can change at runtime: Composite temperature and
-/// PCIe link. Re-read every 10 s per drive on the real root (user decision 2026-12-17).
-fn nvme_slow_facts(d: &StaticDrive) -> (Option<f32>, Option<PcieLink>) {
-    let read = || {
-        let temp_c = d
-            .temp_path
-            .as_ref()
-            .and_then(|p| read_trimmed(p.clone()))
-            .and_then(|v| v.parse::<f32>().ok())
-            .map(|m| (m / 100.0).round() / 10.0);
-        let link = d.pci_dir.as_deref().and_then(read_pcie_link);
-        (temp_c, link)
-    };
-    if !crate::file_cache::is_default_sysfs_root() {
-        return read();
-    }
-    type SlowFacts = (Option<f32>, Option<PcieLink>);
-    static SLOW: Mutex<Option<HashMap<String, (SlowFacts, Instant)>>> = Mutex::new(None);
-    let mut guard = SLOW.lock().unwrap_or_else(|e| e.into_inner());
-    let cache = guard.get_or_insert_with(HashMap::new);
-    if let Some((facts, ts)) = cache.get(&d.device) {
-        if ts.elapsed().as_millis() < 10_000 {
-            return facts.clone();
+type SlowFacts = (Option<f32>, Option<PcieLink>);
+
+/// Read an NVMe drive's Composite temperature and PCIe link now. The temperature read is an
+/// admin command to the drive that takes 8-12 ms of wall time on the Ventuno Q.
+fn read_nvme_facts(d: &StaticDrive) -> SlowFacts {
+    let temp_c = d
+        .temp_path
+        .as_ref()
+        .and_then(|p| read_trimmed(p.clone()))
+        .and_then(|v| v.parse::<f32>().ok())
+        .map(|m| (m / 100.0).round() / 10.0);
+    let link = d.pci_dir.as_deref().and_then(read_pcie_link);
+    (temp_c, link)
+}
+
+/// Latest NVMe facts per device, written by the `ventop-nvme` thread every 10 s.
+static NVME_FACTS: Mutex<Option<HashMap<String, SlowFacts>>> = Mutex::new(None);
+const NVME_REFRESH: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Start the thread that refreshes NVMe temperature and link every 10 s (user decision
+/// 2026-12-17), so the 8-12 ms temperature read never stalls a tick.
+fn start_nvme_refresher(drives: &'static [StaticDrive]) {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        if !drives.iter().any(|d| d.kind == "nvme") {
+            return;
         }
+        let _ = std::thread::Builder::new()
+            .name("ventop-nvme".to_string())
+            .spawn(move || loop {
+                std::thread::sleep(NVME_REFRESH);
+                for d in drives.iter().filter(|d| d.kind == "nvme") {
+                    let facts = read_nvme_facts(d);
+                    NVME_FACTS
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get_or_insert_with(HashMap::new)
+                        .insert(d.device.clone(), facts);
+                }
+            });
+    });
+}
+
+/// NVMe temperature and link: the refresher's latest value; read in place only on the first tick
+/// (so `--oneshot` has one) and under a fixture root.
+fn nvme_slow_facts(d: &StaticDrive) -> SlowFacts {
+    if !crate::file_cache::is_default_sysfs_root() {
+        return read_nvme_facts(d);
     }
-    let fresh = edgetop_core::prof::time("storage.nvme_slow", read);
-    cache.insert(d.device.clone(), (fresh.clone(), Instant::now()));
+    let mut guard = NVME_FACTS.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = guard.get_or_insert_with(HashMap::new);
+    if let Some(facts) = cache.get(&d.device) {
+        return facts.clone();
+    }
+    let fresh = edgetop_core::prof::time("storage.nvme_first", || read_nvme_facts(d));
+    cache.insert(d.device.clone(), fresh.clone());
     fresh
 }
 
@@ -558,7 +587,7 @@ fn read_block_mounts() -> Vec<MountEntry> {
     .unwrap_or_default()
 }
 
-/// Block mounts, re-read every 5 s on the real root so a late mount (`/data` at about 18 s after
+/// Block mounts, re-read every 15 s on the real root so a late mount (`/data` at about 18 s after
 /// boot) shows up without a restart.
 fn block_mounts() -> Vec<MountEntry> {
     if !crate::file_cache::is_default_sysfs_root() {
@@ -567,7 +596,7 @@ fn block_mounts() -> Vec<MountEntry> {
     static MOUNTS: Mutex<Option<(Vec<MountEntry>, Instant)>> = Mutex::new(None);
     let mut guard = MOUNTS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((mounts, ts)) = guard.as_ref() {
-        if ts.elapsed().as_millis() < 5000 {
+        if ts.elapsed().as_millis() < 15_000 {
             return mounts.clone();
         }
     }
@@ -576,7 +605,8 @@ fn block_mounts() -> Vec<MountEntry> {
     fresh
 }
 
-/// `statvfs` of a mount point, cached 2 s per mount point on the real root.
+/// `statvfs` of a mount point, cached per mount point on the real root: 2 s for `/` (as before),
+/// 5 s for the other mounts (`/data`, `/boot/efi`, `/var/persist`) to keep the tick cost down.
 fn cached_statvfs(mount_point: &str) -> Option<(u64, u64, u64)> {
     if !crate::file_cache::is_default_sysfs_root() {
         return query_statvfs(mount_point);
@@ -586,7 +616,8 @@ fn cached_statvfs(mount_point: &str) -> Option<(u64, u64, u64)> {
     let mut guard = VFS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let cache = guard.get_or_insert_with(HashMap::new);
     if let Some((vals, ts)) = cache.get(mount_point) {
-        if ts.elapsed().as_millis() < 2000 {
+        let ttl_ms = if mount_point == "/" { 2000 } else { 5000 };
+        if ts.elapsed().as_millis() < ttl_ms {
             return Some(*vals);
         }
     }
@@ -694,7 +725,9 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
     let owned_info;
     let info: &StaticStorageDeviceInfo = if crate::file_cache::is_default_sysfs_root() {
         static INFO: std::sync::OnceLock<StaticStorageDeviceInfo> = std::sync::OnceLock::new();
-        INFO.get_or_init(discover_static_storage_info)
+        let info = INFO.get_or_init(discover_static_storage_info);
+        start_nvme_refresher(&info.drives);
+        info
     } else {
         owned_info = discover_static_storage_info();
         &owned_info

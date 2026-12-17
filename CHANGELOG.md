@@ -9,8 +9,10 @@ All notable changes to `ventop-ai` are documented in this file.
 - **NVMe data drive** (the Ventuno Q M.2 slot, `/data`): `storage.drives[]` lists every built-in
   drive (eMMC and NVMe) with its mounted filesystems and usage, read/write rates, IOPS and util;
   NVMe drives add model, firmware, the Composite temperature with the drive's own warning and
-  critical limits (read every 10 s: each read is an admin command of about 8 ms), and the PCIe
-  link against its maximum. The flat `storage.*` fields still describe the root drive.
+  critical limits, and the PCIe link against its maximum. Temperature and link are read every
+  10 s on a background thread (`ventop-nvme`), because each temperature read is an admin command
+  of 8-12 ms that would otherwise stall a tick. Mounts are re-read every 15 s and filesystems other
+  than `/` are sized every 5 s. The flat `storage.*` fields still describe the root drive.
 - TUI: one line per extra drive in the Memory & Storage panel (mount, used/total, temperature,
   a red `PCIe x1/4` tag on a narrowed link, rates). `--oneshot` lists every drive and the other
   eMMC mounts (`/boot/efi`, `/var/persist`); MCP `get_ai_diagnostics` headline metrics carry a
