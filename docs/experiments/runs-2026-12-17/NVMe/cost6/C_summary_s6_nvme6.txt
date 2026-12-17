@@ -1,0 +1,51 @@
+Stream 1000, pinned, hook on. us CPU; amort = per tick over the measured windows.
+
+== cpu2
+r1 s6       ticks 59 | storage.statvfs n 21 occ 24 amort 9 | storage.mounts n 0 occ 0 amort 0 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 59 occ 682 amort 682 | gpu.rescan n 20 occ 1677 amort 568 | proc_sweep n 3 occ 13418 amort 682
+            parents amort: thermals 707, npu 398, gpu 1232, action_brain 133, storage 34, network 211, power_fan 860 | proc CPU/tick mean 4570 median 3957 | without proc_sweep mean 3887 | thermals age at emit max 14 ms p50 1 | read gaps max 1031 min 957 ms
+r1 nvme6    ticks 59 | storage.statvfs n 49 occ 29 amort 24 | storage.mounts n 3 occ 245 amort 12 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 59 occ 698 amort 698 | gpu.rescan n 21 occ 1871 amort 666 | proc_sweep n 3 occ 12904 amort 656
+            parents amort: thermals 724, npu 630, gpu 1094, action_brain 126, storage 116, network 204, power_fan 910 | proc CPU/tick mean 4894 median 4112 | without proc_sweep mean 4237 | thermals age at emit max 14 ms p50 1 | read gaps max 1033 min 938 ms
+   delta r1 cpu2 (cand - base, amort us/tick): storage.statvfs +15, storage.mounts +12, storage.nvme_first +0, storage.nvme_slow +0, thermals.read +16, gpu.rescan +98, proc_sweep -26, thermals +17, npu +232, gpu -138, action_brain -7, storage +82, network -8, power_fan +50
+   delta r1 cpu2: proc CPU mean +324 median +155 | without proc_sweep mean +350
+r2 s6       ticks 59 | storage.statvfs n 22 occ 28 amort 10 | storage.mounts n 0 occ 0 amort 0 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 59 occ 704 amort 704 | gpu.rescan n 21 occ 1732 amort 617 | proc_sweep n 3 occ 12485 amort 635
+            parents amort: thermals 730, npu 626, gpu 1017, action_brain 122, storage 36, network 211, power_fan 932 | proc CPU/tick mean 4758 median 4062 | without proc_sweep mean 4124 | thermals age at emit max 14 ms p50 1 | read gaps max 1038 min 958 ms
+r2 nvme6    ticks 59 | storage.statvfs n 51 occ 28 amort 24 | storage.mounts n 3 occ 313 amort 16 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 59 occ 755 amort 755 | gpu.rescan n 21 occ 1810 amort 644 | proc_sweep n 3 occ 13057 amort 664
+            parents amort: thermals 784, npu 632, gpu 1071, action_brain 139, storage 121, network 215, power_fan 933 | proc CPU/tick mean 4987 median 4161 | without proc_sweep mean 4323 | thermals age at emit max 14 ms p50 1 | read gaps max 1039 min 949 ms
+   delta r2 cpu2 (cand - base, amort us/tick): storage.statvfs +13, storage.mounts +16, storage.nvme_first +0, storage.nvme_slow +0, thermals.read +50, gpu.rescan +27, proc_sweep +29, thermals +53, npu +6, gpu +54, action_brain +17, storage +84, network +4, power_fan +0
+   delta r2 cpu2: proc CPU mean +228 median +99 | without proc_sweep mean +199
+-- cpu2 all rounds
+s6       ticks 118 | storage.statvfs n 43 occ 26 amort 9 | storage.mounts n 0 occ 0 amort 0 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 118 occ 693 amort 693 | gpu.rescan n 41 occ 1705 amort 593 | proc_sweep n 6 occ 12952 amort 659
+         storage wall ms p50 0.03 p90 0.06 max 0.12 | ticks with storage >= 5 ms: 0
+         tick wall ms p50 12.80 p90 35.25 p99 42.31 max 49.22 | ticks >= 5 ms: 118
+         proc CPU/tick mean 4664 median 3969 | without proc_sweep mean 4005 | thermals age max 14 ms p50 1 p90 1
+nvme6    ticks 118 | storage.statvfs n 100 occ 28 amort 24 | storage.mounts n 6 occ 279 amort 14 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 118 occ 726 amort 726 | gpu.rescan n 42 occ 1841 amort 655 | proc_sweep n 6 occ 12981 amort 660
+         storage wall ms p50 0.10 p90 0.16 max 0.45 | ticks with storage >= 5 ms: 0
+         tick wall ms p50 13.11 p90 33.90 p99 42.42 max 50.23 | ticks >= 5 ms: 118
+         proc CPU/tick mean 4940 median 4147 | without proc_sweep mean 4280 | thermals age max 14 ms p50 1 p90 1
+delta all rounds (amort us/tick): storage.statvfs +14, storage.mounts +14, storage.nvme_first +0, storage.nvme_slow +0, thermals.read +33, gpu.rescan +63, proc_sweep +1, thermals +35, npu +119, gpu -42, action_brain +5, storage +83, network -2
+delta all rounds: proc CPU mean +276 median +178 | without proc_sweep mean +275
+
+== cpu5
+r1 s6       ticks 59 | storage.statvfs n 20 occ 60 amort 20 | storage.mounts n 0 occ 0 amort 0 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 59 occ 1512 amort 1512 | gpu.rescan n 20 occ 5658 amort 1918 | proc_sweep n 3 occ 66839 amort 3399
+            parents amort: thermals 1594, npu 3862, gpu 2555, action_brain 362, storage 95, network 610, power_fan 1573 | proc CPU/tick mean 13512 median 9466 | without proc_sweep mean 10113 | thermals age at emit max 70 ms p50 2 | read gaps max 1103 min 888 ms
+r1 nvme6    ticks 59 | storage.statvfs n 52 occ 86 amort 76 | storage.mounts n 3 occ 890 amort 45 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 59 occ 1558 amort 1558 | gpu.rescan n 21 occ 6306 amort 2245 | proc_sweep n 3 occ 68592 amort 3488
+            parents amort: thermals 1642, npu 2983, gpu 4068, action_brain 354, storage 399, network 647, power_fan 1561 | proc CPU/tick mean 14723 median 11577 | without proc_sweep mean 11235 | thermals age at emit max 71 ms p50 2 | read gaps max 1095 min 896 ms
+   delta r1 cpu5 (cand - base, amort us/tick): storage.statvfs +56, storage.mounts +45, storage.nvme_first +0, storage.nvme_slow +0, thermals.read +46, gpu.rescan +327, proc_sweep +89, thermals +48, npu -878, gpu +1513, action_brain -8, storage +304, network +38, power_fan -13
+   delta r1 cpu5: proc CPU mean +1211 median +2111 | without proc_sweep mean +1122
+r2 s6       ticks 59 | storage.statvfs n 20 occ 68 amort 23 | storage.mounts n 0 occ 0 amort 0 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 59 occ 1492 amort 1492 | gpu.rescan n 20 occ 6055 amort 2052 | proc_sweep n 3 occ 67712 amort 3443
+            parents amort: thermals 1574, npu 2862, gpu 3861, action_brain 371, storage 101, network 633, power_fan 1505 | proc CPU/tick mean 13772 median 10565 | without proc_sweep mean 10329 | thermals age at emit max 70 ms p50 2 | read gaps max 1091 min 898 ms
+r2 nvme6    ticks 59 | storage.statvfs n 51 occ 98 amort 85 | storage.mounts n 3 occ 710 amort 36 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 59 occ 1544 amort 1544 | gpu.rescan n 19 occ 5784 amort 1863 | proc_sweep n 3 occ 68767 amort 3497
+            parents amort: thermals 1629, npu 1698, gpu 4853, action_brain 368, storage 393, network 656, power_fan 1608 | proc CPU/tick mean 14312 median 9326 | without proc_sweep mean 10816 | thermals age at emit max 70 ms p50 2 | read gaps max 1079 min 898 ms
+   delta r2 cpu5 (cand - base, amort us/tick): storage.statvfs +62, storage.mounts +36, storage.nvme_first +0, storage.nvme_slow +0, thermals.read +52, gpu.rescan -190, proc_sweep +54, thermals +55, npu -1164, gpu +992, action_brain -2, storage +293, network +24, power_fan +102
+   delta r2 cpu5: proc CPU mean +540 median -1239 | without proc_sweep mean +487
+-- cpu5 all rounds
+s6       ticks 118 | storage.statvfs n 40 occ 64 amort 22 | storage.mounts n 0 occ 0 amort 0 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 118 occ 1502 amort 1502 | gpu.rescan n 40 occ 5856 amort 1985 | proc_sweep n 6 occ 67276 amort 3421
+         storage wall ms p50 0.07 p90 0.16 max 0.28 | ticks with storage >= 5 ms: 0
+         tick wall ms p50 20.56 p90 47.41 p99 106.87 max 124.04 | ticks >= 5 ms: 118
+         proc CPU/tick mean 13642 median 9556 | without proc_sweep mean 10221 | thermals age max 70 ms p50 2 p90 4
+nvme6    ticks 118 | storage.statvfs n 103 occ 92 amort 80 | storage.mounts n 6 occ 800 amort 41 | storage.nvme_first n 0 occ 0 amort 0 | storage.nvme_slow n 0 occ 0 amort 0 | thermals.read n 118 occ 1551 amort 1551 | gpu.rescan n 40 occ 6058 amort 2054 | proc_sweep n 6 occ 68679 amort 3492
+         storage wall ms p50 0.34 p90 0.63 max 1.58 | ticks with storage >= 5 ms: 0
+         tick wall ms p50 22.36 p90 54.59 p99 97.31 max 114.95 | ticks >= 5 ms: 118
+         proc CPU/tick mean 14518 median 10077 | without proc_sweep mean 11026 | thermals age max 71 ms p50 2 p90 4
+delta all rounds (amort us/tick): storage.statvfs +59, storage.mounts +41, storage.nvme_first +0, storage.nvme_slow +0, thermals.read +49, gpu.rescan +68, proc_sweep +71, thermals +51, npu -1021, gpu +1253, action_brain -5, storage +298, network +31
+delta all rounds: proc CPU mean +876 median +520 | without proc_sweep mean +804

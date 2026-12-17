@@ -1,0 +1,29 @@
+
+== cpu2: amortised CPU us/tick, s6 (118 ticks) vs nvme6 (118 ticks); paths with |delta| >= 5 us or new
+  tick                                             4521    4752    +230
+  tick/collect                                     4370    4591    +221
+  tick/collect/gpu                                 1124    1082     -42
+  tick/collect/mem.transfers                        140     134      -7
+  tick/collect/npu                                  512     631    +119
+  tick/collect/power_fan                            896     921     +25
+  tick/collect/storage                               35     118     +83
+  tick/collect/thermals                             719     754     +35
+  tick/emit                                         135     144      +9
+  wall per occurrence storage.mounts: n 6, median 290 us, max 369 us
+  wall per occurrence storage.statvfs: n 100, median 34 us, max 90 us
+
+== cpu5: amortised CPU us/tick, s6 (118 ticks) vs nvme6 (118 ticks); paths with |delta| >= 5 us or new
+  tick                                            13270   13983    +713
+  tick/collect                                    12875   13522    +647
+  tick/collect/action_brain                         366     361      -5
+  tick/collect/gpu                                 3208    4460   +1253
+  tick/collect/mem.transfers                        357     364      +7
+  tick/collect/network                              621     652     +31
+  tick/collect/npu                                 3362    2340   -1021
+  tick/collect/power_fan                           1539    1584     +45
+  tick/collect/storage                               98     396    +298
+  tick/collect/sysinfo                             1042    1020     -23
+  tick/collect/thermals                            1584    1635     +51
+  tick/emit                                         357     422     +65
+  wall per occurrence storage.mounts: n 6, median 836 us, max 980 us
+  wall per occurrence storage.statvfs: n 103, median 99 us, max 234 us
