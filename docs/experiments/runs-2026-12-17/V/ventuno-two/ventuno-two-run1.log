@@ -1,0 +1,17 @@
+START run1 ventuno-two order: v0.7.0 v0.6.0 v0.5.1 2026-12-17T20:04:56Z
+PRECHECK ok load1=0.47 wait=0s
+COND before-v0.7.0 utc=2026-12-17T20:05:00Z load=0.43 0.24 0.12 up=168min fan=2824rpm pwm=102 tmax_mC=35477 gnome_shell_cpu=1.0% users=2 mem_avail_kB=13754756
+VERSION v0.7.0: ventop-ai 0.7.0
+RC v0.7.0 0 2026-12-17T20:06:52Z
+COND after-v0.7.0 utc=2026-12-17T20:06:55Z load=0.17 0.21 0.12 up=170min fan=2764rpm pwm=102 tmax_mC=35465 gnome_shell_cpu=0.7% users=2 mem_avail_kB=13803880
+PRECHECK ok load1=0.14 wait=0s
+COND before-v0.6.0 utc=2026-12-17T20:07:08Z load=0.14 0.21 0.12 up=170min fan=2762rpm pwm=102 tmax_mC=35465 gnome_shell_cpu=0.0% users=2 mem_avail_kB=13799884
+VERSION v0.6.0: ventop-ai 0.6.0
+RC v0.6.0 0 2026-12-17T20:09:00Z
+COND after-v0.6.0 utc=2026-12-17T20:09:03Z load=0.14 0.18 0.11 up=172min fan=2764rpm pwm=102 tmax_mC=35459 gnome_shell_cpu=0.3% users=2 mem_avail_kB=13812116
+PRECHECK ok load1=0.11 wait=0s
+COND before-v0.5.1 utc=2026-12-17T20:09:17Z load=0.10 0.17 0.11 up=172min fan=2824rpm pwm=102 tmax_mC=35448 gnome_shell_cpu=0.7% users=2 mem_avail_kB=13812912
+VERSION v0.5.1: ventop-ai 0.5.1
+RC v0.5.1 0 2026-12-17T20:11:08Z
+COND after-v0.5.1 utc=2026-12-17T20:11:12Z load=0.10 0.15 0.10 up=174min fan=2822rpm pwm=102 tmax_mC=35465 gnome_shell_cpu=3.0% users=2 mem_avail_kB=13815036
+DONE run1 2026-12-17T20:11:22Z
