@@ -58,3 +58,4 @@ its three disk fields).
 
 ## Log
 - Slice 1 (`storage.drives[]`): fmt, clippy, tests 92 + 7 + 6 pass. ventuno-one: drives `mmcblk0` (emmc, `0WM20F`; `/`, `/boot/efi`, `/var/persist`) and `nvme0n1` (nvme, `Viper VP4000M 500GB`; `/data`); every mount total/used/available equal to `df -B1`.
+- Slice 2 (NVMe health + diagnostics): tests 96 + 7 + 6 pass. ventuno-one: temp 41.9 C (sysfs 41850), link 16.0 GT/s x1 of x4 -> `pcie_link_degraded_nvme0n1`, health elevated; ventuno-two: 51.9 C (sysfs 51850), x4 of x4, nominal. Firmware SVN27440, limits 89.85 / 94.85 C on both.

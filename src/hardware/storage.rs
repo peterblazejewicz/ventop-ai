@@ -64,6 +64,31 @@ pub struct DriveSnapshot {
     pub read_iops: f64,
     pub write_iops: f64,
     pub util_pct: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub firmware: Option<String>,
+    /// NVMe Composite temperature (hwmon), refreshed every 10 s: each read is an admin command
+    /// to the drive that takes about 8 ms on the Ventuno Q.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temp_c: Option<f32>,
+    /// Drive's own warning limit for the Composite temperature (hwmon `temp1_max`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temp_max_c: Option<f32>,
+    /// Drive's own critical limit for the Composite temperature (hwmon `temp1_crit`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temp_crit_c: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pcie_link: Option<PcieLink>,
+}
+
+/// PCIe link of an NVMe drive, current against the maximum both ends support.
+#[derive(Debug, Clone, Serialize, Default, PartialEq)]
+pub struct PcieLink {
+    pub speed: String, // e.g. "16.0 GT/s"
+    pub width: u8,
+    pub max_speed: String,
+    pub max_width: u8,
+    /// True when the link trained below its maximum speed or width.
+    pub degraded: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -199,6 +224,13 @@ struct StaticDrive {
     model: Option<String>,
     capacity_bytes: u64,
     stat_path: String,
+    firmware: Option<String>,
+    /// hwmon `temp1_input` (Composite) of an NVMe drive.
+    temp_path: Option<String>,
+    temp_max_c: Option<f32>,
+    temp_crit_c: Option<f32>,
+    /// PCI function directory of an NVMe controller (`current_link_speed` lives there).
+    pci_dir: Option<String>,
 }
 
 /// True for whole-disk names of built-in drives: `mmcblkN` (not boot/rpmb areas), `nvmeXnY`
@@ -249,6 +281,84 @@ fn read_trimmed(path: String) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// First `hwmonN` directory under a device directory (NVMe controllers register one).
+fn find_hwmon_dir(device_dir: &str) -> Option<String> {
+    let mut names: Vec<String> = fs::read_dir(resolve_sysfs_path(device_dir))
+        .ok()?
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| {
+            n.strip_prefix("hwmon")
+                .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .collect();
+    names.sort();
+    names
+        .into_iter()
+        .next()
+        .map(|n| format!("{}/{}", device_dir, n))
+}
+
+/// Leading number of a PCIe speed string such as "16.0 GT/s PCIe".
+fn link_speed_gts(s: &str) -> Option<f32> {
+    s.split_whitespace().next()?.parse::<f32>().ok()
+}
+
+fn read_pcie_link(pci_dir: &str) -> Option<PcieLink> {
+    let speed_of = |file: &str| {
+        read_trimmed(format!("{}/{}", pci_dir, file))
+            .map(|s| s.trim_end_matches(" PCIe").to_string())
+    };
+    let width_of = |file: &str| {
+        read_trimmed(format!("{}/{}", pci_dir, file)).and_then(|s| s.parse::<u8>().ok())
+    };
+    let speed = speed_of("current_link_speed")?;
+    let width = width_of("current_link_width")?;
+    let max_speed = speed_of("max_link_speed").unwrap_or_else(|| speed.clone());
+    let max_width = width_of("max_link_width").unwrap_or(width);
+    let slower = match (link_speed_gts(&speed), link_speed_gts(&max_speed)) {
+        (Some(cur), Some(max)) => cur + 0.05 < max,
+        _ => false,
+    };
+    Some(PcieLink {
+        degraded: slower || width < max_width,
+        speed,
+        width,
+        max_speed,
+        max_width,
+    })
+}
+
+/// NVMe facts that cost a device command or can change at runtime: Composite temperature and
+/// PCIe link. Re-read every 10 s per drive on the real root (user decision 2026-12-17).
+fn nvme_slow_facts(d: &StaticDrive) -> (Option<f32>, Option<PcieLink>) {
+    let read = || {
+        let temp_c = d
+            .temp_path
+            .as_ref()
+            .and_then(|p| read_trimmed(p.clone()))
+            .and_then(|v| v.parse::<f32>().ok())
+            .map(|m| (m / 100.0).round() / 10.0);
+        let link = d.pci_dir.as_deref().and_then(read_pcie_link);
+        (temp_c, link)
+    };
+    if !crate::file_cache::is_default_sysfs_root() {
+        return read();
+    }
+    type SlowFacts = (Option<f32>, Option<PcieLink>);
+    static SLOW: Mutex<Option<HashMap<String, (SlowFacts, Instant)>>> = Mutex::new(None);
+    let mut guard = SLOW.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = guard.get_or_insert_with(HashMap::new);
+    if let Some((facts, ts)) = cache.get(&d.device) {
+        if ts.elapsed().as_millis() < 10_000 {
+            return facts.clone();
+        }
+    }
+    let fresh = edgetop_core::prof::time("storage.nvme_slow", read);
+    cache.insert(d.device.clone(), (fresh.clone(), Instant::now()));
+    fresh
+}
+
 fn discover_drives(block_dir: &std::path::Path) -> Vec<StaticDrive> {
     let mut names: Vec<String> = fs::read_dir(block_dir)
         .map(|entries| {
@@ -291,12 +401,36 @@ fn discover_drives(block_dir: &std::path::Path) -> Vec<StaticDrive> {
                 };
                 (kind, read_trimmed(format!("{}/device/model", dev_path)))
             };
+            let (firmware, temp_path, temp_max_c, temp_crit_c, pci_dir) = if kind == "nvme" {
+                let hwmon = find_hwmon_dir(&format!("{}/device", dev_path));
+                let milli_c = |file: &str| {
+                    hwmon
+                        .as_ref()
+                        .and_then(|h| read_trimmed(format!("{}/{}", h, file)))
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .map(|m| m / 1000.0)
+                };
+                (
+                    read_trimmed(format!("{}/device/firmware_rev", dev_path)),
+                    hwmon.as_ref().map(|h| format!("{}/temp1_input", h)),
+                    milli_c("temp1_max"),
+                    milli_c("temp1_crit"),
+                    Some(format!("{}/device/device", dev_path)),
+                )
+            } else {
+                (None, None, None, None, None)
+            };
             Some(StaticDrive {
                 stat_path: format!("{}/stat", dev_path),
                 device,
                 kind,
                 model,
                 capacity_bytes,
+                firmware,
+                temp_path,
+                temp_max_c,
+                temp_crit_c,
+                pci_dir,
             })
         })
         .collect()
@@ -610,6 +744,11 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
                 })
                 .collect();
             drive_mounts.sort_by_key(|m| std::cmp::Reverse(m.total_bytes));
+            let (temp_c, pcie_link) = if d.kind == "nvme" {
+                nvme_slow_facts(d)
+            } else {
+                (None, None)
+            };
             drives.push(DriveSnapshot {
                 device: d.device.clone(),
                 kind: d.kind.to_string(),
@@ -621,6 +760,11 @@ pub fn get_storage_snapshot() -> StorageSnapshot {
                 read_iops: io.read_iops,
                 write_iops: io.write_iops,
                 util_pct: io.util_pct,
+                firmware: d.firmware.clone(),
+                temp_c,
+                temp_max_c: d.temp_max_c,
+                temp_crit_c: d.temp_crit_c,
+                pcie_link,
             });
         }
         let primary = primary
@@ -806,6 +950,18 @@ mod tests {
             "Viper VP4000M 500GB                     \n",
         )
         .unwrap();
+        let hwmon = block.join("nvme0n1/device/hwmon3");
+        std::fs::create_dir_all(&hwmon).unwrap();
+        std::fs::write(hwmon.join("temp1_input"), "40850\n").unwrap();
+        std::fs::write(hwmon.join("temp1_max"), "89850\n").unwrap();
+        std::fs::write(hwmon.join("temp1_crit"), "94850\n").unwrap();
+        std::fs::write(block.join("nvme0n1/device/firmware_rev"), "SVN27440\n").unwrap();
+        let pci = block.join("nvme0n1/device/device");
+        std::fs::create_dir_all(&pci).unwrap();
+        std::fs::write(pci.join("current_link_speed"), "16.0 GT/s PCIe\n").unwrap();
+        std::fs::write(pci.join("current_link_width"), "1\n").unwrap();
+        std::fs::write(pci.join("max_link_speed"), "16.0 GT/s PCIe\n").unwrap();
+        std::fs::write(pci.join("max_link_width"), "4\n").unwrap();
         std::fs::write(
             block.join("statvfs_mock"),
             "/ 58945257472 36200000000 19700000000\n\
@@ -852,6 +1008,15 @@ mod tests {
         assert_eq!(nvme.mounts[0].total_bytes, 491_012_399_104);
         assert!(nvme.mounts[0].used_pct < 0.1);
         assert_eq!(nvme.read_bytes_per_sec, 0.0);
+        assert_eq!(nvme.firmware.as_deref(), Some("SVN27440"));
+        assert_eq!(nvme.temp_c, Some(40.9));
+        assert_eq!(nvme.temp_max_c, Some(89.85));
+        assert_eq!(nvme.temp_crit_c, Some(94.85));
+        let link = nvme.pcie_link.as_ref().expect("NVMe PCIe link");
+        assert_eq!(link.speed, "16.0 GT/s");
+        assert_eq!((link.width, link.max_width), (1, 4));
+        assert!(link.degraded);
+        assert!(emmc.temp_c.is_none() && emmc.pcie_link.is_none() && emmc.firmware.is_none());
 
         std::thread::sleep(std::time::Duration::from_millis(50));
         std::fs::write(
@@ -868,6 +1033,30 @@ mod tests {
         // The eMMC counters did not move, and the flat fields follow the eMMC.
         assert_eq!(s2.drives[0].read_bytes_per_sec, 0.0);
         assert_eq!(s2.read_bytes_per_sec, 0.0);
+
+        drop(_guard);
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_read_pcie_link_full_and_slower_speed() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("ventop_storage_pcie_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        let pci = temp_dir.join("sys/pci");
+        std::fs::create_dir_all(&pci).unwrap();
+        std::fs::write(pci.join("current_link_speed"), "16.0 GT/s PCIe\n").unwrap();
+        std::fs::write(pci.join("current_link_width"), "4\n").unwrap();
+        std::fs::write(pci.join("max_link_speed"), "16.0 GT/s PCIe\n").unwrap();
+        std::fs::write(pci.join("max_link_width"), "4\n").unwrap();
+        let _guard = EnvGuard::set_root(&temp_dir);
+
+        let full = read_pcie_link("/sys/pci").expect("link");
+        assert!(!full.degraded);
+        std::fs::write(pci.join("current_link_speed"), "8.0 GT/s PCIe\n").unwrap();
+        let slower = read_pcie_link("/sys/pci").expect("link");
+        assert!(slower.degraded);
+        assert_eq!(slower.speed, "8.0 GT/s");
 
         drop(_guard);
         let _ = std::fs::remove_dir_all(&temp_dir);

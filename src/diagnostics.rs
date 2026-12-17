@@ -174,6 +174,64 @@ pub fn compute_ai_diagnostics(
         bottlenecks.push("storage_io_saturation".to_string());
         severity = severity.max(2);
     }
+    // Other drives (NVMe data drive and the non-root eMMC partitions): usage, I/O, NVMe health
+    for drive in &storage.drives {
+        for m in &drive.mounts {
+            if m.mount_point == "/" || m.total_bytes == 0 {
+                continue;
+            }
+            let avail_mb = m.available_bytes / 1_048_576;
+            if m.used_pct >= 95.0 {
+                bottlenecks.push(format!("storage_capacity_critical_{}", m.partition));
+                severity = severity.max(3);
+                recommendations.push(format!(
+                    "{} on {} is {:.1}% full ({} MB available); free space there.",
+                    m.mount_point, m.partition, m.used_pct, avail_mb
+                ));
+            } else if m.used_pct >= 85.0 {
+                bottlenecks.push(format!("storage_capacity_high_{}", m.partition));
+                severity = severity.max(1);
+                recommendations.push(format!(
+                    "{} on {} is {:.1}% full ({} MB free).",
+                    m.mount_point, m.partition, m.used_pct, avail_mb
+                ));
+            }
+        }
+        if drive.device != storage.primary_device && drive.util_pct >= 85.0 {
+            bottlenecks.push(format!("storage_io_saturation_{}", drive.device));
+            severity = severity.max(2);
+        }
+        if let Some(t) = drive.temp_c {
+            if drive.temp_crit_c.is_some_and(|c| t >= c) {
+                bottlenecks.push(format!("nvme_temp_critical_{}", drive.device));
+                severity = severity.max(3);
+                recommendations.push(format!(
+                    "NVMe {} is at {:.0}C, at or above its critical limit; stop sustained writes and add cooling.",
+                    drive.device, t
+                ));
+            } else if let Some(max) = drive.temp_max_c.filter(|m| t >= *m - 10.0) {
+                let at_limit = t >= max;
+                bottlenecks.push(format!(
+                    "nvme_temp_{}_{}",
+                    if at_limit { "high" } else { "elevated" },
+                    drive.device
+                ));
+                severity = severity.max(if at_limit { 2 } else { 1 });
+                recommendations.push(format!(
+                    "NVMe {} is at {:.0}C (warning limit {:.0}C); the drive throttles near the limit, a heatsink helps.",
+                    drive.device, t, max
+                ));
+            }
+        }
+        if let Some(link) = drive.pcie_link.as_ref().filter(|l| l.degraded) {
+            bottlenecks.push(format!("pcie_link_degraded_{}", drive.device));
+            severity = severity.max(1);
+            recommendations.push(format!(
+                "NVMe {} PCIe link runs at {} x{} of {} x{}; throughput is capped. Reseat the drive or check the slot after a clean power-off.",
+                drive.device, link.speed, link.width, link.max_speed, link.max_width
+            ));
+        }
+    }
 
     // 6. Network assessment
     for iface in &network.interfaces {
@@ -285,5 +343,128 @@ pub fn compute_ai_diagnostics(
         power_efficiency,
         summary,
         recommendations,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hardware::{DriveMount, DriveSnapshot, PcieLink};
+
+    fn diagnose(storage: &StorageSnapshot) -> AiDiagnostics {
+        let cpu = CpuSnapshot {
+            total_load_pct: 1.0,
+            big_cluster_load_pct: 1.0,
+            little_cluster_load_pct: 1.0,
+            per_core_pct: Vec::new(),
+            per_core_freq_mhz: Vec::new(),
+            clusters: Vec::new(),
+            user_pct: 1.0,
+            system_pct: 0.0,
+            iowait_pct: 0.0,
+            idle_pct: 99.0,
+        };
+        let memory = MemorySnapshot {
+            total_bytes: 16 << 30,
+            used_bytes: 2 << 30,
+            available_bytes: 14 << 30,
+            free_bytes: 12 << 30,
+            swap_total_bytes: 0,
+            swap_used_bytes: 0,
+            zram: None,
+            transfers: None,
+        };
+        let thermals = VentunoThermals {
+            cpu_gold_celsius: Some(40),
+            cpu_silver_celsius: Some(40),
+            gpu_celsius: Some(40),
+            npu_nsp_celsius: Some(40),
+            ram_celsius: Some(40),
+            pmic_board_celsius: Some(40),
+            raw_zones: std::collections::HashMap::new(),
+        };
+        compute_ai_diagnostics(
+            &cpu,
+            &memory,
+            &AdrenoGpuMetrics::default(),
+            &HexagonNpuSnapshot::default(),
+            &ActionBrainSnapshot::default(),
+            &thermals,
+            &HardwarePowerFan::default(),
+            storage,
+            &NetworkSnapshot::default(),
+        )
+    }
+
+    fn nvme_drive(used_pct: f32, temp_c: f32, width: u8) -> DriveSnapshot {
+        DriveSnapshot {
+            device: "nvme0n1".to_string(),
+            kind: "nvme".to_string(),
+            mounts: vec![DriveMount {
+                mount_point: "/data".to_string(),
+                partition: "nvme0n1p1".to_string(),
+                fs_type: "ext4".to_string(),
+                total_bytes: 491_106_508_800,
+                used_bytes: (491_106_508_800f64 * used_pct as f64 / 100.0) as u64,
+                available_bytes: (491_106_508_800f64 * (100.0 - used_pct as f64) / 100.0) as u64,
+                used_pct,
+            }],
+            temp_c: Some(temp_c),
+            temp_max_c: Some(89.85),
+            temp_crit_c: Some(94.85),
+            pcie_link: Some(PcieLink {
+                speed: "16.0 GT/s".to_string(),
+                width,
+                max_speed: "16.0 GT/s".to_string(),
+                max_width: 4,
+                degraded: width < 4,
+            }),
+            ..DriveSnapshot::default()
+        }
+    }
+
+    fn storage_with(drive: DriveSnapshot) -> StorageSnapshot {
+        StorageSnapshot {
+            primary_device: "mmcblk0".to_string(),
+            drives: vec![drive],
+            ..StorageSnapshot::default()
+        }
+    }
+
+    #[test]
+    fn test_healthy_nvme_adds_no_bottleneck() {
+        let d = diagnose(&storage_with(nvme_drive(1.0, 41.0, 4)));
+        assert!(
+            !d.active_bottlenecks.iter().any(|b| b.contains("nvme")),
+            "{:?}",
+            d.active_bottlenecks
+        );
+    }
+
+    #[test]
+    fn test_nvme_full_hot_and_narrow_link() {
+        let d = diagnose(&storage_with(nvme_drive(96.0, 90.0, 1)));
+        for id in [
+            "storage_capacity_critical_nvme0n1p1",
+            "nvme_temp_high_nvme0n1",
+            "pcie_link_degraded_nvme0n1",
+        ] {
+            assert!(d.active_bottlenecks.iter().any(|b| b == id), "{id}");
+        }
+        assert_eq!(d.health_status, "critical");
+        assert!(d
+            .recommendations
+            .iter()
+            .any(|r| r.contains("x1 of 16.0 GT/s x4")));
+    }
+
+    #[test]
+    fn test_nvme_elevated_temperature_below_limit() {
+        let d = diagnose(&storage_with(nvme_drive(50.0, 81.0, 4)));
+        assert!(d
+            .active_bottlenecks
+            .iter()
+            .any(|b| b == "nvme_temp_elevated_nvme0n1"));
+        assert!(!d.active_bottlenecks.iter().any(|b| b.contains("capacity")));
     }
 }

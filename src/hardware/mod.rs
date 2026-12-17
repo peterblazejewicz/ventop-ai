@@ -26,5 +26,8 @@ pub use power::{
     calibrate_idle_baseline, get_hardware_power_fan, get_idle_baseline_watts,
     set_idle_baseline_watts, HardwarePowerFan,
 };
-pub use storage::{get_storage_snapshot, reset_storage_tracker, StorageSnapshot};
+pub use storage::{
+    get_storage_snapshot, reset_storage_tracker, DriveMount, DriveSnapshot, PcieLink,
+    StorageSnapshot,
+};
 pub use thermals::{get_consolidated_thermals, VentunoThermals};
