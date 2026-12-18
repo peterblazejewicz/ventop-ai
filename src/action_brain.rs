@@ -6,6 +6,7 @@ use crate::file_cache::{
 };
 use edgetop_core::prof;
 use std::fs;
+use std::time::Instant;
 
 /// Status of a CAN interface exposed by the STM32H5
 #[derive(Debug, Clone, serde::Serialize)]
@@ -122,7 +123,7 @@ pub fn is_arduino_router_active() -> bool {
 pub fn get_can_interfaces() -> Vec<CanBusStatus> {
     if is_default_sysfs_root() {
         type CanPaths = Vec<(String, String, String, String)>;
-        static CAN_CACHE: std::sync::Mutex<Option<(CanPaths, std::time::Instant)>> =
+        static CAN_CACHE: std::sync::Mutex<Option<(CanPaths, Instant)>> =
             std::sync::Mutex::new(None);
 
         let paths = {
@@ -149,7 +150,7 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
                     }
                 }
                 discovered.sort_by(|a, b| a.0.cmp(&b.0));
-                *guard = Some((discovered.clone(), std::time::Instant::now()));
+                *guard = Some((discovered.clone(), Instant::now()));
                 discovered
             } else {
                 guard.as_ref().unwrap().0.clone()
@@ -223,7 +224,7 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
 /// Collect full telemetry snapshot of the STM32H5 Action Brain
 pub fn collect_action_brain_snapshot() -> ActionBrainSnapshot {
     if is_default_sysfs_root() {
-        static CACHE: std::sync::Mutex<Option<(ActionBrainSnapshot, std::time::Instant)>> =
+        static CACHE: std::sync::Mutex<Option<(ActionBrainSnapshot, Instant)>> =
             std::sync::Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {
@@ -234,7 +235,7 @@ pub fn collect_action_brain_snapshot() -> ActionBrainSnapshot {
         }
         let fresh = prof::time("action_brain.read", collect_action_brain_snapshot_inner);
         if let Ok(mut guard) = CACHE.lock() {
-            *guard = Some((fresh.clone(), std::time::Instant::now()));
+            *guard = Some((fresh.clone(), Instant::now()));
         }
         return fresh;
     }

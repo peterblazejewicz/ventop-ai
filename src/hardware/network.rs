@@ -373,6 +373,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
 mod tests {
     use super::*;
     use crate::file_cache::EnvGuard;
+    use std::time::Duration;
 
     #[test]
     fn test_parse_proc_net_wireless_ventuno_format() {
@@ -445,7 +446,7 @@ wlp3s0: 0000   57.  -53. -256.       0      0      0      0     91        0\n";
         assert_eq!(wlan1.rx_dropped, 91);
 
         // Advance counters after 50ms and verify live throughput calculation
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(50));
         fs::write(end0.join("rx_bytes"), "150000\n").unwrap();
         fs::write(end0.join("tx_bytes"), "225000\n").unwrap();
         let snap2 = get_network_snapshot();

@@ -5,6 +5,7 @@ use crate::file_cache::{
     is_default_sysfs_root, read_cached_i32, read_cached_u32, resolve_sysfs_path,
 };
 use std::fs;
+use std::time::Instant;
 
 /// Multi-zone on-die silicon thermals for the Hexagon Neural Signal Processor (NSP)
 #[derive(Debug, Clone, serde::Serialize, Default)]
@@ -83,22 +84,18 @@ fn discover_nsp_thermal_zones() -> Vec<(String, String)> {
 /// Read multi-zone silicon temperatures dynamically for the NSP cluster
 pub fn get_nsp_silicon_thermals() -> NspSiliconThermals {
     if is_default_sysfs_root() {
-        static CACHE: std::sync::Mutex<Option<(NspSiliconThermals, std::time::Instant)>> =
+        static CACHE: std::sync::Mutex<Option<(NspSiliconThermals, Instant)>> =
             std::sync::Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {
-                if crate::tick_cache::is_fresh(
-                    ts,
-                    std::time::Instant::now(),
-                    crate::tick_cache::ONE_TICK,
-                ) {
+                if crate::tick_cache::is_fresh(ts, Instant::now(), crate::tick_cache::ONE_TICK) {
                     return cached.clone();
                 }
             }
         }
         let fresh = read_nsp_silicon_thermals_inner();
         if let Ok(mut guard) = CACHE.lock() {
-            *guard = Some((fresh.clone(), std::time::Instant::now()));
+            *guard = Some((fresh.clone(), Instant::now()));
         }
         return fresh;
     }

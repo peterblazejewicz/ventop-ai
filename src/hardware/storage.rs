@@ -7,7 +7,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Telemetry for built-in eMMC (`mmcblk0`) or NVMe (`nvme0n1`) storage drive capacity and I/O
 #[derive(Debug, Clone, Serialize, Default)]
@@ -346,7 +346,7 @@ fn read_nvme_facts(d: &StaticDrive) -> SlowFacts {
 
 /// Latest NVMe facts per device, written by the `ventop-nvme` thread every 10 s.
 static NVME_FACTS: Mutex<Option<HashMap<String, SlowFacts>>> = Mutex::new(None);
-const NVME_REFRESH: std::time::Duration = std::time::Duration::from_secs(10);
+const NVME_REFRESH: Duration = Duration::from_secs(10);
 
 /// Start the thread that refreshes NVMe temperature and link every 10 s (user decision
 /// 2026-12-17), so the 8-12 ms temperature read never stalls a tick.
@@ -880,7 +880,7 @@ mod tests {
         assert_eq!(s1.emmc_life_time.as_deref(), Some("0x01 0x01"));
         assert!((s1.root_used_pct - 89.6).abs() < 1.0);
 
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(50));
         fs::write(
             temp_dir.join("sys/block/mmcblk0/stat"),
             "50100 1000 120000 1020 10050 500 30000 520 2 1025 1540\n",
@@ -1051,7 +1051,7 @@ mod tests {
         assert!(link.degraded);
         assert!(emmc.temp_c.is_none() && emmc.pcie_link.is_none() && emmc.firmware.is_none());
 
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(50));
         fs::write(
             block.join("nvme0n1/stat"),
             "700 0 40000 0 30 0 2600 0 0 230 0\n",

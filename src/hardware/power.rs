@@ -6,6 +6,7 @@ use edgetop_core::prof;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 /// Hardware power and fan metrics from INA232 and EMC2305 hwmon sensors
 #[derive(Debug, Clone, serde::Serialize, Default)]
@@ -311,10 +312,10 @@ fn discover_static_hwmon_plan() -> StaticHwmonPlan {
 struct FanCacheState {
     rpm: Option<u32>,
     device: Option<String>,
-    ts: std::time::Instant,
+    ts: Instant,
     /// `(candidate_index, channel_index)` when a single spinning fan channel is active.
     active_channel: Option<(usize, usize)>,
-    last_full_scan: std::time::Instant,
+    last_full_scan: Instant,
 }
 
 /// Each hwmon attribute read is one I2C transaction: the EMC2305 is on a GPIO bit-banged bus
@@ -335,7 +336,7 @@ fn read_fan_channel(input_path: &str, fault_path: &str) -> Option<u32> {
 }
 
 fn read_hardware_power_fan_default() -> HardwarePowerFan {
-    static CACHE: std::sync::Mutex<Option<(HardwarePowerFan, std::time::Instant)>> =
+    static CACHE: std::sync::Mutex<Option<(HardwarePowerFan, Instant)>> =
         std::sync::Mutex::new(None);
     if let Ok(guard) = CACHE.lock() {
         if let Some((ref cached, ts)) = *guard {
@@ -364,7 +365,7 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
         refresh_fan_state(
             &plan.fan_candidates,
             &mut fguard,
-            std::time::Instant::now(),
+            Instant::now(),
             read_fan_channel,
         )
     };
@@ -428,7 +429,7 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
         .unwrap_or(0.0);
 
     if let Ok(mut guard) = CACHE.lock() {
-        *guard = Some((result.clone(), std::time::Instant::now()));
+        *guard = Some((result.clone(), Instant::now()));
     }
     result
 }
@@ -455,7 +456,7 @@ const FULL_FAN_RESCAN_SECS: u64 = 15;
 fn refresh_fan_state(
     fans: &[FanDevicePlan],
     fguard: &mut Option<FanCacheState>,
-    now: std::time::Instant,
+    now: Instant,
     mut read: impl FnMut(&str, &str) -> Option<u32>,
 ) -> (Option<u32>, Option<String>) {
     let Some(state) = fguard.as_ref() else {
@@ -499,7 +500,7 @@ fn refresh_fan_state(
 fn scan_all_fan_channels_and_cache(
     fans: &[FanDevicePlan],
     fguard: &mut Option<FanCacheState>,
-    now: std::time::Instant,
+    now: Instant,
     read: &mut impl FnMut(&str, &str) -> Option<u32>,
 ) -> (Option<u32>, Option<String>) {
     let _section = prof::section("power.fan_scan");
@@ -672,7 +673,7 @@ fn get_hardware_power_fan_uncached_opts(include_fan: bool) -> HardwarePowerFan {
 /// Calibrate board idle baseline power by taking `samples` consecutive readings
 /// from live hardware power sensors (e.g. INA232) spaced by `interval`.
 /// Updates the active idle baseline if successful and returns the calibrated value in Watts.
-pub fn calibrate_idle_baseline(samples: usize, interval: std::time::Duration) -> Option<f64> {
+pub fn calibrate_idle_baseline(samples: usize, interval: Duration) -> Option<f64> {
     let mut readings = Vec::with_capacity(samples);
     for i in 0..samples {
         if i > 0 && !interval.is_zero() {
@@ -912,7 +913,7 @@ mod tests {
         fs::write(hwmon0.join("power1_input"), "10500000\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
-        let calibrated = calibrate_idle_baseline(2, std::time::Duration::from_millis(1));
+        let calibrated = calibrate_idle_baseline(2, Duration::from_millis(1));
         assert_eq!(calibrated, Some(10.5));
         assert_eq!(get_idle_baseline_watts(), 10.5);
 
@@ -1004,7 +1005,7 @@ mod tests {
             power_candidates: Vec::new(),
         };
         let mut fguard = None;
-        let now = std::time::Instant::now();
+        let now = Instant::now();
         let (rpm1, dev1) = scan_all_fan_channels_and_cache(
             &plan.fan_candidates,
             &mut fguard,
@@ -1071,7 +1072,7 @@ mod tests {
             device_name: "emc2305".to_string(),
             channels: (0..5).map(|i| (i.to_string(), format!("f{i}"))).collect(),
         }];
-        let t0 = std::time::Instant::now();
+        let t0 = Instant::now();
         let mut state = None;
         let mut rpm = [0u32; 5];
         let mut reads = Vec::new(); // (second, channel)
@@ -1080,7 +1081,7 @@ mod tests {
                        rpm: &[u32; 5],
                        state: &mut Option<FanCacheState>,
                        reads: &mut Vec<(u64, usize)>| {
-            let now = t0 + std::time::Duration::from_secs(sec);
+            let now = t0 + Duration::from_secs(sec);
             refresh_fan_state(&fans, state, now, |inp, _| {
                 let ch: usize = inp.parse().unwrap();
                 reads.push((sec, ch));

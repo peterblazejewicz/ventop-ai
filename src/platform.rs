@@ -14,6 +14,7 @@ use edgetop_core::{
     AcceleratorPhase, AiDiagnostics, EdgePlatform, PlatformMetadata, ProcessLifecycleEvent,
     SchemaField, SummarySample, TickContext,
 };
+use serde_json::json;
 use sysinfo::System;
 
 use crate::hardware::{calibrate_idle_baseline, get_idle_baseline_watts, set_idle_baseline_watts};
@@ -247,7 +248,7 @@ impl EdgePlatform for VentunoPlatform {
         } else {
             0.0
         };
-        serde_json::json!({
+        json!({
             "timestamp_unix_ms": s.timestamp_unix_ms,
             "board": s.host.board,
             "soc": s.host.soc,
@@ -269,7 +270,7 @@ impl EdgePlatform for VentunoPlatform {
                 "fan_rpm": s.power_fan.fan_rpm,
                 "drives": s.storage.drives.iter().map(|d| {
                     let main = d.mounts.first();
-                    serde_json::json!({
+                    json!({
                         "device": d.device,
                         "kind": d.kind,
                         "mount": main.map(|m| m.mount_point.as_str()),
