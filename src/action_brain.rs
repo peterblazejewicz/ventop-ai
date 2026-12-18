@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::resolve_sysfs_path;
+use crate::file_cache::{read_cached_file, read_cached_u64, resolve_sysfs_path};
 use std::fs;
 
 /// Status of a CAN interface exposed by the STM32H5
@@ -156,13 +156,13 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
         let mut interfaces = Vec::with_capacity(paths.len());
         let mut had_missing = false;
         for (name, oper_p, rx_p, tx_p) in paths {
-            let Ok(oper_str) = edgetop_core::file_cache::read_cached_file(&oper_p) else {
+            let Ok(oper_str) = read_cached_file(&oper_p) else {
                 had_missing = true;
                 continue;
             };
             let is_up = oper_str.trim() == "up" || oper_str.trim() == "unknown";
-            let rx_bytes = edgetop_core::file_cache::read_cached_u64(&rx_p).unwrap_or(0);
-            let tx_bytes = edgetop_core::file_cache::read_cached_u64(&tx_p).unwrap_or(0);
+            let rx_bytes = read_cached_u64(&rx_p).unwrap_or(0);
+            let tx_bytes = read_cached_u64(&tx_p).unwrap_or(0);
             interfaces.push(CanBusStatus {
                 name,
                 is_up,

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_file, resolve_sysfs_path};
-use edgetop_core::file_cache::{read_cached_bytes_with, read_cached_u64};
+use crate::file_cache::{
+    read_cached_bytes_with, read_cached_file, read_cached_u64, resolve_sysfs_path,
+};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;

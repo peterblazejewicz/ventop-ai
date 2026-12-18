@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use edgetop_core::file_cache::read_cached_bytes_with;
+use crate::file_cache::read_cached_bytes_with;
 use serde::Serialize;
 use std::sync::Mutex;
 use std::time::Instant;

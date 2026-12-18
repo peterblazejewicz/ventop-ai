@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
+use crate::file_cache::{read_cached_bytes_with, read_cached_u64};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -225,10 +226,10 @@ pub fn get_zram_info() -> Option<ZramInfo> {
         let disksize_path = format!("{}/disksize", dir);
 
         if let (Some(orig_val), Some(compr_val), Some(used_val), Some(limit_val)) = (
-            edgetop_core::file_cache::read_cached_u64(&orig_path),
-            edgetop_core::file_cache::read_cached_u64(&compr_path),
-            edgetop_core::file_cache::read_cached_u64(&mem_used_path),
-            edgetop_core::file_cache::read_cached_u64(&disksize_path),
+            read_cached_u64(&orig_path),
+            read_cached_u64(&compr_path),
+            read_cached_u64(&mem_used_path),
+            read_cached_u64(&disksize_path),
         ) {
             return Some(ZramInfo {
                 orig_data_size: orig_val,
@@ -270,8 +271,7 @@ impl CpuStats {
 }
 
 pub fn get_cpu_stats() -> CpuStats {
-    edgetop_core::file_cache::read_cached_bytes_with("/proc/stat", parse_cpu_stats)
-        .unwrap_or_default()
+    read_cached_bytes_with("/proc/stat", parse_cpu_stats).unwrap_or_default()
 }
 
 /// The aggregate `cpu ` row of `/proc/stat`.
@@ -492,7 +492,7 @@ impl CpuMemSampler {
         }
         let cores = &mut self.cores;
         self.stat = Some(
-            edgetop_core::file_cache::read_cached_bytes_with("/proc/stat", |bytes| {
+            read_cached_bytes_with("/proc/stat", |bytes| {
                 if update_cores {
                     update_core_usage(cores, bytes);
                 }
@@ -501,9 +501,7 @@ impl CpuMemSampler {
             .unwrap_or_default(),
         );
         let mem = &mut self.mem;
-        let _ = edgetop_core::file_cache::read_cached_bytes_with("/proc/meminfo", |bytes| {
-            mem.update_from(bytes)
-        });
+        let _ = read_cached_bytes_with("/proc/meminfo", |bytes| mem.update_from(bytes));
     }
 
     /// The aggregate row of the last [`refresh`](Self::refresh); `None` before the first.

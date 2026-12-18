@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
+use crate::file_cache::{is_default_sysfs_root, read_cached_bytes_with};
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -61,10 +62,10 @@ pub fn parse_per_cpu_count_bytes(bytes: &[u8]) -> Option<u64> {
 
 /// Parse total GLINK mailbox interrupt count specifically associated with CDSP from /proc/interrupts
 pub fn read_glink_interrupt_count() -> Option<u64> {
-    if edgetop_core::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         static CDSP_IRQ_PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
         let cached_path = CDSP_IRQ_PATH.get_or_init(|| {
-            let irq = edgetop_core::file_cache::read_cached_bytes_with("/proc/interrupts", |b| {
+            let irq = read_cached_bytes_with("/proc/interrupts", |b| {
                 std::str::from_utf8(b)
                     .ok()
                     .and_then(parse_glink_irq_number_from_str)
@@ -72,21 +73,19 @@ pub fn read_glink_interrupt_count() -> Option<u64> {
             .ok()
             .flatten()?;
             let path = format!("/sys/kernel/irq/{}/per_cpu_count", irq);
-            edgetop_core::file_cache::read_cached_bytes_with(&path, parse_per_cpu_count_bytes)
+            read_cached_bytes_with(&path, parse_per_cpu_count_bytes)
                 .ok()
                 .flatten()
                 .map(|_| path)
         });
         if let Some(path) = cached_path {
-            if let Ok(Some(count)) =
-                edgetop_core::file_cache::read_cached_bytes_with(path, parse_per_cpu_count_bytes)
-            {
+            if let Ok(Some(count)) = read_cached_bytes_with(path, parse_per_cpu_count_bytes) {
                 return Some(count);
             }
         }
     }
 
-    edgetop_core::file_cache::read_cached_bytes_with("/proc/interrupts", |bytes| {
+    read_cached_bytes_with("/proc/interrupts", |bytes| {
         std::str::from_utf8(bytes)
             .ok()
             .and_then(parse_glink_interrupt_count_from_str)
