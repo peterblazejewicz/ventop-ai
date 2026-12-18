@@ -20,6 +20,7 @@ use edgetop_core::inference::LlamaEngineMetrics;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
+use ratatui::text::Span;
 use ratatui::{Frame, Terminal};
 use tempfile::TempDir;
 
@@ -115,33 +116,51 @@ fn style_name(fg: Color, bg: Color, modifier: Modifier) -> String {
     s
 }
 
+/// One row of the buffer as (symbol, style) per column. A cell hidden by the double-width
+/// symbol before it (ratatui resets it to a space) gets an empty symbol and that symbol's style,
+/// as a terminal shows it.
+fn row_cells(buf: &Buffer, y: u16) -> Vec<(&str, String)> {
+    let area = buf.area;
+    let mut cells = Vec::with_capacity(usize::from(area.width));
+    let mut hidden = 0usize;
+    let mut covering_style = String::new();
+    for x in area.left()..area.right() {
+        let cell = &buf[(x, y)];
+        if hidden > 0 {
+            hidden -= 1;
+            cells.push(("", covering_style.clone()));
+            continue;
+        }
+        let style = style_name(cell.fg, cell.bg, cell.modifier);
+        hidden = Span::raw(cell.symbol()).width().saturating_sub(1);
+        covering_style.clone_from(&style);
+        cells.push((cell.symbol(), style));
+    }
+    cells
+}
+
 /// The buffer as text: one line per row with the symbols (trailing spaces trimmed), then one
-/// line per row that holds text, with runs of equal style (`x0-x1 Style`). Runs of blank cells
-/// are left out, so a color change on a blank cell does not show.
+/// line per row that holds text, with runs of equal style (`x0-x1 Style`, in columns). Runs of
+/// blank cells are left out, so a color change on a blank cell does not show.
 pub(crate) fn buffer_to_text(buf: &Buffer) -> String {
     let area = buf.area;
+    let rows: Vec<Vec<(&str, String)>> = (area.top()..area.bottom())
+        .map(|y| row_cells(buf, y))
+        .collect();
     let mut text = String::new();
-    for y in area.top()..area.bottom() {
-        let row: String = (area.left()..area.right())
-            .map(|x| buf[(x, y)].symbol())
-            .collect();
+    for cells in &rows {
+        let row: String = cells.iter().map(|(symbol, _)| *symbol).collect();
         writeln!(text, "{}", row.trim_end()).unwrap();
     }
     text.push_str("--- styles\n");
-    for y in area.top()..area.bottom() {
+    for (y, cells) in rows.iter().enumerate() {
         let mut runs: Vec<String> = Vec::new();
-        let mut x = area.left();
-        while x < area.right() {
-            let cell = &buf[(x, y)];
-            let style = style_name(cell.fg, cell.bg, cell.modifier);
-            let start = x;
+        let mut x = 0;
+        while x < cells.len() {
+            let (start, style) = (x, &cells[x].1);
             let mut has_text = false;
-            while x < area.right() {
-                let c = &buf[(x, y)];
-                if style_name(c.fg, c.bg, c.modifier) != style {
-                    break;
-                }
-                has_text |= !c.symbol().trim().is_empty();
+            while x < cells.len() && cells[x].1 == *style {
+                has_text |= !cells[x].0.trim().is_empty();
                 x += 1;
             }
             if has_text {
@@ -191,6 +210,21 @@ pub(crate) fn fixture_sysfs_root() -> TempDir {
 // ---------------------------------------------------------------------------------------------
 // Fixture snapshot
 
+/// The engine state of the single llama-server process in [`fixture_hexagon`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum EngineFixture {
+    /// Decoding: `slot_state` "generating_tokens".
+    Generating,
+    /// Prefill: `slot_state` "processing_prompt".
+    Prompt,
+    /// Idle with a latched decode speed from 2 s ago.
+    IdleLatched,
+    /// No process on the NPU.
+    NoProcess,
+    /// Two processes: one decoding, one idle with no engine metrics.
+    Two,
+}
+
 fn engine_metrics(slot_state: &str) -> LlamaEngineMetrics {
     let generating = slot_state == "generating_tokens";
     let prompt = slot_state == "processing_prompt";
@@ -236,9 +270,22 @@ fn llama_process(pid: u32, slot_state: Option<&str>) -> FastRpcProcess {
     }
 }
 
-/// The NPU running one llama-server process that decodes tokens.
-pub(crate) fn fixture_hexagon() -> HexagonNpuSnapshot {
-    let active_processes = vec![llama_process(2412, Some("generating_tokens"))];
+/// The NPU with the given engine state.
+pub(crate) fn fixture_hexagon(engine: EngineFixture) -> HexagonNpuSnapshot {
+    let active_processes = match engine {
+        EngineFixture::Generating => vec![llama_process(2412, Some("generating_tokens"))],
+        EngineFixture::Prompt => vec![llama_process(2412, Some("processing_prompt"))],
+        EngineFixture::IdleLatched => vec![llama_process(2412, Some("idle"))],
+        EngineFixture::NoProcess => Vec::new(),
+        EngineFixture::Two => vec![
+            llama_process(2412, Some("generating_tokens")),
+            llama_process(2577, None),
+        ],
+    };
+    let busy = matches!(
+        engine,
+        EngineFixture::Generating | EngineFixture::Prompt | EngineFixture::Two
+    );
     HexagonNpuSnapshot {
         is_available: true,
         remoteproc_state: "running".to_string(),
@@ -247,10 +294,10 @@ pub(crate) fn fixture_hexagon() -> HexagonNpuSnapshot {
         vram_allocated_mb: Some(1402),
         vram_is_estimated: false,
         glink_interrupts_per_sec: Some(842),
-        activity_status: "Active",
+        activity_status: if busy { "Active" } else { "Idle" },
         activity_source: "engine_slots",
         polling_cpu_pct: 37.5,
-        power_above_idle_w: 3.4,
+        power_above_idle_w: if busy { 3.4 } else { 0.2 },
         power_idle_baseline_w: 11.3,
         throttle_level: Some(0),
         silicon_thermals: NspSiliconThermals {
@@ -529,7 +576,7 @@ pub(crate) fn fixture_snapshot() -> VentopSnapshot {
             transfers: Some(fixture_transfers()),
         },
         gpu: fixture_gpu(),
-        hexagon_npu: fixture_hexagon(),
+        hexagon_npu: fixture_hexagon(EngineFixture::Generating),
         action_brain: fixture_action_brain(),
         thermals: fixture_thermals(),
         power_fan: fixture_power_fan(),
@@ -624,5 +671,17 @@ mod tests {
             );
         });
         assert_eq!(text, "ab\n--- styles\n 0: 0-1 Cyan\n");
+    }
+
+    #[test]
+    fn test_buffer_to_text_skips_the_cell_a_wide_glyph_hides() {
+        use ratatui::style::Style;
+        let text = render_to_text(8, 1, |f| {
+            f.render_widget(
+                Span::styled("⚡x", Style::default().fg(Color::Green)),
+                f.area(),
+            );
+        });
+        assert_eq!(text, "⚡x\n--- styles\n 0: 0-2 Green\n");
     }
 }

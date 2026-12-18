@@ -1803,6 +1803,68 @@ fn render_footer(frame: &mut Frame, area: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::{
+        assert_golden, fixture_action_brain, fixture_gpu, fixture_hexagon, render_to_text,
+        EngineFixture,
+    };
+
+    /// Panel widths whose inner width (width - 2) falls on each side of the dual-brain panel's
+    /// width thresholds (55, 60, 66 and 72), and one wide panel (120) where no line is cut off.
+    const DUAL_BRAIN_WIDTHS: [u16; 6] = [56, 61, 67, 73, 74, 120];
+    /// 9 content rows today, 2 border rows and 1 spare row, so a new line shows in the goldens.
+    const DUAL_BRAIN_HEIGHT: u16 = 12;
+
+    /// The dual-brain panel for one engine state, rendered at every width in
+    /// [`DUAL_BRAIN_WIDTHS`]. The panel reads only its arguments.
+    fn dual_brain_text(engine: EngineFixture) -> String {
+        let (gpu, hexagon, action_brain) = (
+            fixture_gpu(),
+            fixture_hexagon(engine),
+            fixture_action_brain(),
+        );
+        let mut out = String::new();
+        for width in DUAL_BRAIN_WIDTHS {
+            out.push_str(&format!("=== width {width} (inner {}) ===\n", width - 2));
+            out.push_str(&render_to_text(width, DUAL_BRAIN_HEIGHT, |f| {
+                render_dual_brain_panel(f, f.area(), &gpu, &hexagon, &action_brain)
+            }));
+        }
+        out
+    }
+
+    #[test]
+    fn test_dual_brain_panel_generating() {
+        assert_golden(
+            "dual_brain_generating",
+            &dual_brain_text(EngineFixture::Generating),
+        );
+    }
+
+    #[test]
+    fn test_dual_brain_panel_prompt() {
+        assert_golden("dual_brain_prompt", &dual_brain_text(EngineFixture::Prompt));
+    }
+
+    #[test]
+    fn test_dual_brain_panel_idle_latched() {
+        assert_golden(
+            "dual_brain_idle_latched",
+            &dual_brain_text(EngineFixture::IdleLatched),
+        );
+    }
+
+    #[test]
+    fn test_dual_brain_panel_no_process() {
+        assert_golden(
+            "dual_brain_no_process",
+            &dual_brain_text(EngineFixture::NoProcess),
+        );
+    }
+
+    #[test]
+    fn test_dual_brain_panel_two_processes() {
+        assert_golden("dual_brain_two", &dual_brain_text(EngineFixture::Two));
+    }
 
     #[test]
     fn test_ui_state_defaults() {
