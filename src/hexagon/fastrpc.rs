@@ -14,6 +14,7 @@ use crate::proc_scan::{
     newer_unified_sweep, read_last_pid, read_small_file_stack, PendingCheck, PendingPids,
 };
 use crate::sysinfo_ext::get_process_threads_placement_with_predicate_opts;
+use edgetop_core::prof;
 use std::collections::HashMap;
 use std::fs;
 #[cfg(unix)]
@@ -253,7 +254,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                     return refreshed;
                 }
                 if adopted.is_none() && cache.last_full_sweep.elapsed().as_secs() < 15 {
-                    let _s = edgetop_core::prof::section("npu.rescan");
+                    let _s = prof::section("npu.rescan");
                     let mut refreshed = Vec::with_capacity(cache.processes.len());
                     for p in cache.processes.drain(..) {
                         if let Some(rp) = refresh_fastrpc_process(p) {
@@ -263,7 +264,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                     // Re-inspect pending pids on every rescan, not gated on the last pid: exec
                     // and the device open allocate no pid.
                     if !cache.pending.is_empty() {
-                        let _p = edgetop_core::prof::section("npu.rescan.pending");
+                        let _p = prof::section("npu.rescan.pending");
                         let known_non_client_pids = &mut cache.known_non_client_pids;
                         let clients = cache.pending.recheck(
                             now,
@@ -289,7 +290,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                     let last_pid = read_last_pid();
                     if new_pid_walk_needed(last_pid, cache.walk_last_pid) {
                         cache.walk_last_pid = last_pid;
-                        let walk_section = edgetop_core::prof::section("npu.rescan.walk");
+                        let walk_section = prof::section("npu.rescan.walk");
                         let current_pid = std::process::id();
                         let mut walk_complete = false;
                         if let Ok(entries) = fs::read_dir("/proc") {
@@ -349,7 +350,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
     if is_default_root {
         // An adopted sweep is at most ~1 tick old; the 1 s refresh TTL counts from the sweep.
         let is_adopted = adopted.is_some();
-        let _adopt_section = is_adopted.then(|| edgetop_core::prof::section("npu.sweep_adopt"));
+        let _adopt_section = is_adopted.then(|| prof::section("npu.sweep_adopt"));
         let (sweep, last_pid) = adopted
             .unwrap_or_else(|| get_or_run_unified_sweep(false, parse_drm_fdinfo_with_client));
         let last_scan = if is_adopted { sweep.timestamp } else { now };

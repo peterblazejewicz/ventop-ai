@@ -12,6 +12,7 @@ use crate::proc_scan::{
 };
 #[cfg(unix)]
 use crate::proc_scan::{read_file_at_stack, readlink_at_stack};
+use edgetop_core::prof;
 use std::fs;
 #[cfg(unix)]
 use std::fs::File;
@@ -344,7 +345,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     // fastrpc ran the 15 s sweep since ours: adopt it instead of running our own
                     // later, so that both consumers share one sweep. It is at most ~1 tick old,
                     // and the 2 s client TTL counts from the sweep.
-                    let _s = edgetop_core::prof::section("gpu.sweep_adopt");
+                    let _s = prof::section("gpu.sweep_adopt");
                     let mut known_non_drm_pids = sweep.non_drm_pids;
                     let old_known = std::mem::take(&mut cache.known_non_drm_pids);
                     let old_clients = &cache.clients;
@@ -366,11 +367,11 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     candidate_pids = cache.clients.clone();
                     use_cached = true;
                 } else if now.duration_since(cache.last_full_sweep).as_secs() < 15 {
-                    let _s = edgetop_core::prof::section("gpu.rescan");
+                    let _s = prof::section("gpu.rescan");
                     needs_full_sweep = false;
                     // Re-list the DRM fds of known clients (they open and close render fds);
                     // a client with none left (or that exited) drops out until the next walk.
-                    let relist_section = edgetop_core::prof::section("gpu.rescan.relist");
+                    let relist_section = prof::section("gpu.rescan.relist");
                     cache.clients.retain_mut(|(pid, fds)| {
                         let new_fds =
                             list_drm_fds(&resolve_sysfs_path(format!("/proc/{}/fd", pid)));
@@ -385,7 +386,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     // Re-inspect pending pids on every rescan, not gated on the last pid: exec
                     // and the device open allocate no pid.
                     if !cache.pending.is_empty() {
-                        let _p = edgetop_core::prof::section("gpu.rescan.pending");
+                        let _p = prof::section("gpu.rescan.pending");
                         let known_non_drm_pids = &mut cache.known_non_drm_pids;
                         let clients = cache.pending.recheck(
                             now,
@@ -416,7 +417,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                     let last_pid = read_last_pid();
                     if new_pid_walk_needed(last_pid, cache.walk_last_pid) {
                         cache.walk_last_pid = last_pid;
-                        let walk_section = edgetop_core::prof::section("gpu.rescan.walk");
+                        let walk_section = prof::section("gpu.rescan.walk");
                         let current_pid = std::process::id();
                         let mut walk_complete = false;
                         if let Ok(entries) = fs::read_dir("/proc") {
@@ -517,7 +518,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
         }
     }
 
-    let fdinfo_section = edgetop_core::prof::section("gpu.fdinfo");
+    let fdinfo_section = prof::section("gpu.fdinfo");
     let mut total_engine_ns = 0u64;
     let mut total_vram_bytes = 0u64;
     let mut found_drm = false;

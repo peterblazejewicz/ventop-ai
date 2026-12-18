@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{is_default_sysfs_root, read_cached_bytes_with, read_cached_u64};
+use edgetop_core::prof;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -1426,11 +1427,11 @@ impl PidListing {
         let window = ReuseWindow::new(self.cursor, last_pid);
         match self.plan(last_pid, now) {
             ListPlan::Skip => {
-                let _s = edgetop_core::prof::section("proc.list.skip");
+                let _s = prof::section("proc.list.skip");
                 return Listed::Skipped;
             }
             ListPlan::From(first) => {
-                let _s = edgetop_core::prof::section("proc.list.partial");
+                let _s = prof::section("proc.list.partial");
                 let PidSeek::Offset(offset) = self.seek else {
                     unreachable!("a partial listing needs a calibrated seek");
                 };
@@ -1460,7 +1461,7 @@ impl PidListing {
             }
             ListPlan::Full => {}
         }
-        let _s = edgetop_core::prof::section("proc.list.full");
+        let _s = prof::section("proc.list.full");
         let mut cal = OffsetCheck::default();
         let ok = dir.list(0, usize::MAX, &mut |name, d_off, batch_start| {
             match parse_pid_name(name) {
@@ -1617,10 +1618,10 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
     scan.generation = scan.generation.wrapping_add(1);
     let generation = scan.generation;
 
-    let prefilter_section = edgetop_core::prof::section("proc.prefilter");
+    let prefilter_section = prof::section("proc.prefilter");
     let me = std::process::id();
     let now = Instant::now();
-    let last_pid = edgetop_core::prof::time("proc.lastpid", crate::proc_scan::read_last_pid);
+    let last_pid = prof::time("proc.lastpid", crate::proc_scan::read_last_pid);
     let TrackScan {
         known,
         patterns_lower,
@@ -1664,7 +1665,7 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
     if listed == Listed::Full {
         known.retain(|_, k| k.seen == generation);
     }
-    let recheck_section = edgetop_core::prof::section("proc.recheck");
+    let recheck_section = prof::section("proc.recheck");
     for (&pid, k) in known.iter_mut() {
         if k.kthread {
             if now.duration_since(k.checked) >= TRACK_KTHREAD_RECHECK {
@@ -1702,7 +1703,7 @@ fn refresh_tracked_direct(scan: &mut TrackScan, patterns: &[String]) {
     drop(recheck_section);
     drop(prefilter_section);
 
-    let _s = edgetop_core::prof::section("proc.read");
+    let _s = prof::section("proc.read");
     if listed == Listed::Failed {
         // Keep what is tracked when /proc could not be listed in full.
         for t in scan.tracked.iter() {
@@ -2071,7 +2072,7 @@ where
                 .map(|s| s.to_string_lossy())
                 .collect::<Vec<_>>()
                 .join(" ");
-            let placement = edgetop_core::prof::time("proc.threads", || {
+            let placement = prof::time("proc.threads", || {
                 get_process_threads_placement_with_predicate_opts(
                     pid_u32,
                     is_big_core,
@@ -2125,7 +2126,7 @@ where
                 p.big_ticks,
             ),
             None => {
-                let placement = edgetop_core::prof::time("proc.threads", || {
+                let placement = prof::time("proc.threads", || {
                     get_process_threads_placement_with_predicate_opts(
                         t.pid,
                         is_big_core,

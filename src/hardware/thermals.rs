@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{is_default_sysfs_root, read_cached_i32, resolve_sysfs_path};
+use edgetop_core::prof;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::fs;
@@ -128,7 +129,7 @@ pub fn get_consolidated_thermals() -> VentunoThermals {
                 }
             }
         }
-        let fresh = edgetop_core::prof::time("thermals.read", read_consolidated_thermals_default);
+        let fresh = prof::time("thermals.read", read_consolidated_thermals_default);
         if let Ok(mut guard) = CACHE.lock() {
             *guard = Some((fresh.clone(), Instant::now()));
         }

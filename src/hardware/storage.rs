@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{is_default_sysfs_root, read_cached_bytes_with, resolve_sysfs_path};
+use edgetop_core::prof;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -382,7 +383,7 @@ fn nvme_slow_facts(d: &StaticDrive) -> SlowFacts {
     if let Some(facts) = cache.get(&d.device) {
         return facts.clone();
     }
-    let fresh = edgetop_core::prof::time("storage.nvme_first", || read_nvme_facts(d));
+    let fresh = prof::time("storage.nvme_first", || read_nvme_facts(d));
     cache.insert(d.device.clone(), fresh.clone());
     fresh
 }
@@ -599,7 +600,7 @@ fn block_mounts() -> Vec<MountEntry> {
             return mounts.clone();
         }
     }
-    let fresh = edgetop_core::prof::time("storage.mounts", read_block_mounts);
+    let fresh = prof::time("storage.mounts", read_block_mounts);
     *guard = Some((fresh.clone(), Instant::now()));
     fresh
 }
@@ -620,7 +621,7 @@ fn cached_statvfs(mount_point: &str) -> Option<(u64, u64, u64)> {
             return Some(*vals);
         }
     }
-    let fresh = edgetop_core::prof::time("storage.statvfs", || query_statvfs(mount_point));
+    let fresh = prof::time("storage.statvfs", || query_statvfs(mount_point));
     if let Some(f) = fresh {
         cache.insert(mount_point.to_string(), (f, Instant::now()));
     }

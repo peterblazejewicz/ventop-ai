@@ -6,6 +6,7 @@
 //! Uses stack-allocated buffers and `openat`/`readlinkat` on Unix to avoid per-FD `PathBuf`
 //! and `String` heap allocations when scanning `/proc/<pid>/fd` and `/proc/<pid>/fdinfo`.
 
+use edgetop_core::prof;
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::path::Path;
@@ -357,7 +358,7 @@ where
         }
     }
 
-    let (fresh, last_pid) = edgetop_core::prof::time("proc_sweep", || {
+    let (fresh, last_pid) = prof::time("proc_sweep", || {
         let last_pid = read_last_pid();
         let (sweep, complete) = run_unified_sweep(Path::new("/proc"), &parse_drm_fdinfo);
         // An incomplete walk must not gate the next new-pid walk.

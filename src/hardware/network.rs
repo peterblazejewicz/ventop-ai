@@ -5,6 +5,7 @@ use crate::file_cache::{
     is_default_sysfs_root, read_cached_bytes_with, read_cached_file, read_cached_u64,
     resolve_sysfs_path,
 };
+use edgetop_core::prof;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -229,7 +230,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
                 if now.duration_since(ts).as_millis() < 2000 {
                     state
                 } else {
-                    let _s = edgetop_core::prof::section("network.link");
+                    let _s = prof::section("network.link");
                     let operstate = fs::read_to_string(path.join("operstate")).unwrap_or_default();
                     let up = operstate.trim().eq_ignore_ascii_case("up");
                     let spd = if is_eth {
