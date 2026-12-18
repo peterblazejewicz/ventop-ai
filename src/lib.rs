@@ -12,5 +12,7 @@ pub mod platform;
 pub mod proc_scan;
 pub mod snapshot;
 pub mod sysinfo_ext;
+#[cfg(test)]
+mod test_support;
 pub mod tick_cache;
 pub mod ui;
