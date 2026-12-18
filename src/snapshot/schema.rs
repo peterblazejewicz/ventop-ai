@@ -362,6 +362,83 @@ mod tests {
         }
     }
 
+    /// True when `path` (dot-separated keys, `[]` = first element of an array) resolves in
+    /// `value`.
+    fn resolves(value: &serde_json::Value, path: &str) -> bool {
+        let mut cur = value;
+        for seg in path.split('.') {
+            let (key, is_array) = match seg.strip_suffix("[]") {
+                Some(key) => (key, true),
+                None => (seg, false),
+            };
+            let Some(next) = cur.get(key) else {
+                return false;
+            };
+            cur = if is_array {
+                match next.as_array().and_then(|a| a.first()) {
+                    Some(first) => first,
+                    None => return false,
+                }
+            } else {
+                next
+            };
+        }
+        true
+    }
+
+    /// The three hand-kept lists must agree: the fields of `VentopSnapshot` (serialized from a
+    /// fixture with every field set), the properties of `get_schema_json`, and `SCHEMA_FIELDS`.
+    #[test]
+    fn test_schema_lists_match_the_serialized_snapshot() {
+        let snapshot = serde_json::to_value(crate::test_support::fixture_snapshot()).unwrap();
+        let schema: serde_json::Value = serde_json::from_str(get_schema_json()).unwrap();
+        let properties = schema["properties"].as_object().expect("properties");
+
+        let mut keys: Vec<&str> = snapshot
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        let mut props: Vec<&str> = properties.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        props.sort_unstable();
+        assert_eq!(keys, props, "snapshot fields vs schema properties");
+
+        for required in schema["required"].as_array().expect("required") {
+            let name = required.as_str().unwrap();
+            assert!(
+                properties.contains_key(name),
+                "required {name} is not a property"
+            );
+        }
+
+        // Entry 0 is the "FIELD" / "TYPE" header row of the dictionary table.
+        for f in &SCHEMA_FIELDS[1..] {
+            assert!(
+                resolves(&snapshot, f.field),
+                "SCHEMA_FIELDS path {} does not resolve",
+                f.field
+            );
+        }
+
+        // Every schema property is described by at least one SCHEMA_FIELDS entry. `stats` has
+        // none today: a known gap, listed here so that a new one fails this test.
+        const NOT_IN_DICTIONARY: &[&str] = &["stats"];
+        for prop in props {
+            let covered = SCHEMA_FIELDS[1..].iter().any(|f| {
+                f.field == prop
+                    || f.field.starts_with(&format!("{prop}."))
+                    || f.field == format!("{prop}[]")
+            });
+            assert_eq!(
+                covered,
+                !NOT_IN_DICTIONARY.contains(&prop),
+                "property {prop}: in SCHEMA_FIELDS = {covered}"
+            );
+        }
+    }
+
     #[test]
     fn test_get_schema_json_validity() {
         let schema_str = get_schema_json();
