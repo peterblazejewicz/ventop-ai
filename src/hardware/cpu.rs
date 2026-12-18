@@ -399,23 +399,23 @@ mod tests {
     fn test_dynamic_cpufreq_policy_discovery() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_cpufreq_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let policy0 = temp_dir.join("sys/devices/system/cpu/cpufreq/policy0");
         let policy4 = temp_dir.join("sys/devices/system/cpu/cpufreq/policy4");
-        std::fs::create_dir_all(&policy0).unwrap();
-        std::fs::create_dir_all(&policy4).unwrap();
+        fs::create_dir_all(&policy0).unwrap();
+        fs::create_dir_all(&policy4).unwrap();
 
-        std::fs::write(policy0.join("affected_cpus"), "0 1\n").unwrap();
-        std::fs::write(policy0.join("scaling_min_freq"), "600000\n").unwrap();
-        std::fs::write(policy0.join("scaling_max_freq"), "2100000\n").unwrap();
-        std::fs::write(policy0.join("scaling_cur_freq"), "1200000\n").unwrap();
-        std::fs::write(policy0.join("scaling_governor"), "schedutil\n").unwrap();
+        fs::write(policy0.join("affected_cpus"), "0 1\n").unwrap();
+        fs::write(policy0.join("scaling_min_freq"), "600000\n").unwrap();
+        fs::write(policy0.join("scaling_max_freq"), "2100000\n").unwrap();
+        fs::write(policy0.join("scaling_cur_freq"), "1200000\n").unwrap();
+        fs::write(policy0.join("scaling_governor"), "schedutil\n").unwrap();
 
-        std::fs::write(policy4.join("related_cpus"), "4-7\n").unwrap();
-        std::fs::write(policy4.join("scaling_min_freq"), "500000\n").unwrap();
-        std::fs::write(policy4.join("scaling_max_freq"), "1900000\n").unwrap();
-        std::fs::write(policy4.join("scaling_cur_freq"), "800000\n").unwrap();
-        std::fs::write(policy4.join("scaling_governor"), "performance\n").unwrap();
+        fs::write(policy4.join("related_cpus"), "4-7\n").unwrap();
+        fs::write(policy4.join("scaling_min_freq"), "500000\n").unwrap();
+        fs::write(policy4.join("scaling_max_freq"), "1900000\n").unwrap();
+        fs::write(policy4.join("scaling_cur_freq"), "800000\n").unwrap();
+        fs::write(policy4.join("scaling_governor"), "performance\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let per_core_pct = vec![10.0, 20.0, 0.0, 0.0, 5.0, 5.0, 5.0, 5.0];
@@ -437,15 +437,15 @@ mod tests {
         assert_eq!(clusters[1].load_pct, 5.0);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_dynamic_cpufreq_missing_honest_semantics() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_cpufreq_empty_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        std::fs::create_dir_all(&temp_dir).unwrap();
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let clusters = get_cpu_clusters_with_load(&[]);
@@ -458,23 +458,23 @@ mod tests {
         }
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_cpu_frequencies_offline_core_continues() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_cpu_freqs_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let cpu0 = temp_dir.join("sys/devices/system/cpu/cpu0/cpufreq");
         let cpu1 = temp_dir.join("sys/devices/system/cpu/cpu1"); // offline: no cpufreq dir
         let cpu2 = temp_dir.join("sys/devices/system/cpu/cpu2/cpufreq");
-        std::fs::create_dir_all(&cpu0).unwrap();
-        std::fs::create_dir_all(&cpu1).unwrap();
-        std::fs::create_dir_all(&cpu2).unwrap();
+        fs::create_dir_all(&cpu0).unwrap();
+        fs::create_dir_all(&cpu1).unwrap();
+        fs::create_dir_all(&cpu2).unwrap();
 
-        std::fs::write(cpu0.join("scaling_cur_freq"), "1000000\n").unwrap();
-        std::fs::write(cpu2.join("scaling_cur_freq"), "2000000\n").unwrap();
+        fs::write(cpu0.join("scaling_cur_freq"), "1000000\n").unwrap();
+        fs::write(cpu2.join("scaling_cur_freq"), "2000000\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let freqs = get_cpu_frequencies();
@@ -484,24 +484,24 @@ mod tests {
         assert_eq!(freqs[2], 2000); // subsequent core was successfully read
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_dynamic_core_topology_and_labels() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_topology_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let cpu0 = temp_dir.join("sys/devices/system/cpu/cpu0/cpufreq");
         let cpu2 = temp_dir.join("sys/devices/system/cpu/cpu2/cpufreq");
         let cpu4 = temp_dir.join("sys/devices/system/cpu/cpu4/cpufreq");
-        std::fs::create_dir_all(&cpu0).unwrap();
-        std::fs::create_dir_all(&cpu2).unwrap();
-        std::fs::create_dir_all(&cpu4).unwrap();
+        fs::create_dir_all(&cpu0).unwrap();
+        fs::create_dir_all(&cpu2).unwrap();
+        fs::create_dir_all(&cpu4).unwrap();
 
-        std::fs::write(cpu0.join("cpuinfo_max_freq"), "2112000\n").unwrap();
-        std::fs::write(cpu2.join("cpuinfo_max_freq"), "2361600\n").unwrap();
-        std::fs::write(cpu4.join("cpuinfo_max_freq"), "1958400\n").unwrap();
+        fs::write(cpu0.join("cpuinfo_max_freq"), "2112000\n").unwrap();
+        fs::write(cpu2.join("cpuinfo_max_freq"), "2361600\n").unwrap();
+        fs::write(cpu4.join("cpuinfo_max_freq"), "1958400\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         assert!(is_big_core(0));
@@ -513,6 +513,6 @@ mod tests {
         assert_eq!(get_core_cluster_label(4), "Silv");
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

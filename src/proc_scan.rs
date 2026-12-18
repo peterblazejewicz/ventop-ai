@@ -767,29 +767,29 @@ mod tests {
     fn test_filter_and_dedup_drm_fds_cross_device_collision_and_non_drm() {
         let tmp = tempfile::tempdir().unwrap();
         let fdinfo_dir = tmp.path().join("fdinfo");
-        std::fs::create_dir_all(&fdinfo_dir).unwrap();
+        fs::create_dir_all(&fdinfo_dir).unwrap();
 
         // fd 12: evdi / card0 with no drm-engine-gpu and drm-client-id 1
-        std::fs::write(fdinfo_dir.join("12"), "pos:\t0\nflags:\t02100002\n").unwrap();
+        fs::write(fdinfo_dir.join("12"), "pos:\t0\nflags:\t02100002\n").unwrap();
         // fd 13: card0 with drm-driver: evdi and drm-client-id 3
-        std::fs::write(
+        fs::write(
             fdinfo_dir.join("13"),
             "drm-driver:\tevdi\ndrm-client-id:\t3\n",
         )
         .unwrap();
         // fd 15 & 16: renderD128 with drm-driver: msm and same drm-client-id 3
-        std::fs::write(
+        fs::write(
             fdinfo_dir.join("15"),
             "drm-driver:\tmsm\ndrm-client-id:\t3\ndrm-engine-gpu:\t100 ns\ndrm-total-memory:\t1024 KiB\n",
         )
         .unwrap();
-        std::fs::write(
+        fs::write(
             fdinfo_dir.join("16"),
             "drm-driver:\tmsm\ndrm-client-id:\t3\ndrm-engine-gpu:\t100 ns\ndrm-total-memory:\t1024 KiB\n",
         )
         .unwrap();
         // fd 36: card4 with drm-driver: msm and same drm-client-id 3 (different DRM device!)
-        std::fs::write(
+        fs::write(
             fdinfo_dir.join("36"),
             "drm-driver:\tmsm\ndrm-client-id:\t3\ndrm-engine-gpu:\t200 ns\ndrm-total-memory:\t2048 KiB\n",
         )
@@ -815,22 +815,22 @@ mod tests {
 
         // Kernel thread (empty cmdline)
         let p2 = proc_dir.join("2");
-        std::fs::create_dir_all(&p2).unwrap();
-        std::fs::write(p2.join("cmdline"), b"").unwrap();
+        fs::create_dir_all(&p2).unwrap();
+        fs::write(p2.join("cmdline"), b"").unwrap();
 
         // Daemon cdsprpcd -> filtered out of FastRPC
         let p101 = proc_dir.join("101");
-        std::fs::create_dir_all(p101.join("fd")).unwrap();
-        std::fs::write(p101.join("comm"), "cdsprpcd\n").unwrap();
-        std::fs::write(p101.join("cmdline"), b"/usr/sbin/cdsprpcd\0").unwrap();
+        fs::create_dir_all(p101.join("fd")).unwrap();
+        fs::write(p101.join("comm"), "cdsprpcd\n").unwrap();
+        fs::write(p101.join("cmdline"), b"/usr/sbin/cdsprpcd\0").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink("/dev/fastrpc-cdsp", p101.join("fd/0")).unwrap();
 
         // Real llama-server
         let p105 = proc_dir.join("105");
-        std::fs::create_dir_all(p105.join("fd")).unwrap();
-        std::fs::write(p105.join("comm"), "llama-server\n").unwrap();
-        std::fs::write(
+        fs::create_dir_all(p105.join("fd")).unwrap();
+        fs::write(p105.join("comm"), "llama-server\n").unwrap();
+        fs::write(
             p105.join("cmdline"),
             b"/opt/llama-server\0-m\0/models/m.gguf\0-dev\0HTP0\0",
         )

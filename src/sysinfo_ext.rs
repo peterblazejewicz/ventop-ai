@@ -2955,9 +2955,9 @@ mod tests {
         let comm = format!("/proc/{pid}/comm");
         let mut last = String::new();
         for _ in 0..100 {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            let now = std::fs::read_to_string(&statm).unwrap_or_default();
-            let name = std::fs::read_to_string(&comm).unwrap_or_default();
+            std::thread::sleep(Duration::from_millis(20));
+            let now = fs::read_to_string(&statm).unwrap_or_default();
+            let name = fs::read_to_string(&comm).unwrap_or_default();
             if name.trim() == "sleep" && !now.is_empty() && now == last {
                 break;
             }

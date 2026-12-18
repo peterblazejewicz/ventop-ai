@@ -584,56 +584,56 @@ mod tests {
     fn test_scan_fastrpc_processes_filters_daemons_and_adsp() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_proc_scan_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
 
         // 1. PID 101: cdsprpcd (Qualcomm Compute DSP daemon) opening /dev/fastrpc-cdsp
         let p101 = temp_dir.join("proc/101");
-        std::fs::create_dir_all(p101.join("fd")).unwrap();
-        std::fs::write(p101.join("comm"), "cdsprpcd\n").unwrap();
-        std::fs::write(p101.join("cmdline"), "/usr/sbin/cdsprpcd\0").unwrap();
-        std::fs::write(p101.join("statm"), "0 3500 0\n").unwrap();
+        fs::create_dir_all(p101.join("fd")).unwrap();
+        fs::write(p101.join("comm"), "cdsprpcd\n").unwrap();
+        fs::write(p101.join("cmdline"), "/usr/sbin/cdsprpcd\0").unwrap();
+        fs::write(p101.join("statm"), "0 3500 0\n").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink("/dev/fastrpc-cdsp", p101.join("fd/0")).unwrap();
         #[cfg(not(unix))]
-        std::fs::write(p101.join("fd/0"), "/dev/fastrpc-cdsp").unwrap();
+        fs::write(p101.join("fd/0"), "/dev/fastrpc-cdsp").unwrap();
 
         // 2. PID 102: adsprpcd (Audio DSP daemon) opening /dev/fastrpc-adsp
         let p102 = temp_dir.join("proc/102");
-        std::fs::create_dir_all(p102.join("fd")).unwrap();
-        std::fs::write(p102.join("comm"), "adsprpcd\n").unwrap();
-        std::fs::write(p102.join("cmdline"), "/usr/sbin/adsprpcd\0").unwrap();
-        std::fs::write(p102.join("statm"), "0 2500 0\n").unwrap();
+        fs::create_dir_all(p102.join("fd")).unwrap();
+        fs::write(p102.join("comm"), "adsprpcd\n").unwrap();
+        fs::write(p102.join("cmdline"), "/usr/sbin/adsprpcd\0").unwrap();
+        fs::write(p102.join("statm"), "0 2500 0\n").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink("/dev/fastrpc-adsp", p102.join("fd/0")).unwrap();
         #[cfg(not(unix))]
-        std::fs::write(p102.join("fd/0"), "/dev/fastrpc-adsp").unwrap();
+        fs::write(p102.join("fd/0"), "/dev/fastrpc-adsp").unwrap();
 
         // 3. PID 103: fastrpc-daemon opening /dev/fastrpc-cdsp
         let p103 = temp_dir.join("proc/103");
-        std::fs::create_dir_all(p103.join("fd")).unwrap();
-        std::fs::write(p103.join("comm"), "fastrpc-daemon\n").unwrap();
-        std::fs::write(p103.join("cmdline"), "/usr/bin/fastrpc-daemon\0").unwrap();
-        std::fs::write(p103.join("statm"), "0 1000 0\n").unwrap();
+        fs::create_dir_all(p103.join("fd")).unwrap();
+        fs::write(p103.join("comm"), "fastrpc-daemon\n").unwrap();
+        fs::write(p103.join("cmdline"), "/usr/bin/fastrpc-daemon\0").unwrap();
+        fs::write(p103.join("statm"), "0 1000 0\n").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink("/dev/fastrpc-cdsp", p103.join("fd/0")).unwrap();
         #[cfg(not(unix))]
-        std::fs::write(p103.join("fd/0"), "/dev/fastrpc-cdsp").unwrap();
+        fs::write(p103.join("fd/0"), "/dev/fastrpc-cdsp").unwrap();
 
         // 4. PID 104: pulseaudio audio client opening /dev/fastrpc-adsp
         let p104 = temp_dir.join("proc/104");
-        std::fs::create_dir_all(p104.join("fd")).unwrap();
-        std::fs::write(p104.join("comm"), "pulseaudio\n").unwrap();
-        std::fs::write(p104.join("cmdline"), "/usr/bin/pulseaudio\0").unwrap();
-        std::fs::write(p104.join("statm"), "0 8000 0\n").unwrap();
+        fs::create_dir_all(p104.join("fd")).unwrap();
+        fs::write(p104.join("comm"), "pulseaudio\n").unwrap();
+        fs::write(p104.join("cmdline"), "/usr/bin/pulseaudio\0").unwrap();
+        fs::write(p104.join("statm"), "0 8000 0\n").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink("/dev/fastrpc-adsp", p104.join("fd/0")).unwrap();
         #[cfg(not(unix))]
-        std::fs::write(p104.join("fd/0"), "/dev/fastrpc-adsp").unwrap();
+        fs::write(p104.join("fd/0"), "/dev/fastrpc-adsp").unwrap();
 
         // 5. PID 105: genuine llama-server process opening /dev/fastrpc-cdsp
         let p105 = temp_dir.join("proc/105");
-        std::fs::create_dir_all(p105.join("fd")).unwrap();
-        std::fs::write(p105.join("comm"), "llama-server\n").unwrap();
+        fs::create_dir_all(p105.join("fd")).unwrap();
+        fs::write(p105.join("comm"), "llama-server\n").unwrap();
         let cmd = [
             "/opt/bin/llama-server",
             "-m",
@@ -644,12 +644,12 @@ mod tests {
             "4",
         ]
         .join("\0");
-        std::fs::write(p105.join("cmdline"), cmd).unwrap();
-        std::fs::write(p105.join("statm"), "0 716800 0\n").unwrap(); // 716800 pages * 4KB = 2800 MB
+        fs::write(p105.join("cmdline"), cmd).unwrap();
+        fs::write(p105.join("statm"), "0 716800 0\n").unwrap(); // 716800 pages * 4KB = 2800 MB
         #[cfg(unix)]
         std::os::unix::fs::symlink("/dev/fastrpc-cdsp", p105.join("fd/0")).unwrap();
         #[cfg(not(unix))]
-        std::fs::write(p105.join("fd/0"), "/dev/fastrpc-cdsp").unwrap();
+        fs::write(p105.join("fd/0"), "/dev/fastrpc-cdsp").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let procs = scan_fastrpc_processes();
@@ -666,6 +666,6 @@ mod tests {
         assert_eq!(procs[0].rss_mb, 2800);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

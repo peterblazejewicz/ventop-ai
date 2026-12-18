@@ -149,7 +149,7 @@ pub fn reset_gpu_tracker() {
 
 /// List the fd numbers in a `/proc/<pid>/fd` directory that point at a DRM node,
 /// filtered to nodes exposing DRM fdinfo metrics and deduplicated by `(device_target, drm-client-id)`.
-fn list_drm_fds(fd_dir: &std::path::Path) -> Vec<String> {
+fn list_drm_fds(fd_dir: &Path) -> Vec<String> {
     let mut raw: Vec<(String, String)> = Vec::new();
     #[cfg(unix)]
     {
@@ -740,13 +740,13 @@ mod tests {
     #[test]
     fn test_dynamic_gpu_devfreq_discovery() {
         let temp_dir = std::env::temp_dir().join(format!("ventop_hw_gpu_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let gpu_node = temp_dir.join("sys/class/devfreq/kgsl-3d0.gpu");
-        std::fs::create_dir_all(&gpu_node).unwrap();
+        fs::create_dir_all(&gpu_node).unwrap();
 
-        std::fs::write(gpu_node.join("cur_freq"), "623000000\n").unwrap();
-        std::fs::write(gpu_node.join("governor"), "msm-adreno-tz\n").unwrap();
-        std::fs::write(
+        fs::write(gpu_node.join("cur_freq"), "623000000\n").unwrap();
+        fs::write(gpu_node.join("governor"), "msm-adreno-tz\n").unwrap();
+        fs::write(
             gpu_node.join("available_frequencies"),
             "315000000 623000000 877000000\n",
         )
@@ -760,15 +760,15 @@ mod tests {
         assert_eq!(metrics.available_frequencies_mhz, vec![315, 623, 877]);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_dynamic_gpu_devfreq_missing() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_gpu_missing_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        std::fs::create_dir_all(&temp_dir).unwrap();
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         reset_gpu_tracker();
@@ -778,7 +778,7 @@ mod tests {
         assert!(metrics.available_frequencies_mhz.is_empty());
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]

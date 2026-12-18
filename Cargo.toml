@@ -29,6 +29,7 @@ tempfile = "3"
 [lints.rust]
 unsafe_code = "allow"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg()'] }
+unused_qualifications = "warn"
 
 [lints.clippy]
 undocumented_unsafe_blocks = "warn"

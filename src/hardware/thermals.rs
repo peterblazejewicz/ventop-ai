@@ -120,22 +120,17 @@ fn discover_thermal_zones() -> Vec<(String, String)> {
 /// Filter and consolidate the 48 hardware thermal zones into 6 key operational metrics
 pub fn get_consolidated_thermals() -> VentunoThermals {
     if crate::file_cache::is_default_sysfs_root() {
-        static CACHE: std::sync::Mutex<Option<(VentunoThermals, std::time::Instant)>> =
-            std::sync::Mutex::new(None);
+        static CACHE: Mutex<Option<(VentunoThermals, Instant)>> = Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {
-                if crate::tick_cache::is_fresh(
-                    ts,
-                    std::time::Instant::now(),
-                    crate::tick_cache::ONE_TICK,
-                ) {
+                if crate::tick_cache::is_fresh(ts, Instant::now(), crate::tick_cache::ONE_TICK) {
                     return cached.clone();
                 }
             }
         }
         let fresh = edgetop_core::prof::time("thermals.read", read_consolidated_thermals_default);
         if let Ok(mut guard) = CACHE.lock() {
-            *guard = Some((fresh.clone(), std::time::Instant::now()));
+            *guard = Some((fresh.clone(), Instant::now()));
         }
         return fresh;
     }

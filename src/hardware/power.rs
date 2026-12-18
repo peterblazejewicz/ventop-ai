@@ -700,31 +700,31 @@ mod tests {
     #[test]
     fn test_dynamic_hwmon_prioritization_and_fan_channels() {
         let temp_dir = std::env::temp_dir().join(format!("ventop_hw_hwmon_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let hwmon0 = temp_dir.join("sys/class/hwmon/hwmon0");
         let hwmon17 = temp_dir.join("sys/class/hwmon/hwmon17");
         let hwmon8 = temp_dir.join("sys/class/hwmon/hwmon8");
-        std::fs::create_dir_all(&hwmon0).unwrap();
-        std::fs::create_dir_all(&hwmon17).unwrap();
-        std::fs::create_dir_all(&hwmon8).unwrap();
+        fs::create_dir_all(&hwmon0).unwrap();
+        fs::create_dir_all(&hwmon17).unwrap();
+        fs::create_dir_all(&hwmon8).unwrap();
 
         // hwmon0 is generic power device (priority 1)
-        std::fs::write(hwmon0.join("name"), "generic_power\n").unwrap();
-        std::fs::write(hwmon0.join("power1_input"), "1000000\n").unwrap();
+        fs::write(hwmon0.join("name"), "generic_power\n").unwrap();
+        fs::write(hwmon0.join("power1_input"), "1000000\n").unwrap();
 
         // hwmon17 is ina232 (priority 2, must override generic_power)
-        std::fs::write(hwmon17.join("name"), "ina232\n").unwrap();
-        std::fs::write(hwmon17.join("power1_input"), "12400000\n").unwrap();
-        std::fs::write(hwmon17.join("in1_input"), "12050\n").unwrap();
-        std::fs::write(hwmon17.join("curr1_input"), "1030\n").unwrap();
+        fs::write(hwmon17.join("name"), "ina232\n").unwrap();
+        fs::write(hwmon17.join("power1_input"), "12400000\n").unwrap();
+        fs::write(hwmon17.join("in1_input"), "12050\n").unwrap();
+        fs::write(hwmon17.join("curr1_input"), "1030\n").unwrap();
 
         // hwmon8 is emc2305 with all 5 channels (fan1_input..fan5_input, only fan3_input active)
-        std::fs::write(hwmon8.join("name"), "emc2305\n").unwrap();
-        std::fs::write(hwmon8.join("fan1_input"), "0\n").unwrap();
-        std::fs::write(hwmon8.join("fan2_input"), "0\n").unwrap();
-        std::fs::write(hwmon8.join("fan3_input"), "2850\n").unwrap();
-        std::fs::write(hwmon8.join("fan4_input"), "0\n").unwrap();
-        std::fs::write(hwmon8.join("fan5_input"), "0\n").unwrap();
+        fs::write(hwmon8.join("name"), "emc2305\n").unwrap();
+        fs::write(hwmon8.join("fan1_input"), "0\n").unwrap();
+        fs::write(hwmon8.join("fan2_input"), "0\n").unwrap();
+        fs::write(hwmon8.join("fan3_input"), "2850\n").unwrap();
+        fs::write(hwmon8.join("fan4_input"), "0\n").unwrap();
+        fs::write(hwmon8.join("fan5_input"), "0\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let pf = get_hardware_power_fan();
@@ -736,29 +736,29 @@ mod tests {
         assert_eq!(pf.fan_device.as_deref(), Some("emc2305"));
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_ventuno_emc2305_five_channel_all_positions_active() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_emc5ch_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let hwmon0 = temp_dir.join("sys/class/hwmon/hwmon0");
-        std::fs::create_dir_all(&hwmon0).unwrap();
-        std::fs::write(hwmon0.join("name"), "emc2305\n").unwrap();
+        fs::create_dir_all(&hwmon0).unwrap();
+        fs::write(hwmon0.join("name"), "emc2305\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
 
         for active_ch in 1..=5 {
             for ch in 1..=5 {
                 let rpm = if ch == active_ch { 2818 } else { 0 };
-                std::fs::write(
+                fs::write(
                     hwmon0.join(format!("fan{}_input", ch)),
                     format!("{}\n", rpm),
                 )
                 .unwrap();
-                std::fs::write(hwmon0.join(format!("fan{}_fault", ch)), "0\n").unwrap();
+                fs::write(hwmon0.join(format!("fan{}_fault", ch)), "0\n").unwrap();
             }
             crate::file_cache::reset_file_cache();
 
@@ -773,30 +773,30 @@ mod tests {
         }
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_emc2305_ignores_faulted_and_saturated_fan_channels() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_emcfault_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let hwmon0 = temp_dir.join("sys/class/hwmon/hwmon0");
-        std::fs::create_dir_all(&hwmon0).unwrap();
-        std::fs::write(hwmon0.join("name"), "emc2305\n").unwrap();
+        fs::create_dir_all(&hwmon0).unwrap();
+        fs::write(hwmon0.join("name"), "emc2305\n").unwrap();
 
         // fan1: valid 2818 RPM, no fault
-        std::fs::write(hwmon0.join("fan1_input"), "2818\n").unwrap();
-        std::fs::write(hwmon0.join("fan1_fault"), "0\n").unwrap();
+        fs::write(hwmon0.join("fan1_input"), "2818\n").unwrap();
+        fs::write(hwmon0.join("fan1_fault"), "0\n").unwrap();
         // fan2: bogus 9500 RPM, faulted (fan2_fault = 1)
-        std::fs::write(hwmon0.join("fan2_input"), "9500\n").unwrap();
-        std::fs::write(hwmon0.join("fan2_fault"), "1\n").unwrap();
+        fs::write(hwmon0.join("fan2_input"), "9500\n").unwrap();
+        fs::write(hwmon0.join("fan2_fault"), "1\n").unwrap();
         // fan3: saturated 65535 RPM (> MAX_SANE_FAN_RPM), even with fan3_fault = 0
-        std::fs::write(hwmon0.join("fan3_input"), "65535\n").unwrap();
-        std::fs::write(hwmon0.join("fan3_fault"), "0\n").unwrap();
+        fs::write(hwmon0.join("fan3_input"), "65535\n").unwrap();
+        fs::write(hwmon0.join("fan3_fault"), "0\n").unwrap();
         // fan4..fan5: unused 0 RPM
-        std::fs::write(hwmon0.join("fan4_input"), "0\n").unwrap();
-        std::fs::write(hwmon0.join("fan5_input"), "0\n").unwrap();
+        fs::write(hwmon0.join("fan4_input"), "0\n").unwrap();
+        fs::write(hwmon0.join("fan5_input"), "0\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let pf = get_hardware_power_fan();
@@ -804,25 +804,25 @@ mod tests {
         assert_eq!(pf.fan_device.as_deref(), Some("emc2305"));
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_ina232_shunt_in0_vs_bus_in1_voltage_selection() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_ina232_in0_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let hwmon12 = temp_dir.join("sys/class/hwmon/hwmon12");
-        std::fs::create_dir_all(&hwmon12).unwrap();
-        std::fs::write(hwmon12.join("name"), "ina232\n").unwrap();
-        std::fs::write(hwmon12.join("power1_input"), "12400000\n").unwrap();
+        fs::create_dir_all(&hwmon12).unwrap();
+        fs::write(hwmon12.join("name"), "ina232\n").unwrap();
+        fs::write(hwmon12.join("power1_input"), "12400000\n").unwrap();
         // in0_input is shunt voltage (8 mV), in1_input is 12V bus voltage (12050 mV)
-        std::fs::write(hwmon12.join("in0_input"), "8\n").unwrap();
-        std::fs::write(hwmon12.join("in1_input"), "12050\n").unwrap();
-        std::fs::write(hwmon12.join("curr1_input"), "1030\n").unwrap();
+        fs::write(hwmon12.join("in0_input"), "8\n").unwrap();
+        fs::write(hwmon12.join("in1_input"), "12050\n").unwrap();
+        fs::write(hwmon12.join("curr1_input"), "1030\n").unwrap();
         // Non-numeric / bogus *_input files must be ignored
-        std::fs::write(hwmon12.join("in_label_input"), "99999\n").unwrap();
-        std::fs::write(hwmon12.join("power_avg_input"), "99999999\n").unwrap();
+        fs::write(hwmon12.join("in_label_input"), "99999\n").unwrap();
+        fs::write(hwmon12.join("power_avg_input"), "99999999\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let pf = get_hardware_power_fan();
@@ -831,50 +831,50 @@ mod tests {
         assert_eq!(pf.board_current_a, Some(1.03));
 
         // Verify fallback to in0_input when no in[1..]_input exists
-        std::fs::remove_file(hwmon12.join("in1_input")).unwrap();
+        fs::remove_file(hwmon12.join("in1_input")).unwrap();
         crate::file_cache::reset_file_cache();
         let pf_fallback = get_hardware_power_fan();
         assert_eq!(pf_fallback.board_voltage_v, Some(0.008));
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_multi_device_priority_hierarchy_and_no_metric_bleed() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_prio_bleed_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let hwmon0 = temp_dir.join("sys/class/hwmon/hwmon0");
         let hwmon1 = temp_dir.join("sys/class/hwmon/hwmon1");
         let hwmon2 = temp_dir.join("sys/class/hwmon/hwmon2");
         let hwmon3 = temp_dir.join("sys/class/hwmon/hwmon3");
-        std::fs::create_dir_all(&hwmon0).unwrap();
-        std::fs::create_dir_all(&hwmon1).unwrap();
-        std::fs::create_dir_all(&hwmon2).unwrap();
-        std::fs::create_dir_all(&hwmon3).unwrap();
+        fs::create_dir_all(&hwmon0).unwrap();
+        fs::create_dir_all(&hwmon1).unwrap();
+        fs::create_dir_all(&hwmon2).unwrap();
+        fs::create_dir_all(&hwmon3).unwrap();
 
         // Generic sensor (fan priority 1, 1500 RPM; power priority 1) vs pwm_fan (fan priority 2, 0 RPM)
-        std::fs::write(hwmon0.join("name"), "generic_power\n").unwrap();
-        std::fs::write(hwmon0.join("fan1_input"), "1500\n").unwrap();
+        fs::write(hwmon0.join("name"), "generic_power\n").unwrap();
+        fs::write(hwmon0.join("fan1_input"), "1500\n").unwrap();
 
-        std::fs::write(hwmon1.join("name"), "pwm_fan\n").unwrap();
-        std::fs::write(hwmon1.join("fan1_input"), "0\n").unwrap();
+        fs::write(hwmon1.join("name"), "pwm_fan\n").unwrap();
+        fs::write(hwmon1.join("fan1_input"), "0\n").unwrap();
 
         // Lower-priority power sensors in both hwmon0 and hwmon3 (so at least one is visited
         // before hwmon2 regardless of read_dir order) with voltage and current attributes
-        std::fs::write(hwmon0.join("power1_input"), "5000000\n").unwrap();
-        std::fs::write(hwmon0.join("in1_input"), "5000\n").unwrap();
-        std::fs::write(hwmon0.join("curr1_input"), "500\n").unwrap();
+        fs::write(hwmon0.join("power1_input"), "5000000\n").unwrap();
+        fs::write(hwmon0.join("in1_input"), "5000\n").unwrap();
+        fs::write(hwmon0.join("curr1_input"), "500\n").unwrap();
 
-        std::fs::write(hwmon3.join("name"), "generic_power\n").unwrap();
-        std::fs::write(hwmon3.join("power1_input"), "5000000\n").unwrap();
-        std::fs::write(hwmon3.join("in1_input"), "5000\n").unwrap();
-        std::fs::write(hwmon3.join("curr1_input"), "500\n").unwrap();
+        fs::write(hwmon3.join("name"), "generic_power\n").unwrap();
+        fs::write(hwmon3.join("power1_input"), "5000000\n").unwrap();
+        fs::write(hwmon3.join("in1_input"), "5000\n").unwrap();
+        fs::write(hwmon3.join("curr1_input"), "500\n").unwrap();
 
         // Higher-priority ina232 in hwmon2 exposing ONLY power1_input (no in*_input or curr*_input)
-        std::fs::write(hwmon2.join("name"), "ina232\n").unwrap();
-        std::fs::write(hwmon2.join("power1_input"), "11800000\n").unwrap();
+        fs::write(hwmon2.join("name"), "ina232\n").unwrap();
+        fs::write(hwmon2.join("power1_input"), "11800000\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let pf = get_hardware_power_fan();
@@ -890,8 +890,8 @@ mod tests {
         assert_eq!(pf.board_current_a, None);
 
         // Adding emc2305 (priority 3) must beat pwm_fan (priority 2)
-        std::fs::write(hwmon3.join("name"), "emc2305\n").unwrap();
-        std::fs::write(hwmon3.join("fan1_input"), "2400\n").unwrap();
+        fs::write(hwmon3.join("name"), "emc2305\n").unwrap();
+        fs::write(hwmon3.join("fan1_input"), "2400\n").unwrap();
         crate::file_cache::reset_file_cache();
 
         let pf2 = get_hardware_power_fan();
@@ -899,17 +899,17 @@ mod tests {
         assert_eq!(pf2.fan_rpm, Some(2400));
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_calibrate_idle_baseline() {
         let temp_dir = std::env::temp_dir().join(format!("ventop_hw_calib_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let hwmon0 = temp_dir.join("sys/class/hwmon/hwmon0");
-        std::fs::create_dir_all(&hwmon0).unwrap();
-        std::fs::write(hwmon0.join("name"), "ina232\n").unwrap();
-        std::fs::write(hwmon0.join("power1_input"), "10500000\n").unwrap();
+        fs::create_dir_all(&hwmon0).unwrap();
+        fs::write(hwmon0.join("name"), "ina232\n").unwrap();
+        fs::write(hwmon0.join("power1_input"), "10500000\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let calibrated = calibrate_idle_baseline(2, std::time::Duration::from_millis(1));
@@ -920,31 +920,31 @@ mod tests {
         set_idle_baseline_watts(11.3);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_fallback_generic_fan_and_thermal_hwmon_skip() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_thermal_skip_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
 
         // Create 44 thermal hwmon directories alongside emc2305 (hwmon0) and ina232 (hwmon4)
         for i in 0..46 {
             let dir = temp_dir.join(format!("sys/class/hwmon/hwmon{}", i));
-            std::fs::create_dir_all(&dir).unwrap();
+            fs::create_dir_all(&dir).unwrap();
             if i == 0 {
-                std::fs::write(dir.join("name"), "emc2305\n").unwrap();
-                std::fs::write(dir.join("fan1_input"), "2818\n").unwrap();
-                std::fs::write(dir.join("fan1_fault"), "0\n").unwrap();
+                fs::write(dir.join("name"), "emc2305\n").unwrap();
+                fs::write(dir.join("fan1_input"), "2818\n").unwrap();
+                fs::write(dir.join("fan1_fault"), "0\n").unwrap();
             } else if i == 4 {
-                std::fs::write(dir.join("name"), "ina232\n").unwrap();
-                std::fs::write(dir.join("power1_input"), "11500000\n").unwrap();
-                std::fs::write(dir.join("in1_input"), "12000\n").unwrap();
-                std::fs::write(dir.join("curr1_input"), "958\n").unwrap();
+                fs::write(dir.join("name"), "ina232\n").unwrap();
+                fs::write(dir.join("power1_input"), "11500000\n").unwrap();
+                fs::write(dir.join("in1_input"), "12000\n").unwrap();
+                fs::write(dir.join("curr1_input"), "958\n").unwrap();
             } else {
-                std::fs::write(dir.join("name"), format!("tsens_tz_sensor{}\n", i)).unwrap();
-                std::fs::write(dir.join("temp1_input"), "45000\n").unwrap();
+                fs::write(dir.join("name"), format!("tsens_tz_sensor{}\n", i)).unwrap();
+                fs::write(dir.join("temp1_input"), "45000\n").unwrap();
             }
         }
 
@@ -956,12 +956,12 @@ mod tests {
         assert_eq!(pf.power_device.as_deref(), Some("ina232"));
 
         // Verify fallback pass discovers generic fan device when no emc/fan device is present
-        std::fs::write(
+        fs::write(
             temp_dir.join("sys/class/hwmon/hwmon0/name"),
             "some_custom_asic\n",
         )
         .unwrap();
-        std::fs::write(temp_dir.join("sys/class/hwmon/hwmon0/fan1_input"), "1800\n").unwrap();
+        fs::write(temp_dir.join("sys/class/hwmon/hwmon0/fan1_input"), "1800\n").unwrap();
         crate::file_cache::reset_file_cache();
 
         let pf_fallback = get_hardware_power_fan();
@@ -969,21 +969,21 @@ mod tests {
         assert_eq!(pf_fallback.fan_device.as_deref(), Some("some_custom_asic"));
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_fan_channel_failover_helper() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hw_fan_failover_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let hwmon0 = temp_dir.join("sys/class/hwmon/hwmon0");
-        std::fs::create_dir_all(&hwmon0).unwrap();
-        std::fs::write(hwmon0.join("name"), "emc2305\n").unwrap();
-        std::fs::write(hwmon0.join("fan1_input"), "2500\n").unwrap();
-        std::fs::write(hwmon0.join("fan1_fault"), "0\n").unwrap();
-        std::fs::write(hwmon0.join("fan3_input"), "0\n").unwrap();
-        std::fs::write(hwmon0.join("fan3_fault"), "0\n").unwrap();
+        fs::create_dir_all(&hwmon0).unwrap();
+        fs::write(hwmon0.join("name"), "emc2305\n").unwrap();
+        fs::write(hwmon0.join("fan1_input"), "2500\n").unwrap();
+        fs::write(hwmon0.join("fan1_fault"), "0\n").unwrap();
+        fs::write(hwmon0.join("fan3_input"), "0\n").unwrap();
+        fs::write(hwmon0.join("fan3_fault"), "0\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let plan = StaticHwmonPlan {
@@ -1016,8 +1016,8 @@ mod tests {
         assert_eq!(fguard.as_ref().unwrap().active_channel, Some((0, 0)));
 
         // Simulate fan1 dropping to 0 and fan3 spinning up
-        std::fs::write(hwmon0.join("fan1_input"), "0\n").unwrap();
-        std::fs::write(hwmon0.join("fan3_input"), "3100\n").unwrap();
+        fs::write(hwmon0.join("fan1_input"), "0\n").unwrap();
+        fs::write(hwmon0.join("fan3_input"), "3100\n").unwrap();
         crate::file_cache::reset_file_cache();
 
         assert!(read_fan_channel(
@@ -1036,7 +1036,7 @@ mod tests {
         assert_eq!(fguard.as_ref().unwrap().active_channel, Some((0, 1)));
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]

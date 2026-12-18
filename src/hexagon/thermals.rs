@@ -215,27 +215,27 @@ mod tests {
     #[test]
     fn test_dynamic_nsp_silicon_thermals_renumbered() {
         let temp_dir = std::env::temp_dir().join(format!("ventop_hex_tz_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let tz12 = temp_dir.join("sys/class/thermal/thermal_zone12");
         let tz13 = temp_dir.join("sys/class/thermal/thermal_zone13");
         let tz25 = temp_dir.join("sys/class/thermal/thermal_zone25");
         let tz0 = temp_dir.join("sys/class/thermal/thermal_zone0");
-        std::fs::create_dir_all(&tz12).unwrap();
-        std::fs::create_dir_all(&tz13).unwrap();
-        std::fs::create_dir_all(&tz25).unwrap();
-        std::fs::create_dir_all(&tz0).unwrap();
+        fs::create_dir_all(&tz12).unwrap();
+        fs::create_dir_all(&tz13).unwrap();
+        fs::create_dir_all(&tz25).unwrap();
+        fs::create_dir_all(&tz0).unwrap();
 
-        std::fs::write(tz12.join("type"), "nsp-0-0-core\n").unwrap();
-        std::fs::write(tz12.join("temp"), "42000\n").unwrap();
+        fs::write(tz12.join("type"), "nsp-0-0-core\n").unwrap();
+        fs::write(tz12.join("temp"), "42000\n").unwrap();
 
-        std::fs::write(tz13.join("type"), "nsp-0-2-matrix\n").unwrap();
-        std::fs::write(tz13.join("temp"), "46000\n").unwrap();
+        fs::write(tz13.join("type"), "nsp-0-2-matrix\n").unwrap();
+        fs::write(tz13.join("temp"), "46000\n").unwrap();
 
-        std::fs::write(tz25.join("type"), "nsp-1-1-vtcm\n").unwrap();
-        std::fs::write(tz25.join("temp"), "41000\n").unwrap();
+        fs::write(tz25.join("type"), "nsp-1-1-vtcm\n").unwrap();
+        fs::write(tz25.join("temp"), "41000\n").unwrap();
 
-        std::fs::write(tz0.join("type"), "cpu-0-gold\n").unwrap();
-        std::fs::write(tz0.join("temp"), "55000\n").unwrap();
+        fs::write(tz0.join("type"), "cpu-0-gold\n").unwrap();
+        fs::write(tz0.join("temp"), "55000\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let thermals = get_nsp_silicon_thermals();
@@ -245,15 +245,15 @@ mod tests {
         assert_eq!(thermals.peak_celsius, Some(46));
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_dynamic_nsp_silicon_thermals_missing() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hex_tz_missing_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        std::fs::create_dir_all(&temp_dir).unwrap();
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         let thermals = get_nsp_silicon_thermals();
@@ -263,45 +263,45 @@ mod tests {
         assert_eq!(thermals.peak_celsius, None);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_dynamic_cdsp_cooling_device_renumbered() {
         let temp_dir = std::env::temp_dir().join(format!("ventop_hex_cool_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let cd22 = temp_dir.join("sys/class/thermal/cooling_device22");
-        std::fs::create_dir_all(&cd22).unwrap();
+        fs::create_dir_all(&cd22).unwrap();
 
-        std::fs::write(cd22.join("type"), "cdsp:cdsp_sw\n").unwrap();
-        std::fs::write(cd22.join("cur_state"), "2\n").unwrap();
+        fs::write(cd22.join("type"), "cdsp:cdsp_sw\n").unwrap();
+        fs::write(cd22.join("cur_state"), "2\n").unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         assert_eq!(get_cdsp_throttle_state(), Some(2));
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_dynamic_cdsp_cooling_device_missing() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hex_cool_missing_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
-        std::fs::create_dir_all(&temp_dir).unwrap();
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
 
         let _guard = EnvGuard::set_root(&temp_dir);
         assert_eq!(get_cdsp_throttle_state(), None);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_nsp_silicon_thermals_from_raw_matches_direct() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_hex_raw_match_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         for (idx, typ, val) in [
             (0, "cpu-0-0", "55000\n"),
             (5, "nsp-0-0-0-thermal", "42000\n"),
@@ -309,9 +309,9 @@ mod tests {
             (7, "nsp-1-1-0-thermal", "41000\n"),
         ] {
             let tz = temp_dir.join(format!("sys/class/thermal/thermal_zone{}", idx));
-            std::fs::create_dir_all(&tz).unwrap();
-            std::fs::write(tz.join("type"), format!("{}\n", typ)).unwrap();
-            std::fs::write(tz.join("temp"), val).unwrap();
+            fs::create_dir_all(&tz).unwrap();
+            fs::write(tz.join("type"), format!("{}\n", typ)).unwrap();
+            fs::write(tz.join("temp"), val).unwrap();
         }
 
         let _guard = EnvGuard::set_root(&temp_dir);
@@ -325,6 +325,6 @@ mod tests {
         assert_eq!(derived.peak_celsius, direct.peak_celsius);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

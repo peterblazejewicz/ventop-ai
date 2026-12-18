@@ -294,44 +294,44 @@ mod tests {
     fn test_serial_device_filters_foreign_usb() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_ab_serial_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let dev_dir = temp_dir.join("dev");
         let sysfs_acm = temp_dir.join("sys/class/tty/ttyACM0/device");
-        std::fs::create_dir_all(&dev_dir).unwrap();
-        std::fs::create_dir_all(&sysfs_acm).unwrap();
+        fs::create_dir_all(&dev_dir).unwrap();
+        fs::create_dir_all(&sysfs_acm).unwrap();
 
         // Create /dev/ttyACM0 device node file
-        std::fs::write(dev_dir.join("ttyACM0"), "").unwrap();
+        fs::write(dev_dir.join("ttyACM0"), "").unwrap();
 
         // Case 1: Foreign USB VID (e.g. 12d1 Huawei USB modem) -> Rejected
-        std::fs::write(sysfs_acm.join("idVendor"), "12d1\n").unwrap();
+        fs::write(sysfs_acm.join("idVendor"), "12d1\n").unwrap();
         let _guard = EnvGuard::set_root(&temp_dir);
         assert_eq!(get_action_brain_serial_device(), None);
 
         // Case 2: STMicroelectronics USB VID (0483) -> Accepted
-        std::fs::write(sysfs_acm.join("idVendor"), "0483\n").unwrap();
+        fs::write(sysfs_acm.join("idVendor"), "0483\n").unwrap();
         assert_eq!(
             get_action_brain_serial_device(),
             Some("/dev/ttyACM0".to_string())
         );
 
         // Case 3: Dedicated platform port /dev/ttySTM0 -> Always accepted
-        std::fs::write(dev_dir.join("ttySTM0"), "").unwrap();
+        fs::write(dev_dir.join("ttySTM0"), "").unwrap();
         assert_eq!(
             get_action_brain_serial_device(),
             Some("/dev/ttySTM0".to_string())
         );
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_socket_stale_vs_active() {
         let temp_dir = std::env::temp_dir().join(format!("ventop_ab_sock_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let run_dir = temp_dir.join("var/run");
-        std::fs::create_dir_all(&run_dir).unwrap();
+        fs::create_dir_all(&run_dir).unwrap();
         let sock_path = run_dir.join("arduino-router.sock");
 
         let _guard = EnvGuard::set_root(&temp_dir);
@@ -340,9 +340,9 @@ mod tests {
         assert!(!is_arduino_router_active());
 
         // Case 2: Regular file (not a socket)
-        std::fs::write(&sock_path, "regular text").unwrap();
+        fs::write(&sock_path, "regular text").unwrap();
         assert!(!is_arduino_router_active());
-        let _ = std::fs::remove_file(&sock_path);
+        let _ = fs::remove_file(&sock_path);
 
         #[cfg(unix)]
         {
@@ -359,6 +359,6 @@ mod tests {
         }
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

@@ -852,20 +852,20 @@ mod tests {
     fn test_storage_snapshot_mmcblk0_and_delta_io() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_storage_test_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
 
         let mmc_dir = temp_dir.join("sys/block/mmcblk0/device");
-        std::fs::create_dir_all(&mmc_dir).unwrap();
+        fs::create_dir_all(&mmc_dir).unwrap();
 
-        std::fs::write(temp_dir.join("sys/block/mmcblk0/size"), "124321792\n").unwrap();
-        std::fs::write(mmc_dir.join("life_time"), "0x01 0x01\n").unwrap();
-        std::fs::write(mmc_dir.join("pre_eol_info"), "0x01\n").unwrap();
-        std::fs::write(
+        fs::write(temp_dir.join("sys/block/mmcblk0/size"), "124321792\n").unwrap();
+        fs::write(mmc_dir.join("life_time"), "0x01 0x01\n").unwrap();
+        fs::write(mmc_dir.join("pre_eol_info"), "0x01\n").unwrap();
+        fs::write(
             temp_dir.join("sys/block/root_statvfs_mock"),
             "58945257472 50487377920 5877248000\n",
         )
         .unwrap();
-        std::fs::write(
+        fs::write(
             temp_dir.join("sys/block/mmcblk0/stat"),
             "50000 1000 100000 1000 10000 500 20000 500 0 1000 1500\n",
         )
@@ -881,7 +881,7 @@ mod tests {
         assert!((s1.root_used_pct - 89.6).abs() < 1.0);
 
         std::thread::sleep(std::time::Duration::from_millis(50));
-        std::fs::write(
+        fs::write(
             temp_dir.join("sys/block/mmcblk0/stat"),
             "50100 1000 120000 1020 10050 500 30000 520 2 1025 1540\n",
         )
@@ -894,7 +894,7 @@ mod tests {
         assert!(s2.util_pct > 0.0);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
@@ -963,7 +963,7 @@ mod tests {
     fn test_storage_snapshot_emmc_and_nvme_drives() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_storage_drives_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let block = temp_dir.join("sys/block");
         for (dev, sectors, stat) in [
             ("mmcblk0", "124321792", "1000 0 2000 0 500 0 4000 0 0 100 0"),
@@ -971,39 +971,39 @@ mod tests {
             ("mmcblk0boot0", "8192", "0 0 0 0 0 0 0 0 0 0 0"),
             ("loop0", "1000", "0 0 0 0 0 0 0 0 0 0 0"),
         ] {
-            std::fs::create_dir_all(block.join(dev).join("device")).unwrap();
-            std::fs::write(block.join(dev).join("size"), format!("{sectors}\n")).unwrap();
-            std::fs::write(block.join(dev).join("stat"), format!("{stat}\n")).unwrap();
-            std::fs::write(block.join(dev).join("removable"), "0\n").unwrap();
+            fs::create_dir_all(block.join(dev).join("device")).unwrap();
+            fs::write(block.join(dev).join("size"), format!("{sectors}\n")).unwrap();
+            fs::write(block.join(dev).join("stat"), format!("{stat}\n")).unwrap();
+            fs::write(block.join(dev).join("removable"), "0\n").unwrap();
         }
-        std::fs::write(block.join("mmcblk0/device/type"), "MMC\n").unwrap();
-        std::fs::write(block.join("mmcblk0/device/name"), "0WM20F\n").unwrap();
-        std::fs::write(
+        fs::write(block.join("mmcblk0/device/type"), "MMC\n").unwrap();
+        fs::write(block.join("mmcblk0/device/name"), "0WM20F\n").unwrap();
+        fs::write(
             block.join("nvme0n1/device/model"),
             "Viper VP4000M 500GB                     \n",
         )
         .unwrap();
         let hwmon = block.join("nvme0n1/device/hwmon3");
-        std::fs::create_dir_all(&hwmon).unwrap();
-        std::fs::write(hwmon.join("temp1_input"), "40850\n").unwrap();
-        std::fs::write(hwmon.join("temp1_max"), "89850\n").unwrap();
-        std::fs::write(hwmon.join("temp1_crit"), "94850\n").unwrap();
-        std::fs::write(block.join("nvme0n1/device/firmware_rev"), "SVN27440\n").unwrap();
+        fs::create_dir_all(&hwmon).unwrap();
+        fs::write(hwmon.join("temp1_input"), "40850\n").unwrap();
+        fs::write(hwmon.join("temp1_max"), "89850\n").unwrap();
+        fs::write(hwmon.join("temp1_crit"), "94850\n").unwrap();
+        fs::write(block.join("nvme0n1/device/firmware_rev"), "SVN27440\n").unwrap();
         let pci = block.join("nvme0n1/device/device");
-        std::fs::create_dir_all(&pci).unwrap();
-        std::fs::write(pci.join("current_link_speed"), "16.0 GT/s PCIe\n").unwrap();
-        std::fs::write(pci.join("current_link_width"), "1\n").unwrap();
-        std::fs::write(pci.join("max_link_speed"), "16.0 GT/s PCIe\n").unwrap();
-        std::fs::write(pci.join("max_link_width"), "4\n").unwrap();
-        std::fs::write(
+        fs::create_dir_all(&pci).unwrap();
+        fs::write(pci.join("current_link_speed"), "16.0 GT/s PCIe\n").unwrap();
+        fs::write(pci.join("current_link_width"), "1\n").unwrap();
+        fs::write(pci.join("max_link_speed"), "16.0 GT/s PCIe\n").unwrap();
+        fs::write(pci.join("max_link_width"), "4\n").unwrap();
+        fs::write(
             block.join("statvfs_mock"),
             "/ 58945257472 36200000000 19700000000\n\
              /boot/efi 535805952 6000000 529805952\n\
              /data 491012399104 57344 466000000000\n",
         )
         .unwrap();
-        std::fs::create_dir_all(temp_dir.join("proc")).unwrap();
-        std::fs::write(
+        fs::create_dir_all(temp_dir.join("proc")).unwrap();
+        fs::write(
             temp_dir.join("proc/mounts"),
             "/dev/mmcblk0p71 / ext4 rw 0 0\n\
              /dev/mmcblk0p69 /boot/efi vfat rw 0 0\n\
@@ -1052,7 +1052,7 @@ mod tests {
         assert!(emmc.temp_c.is_none() && emmc.pcie_link.is_none() && emmc.firmware.is_none());
 
         std::thread::sleep(std::time::Duration::from_millis(50));
-        std::fs::write(
+        fs::write(
             block.join("nvme0n1/stat"),
             "700 0 40000 0 30 0 2600 0 0 230 0\n",
         )
@@ -1068,30 +1068,30 @@ mod tests {
         assert_eq!(s2.read_bytes_per_sec, 0.0);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
     fn test_read_pcie_link_full_and_slower_speed() {
         let temp_dir =
             std::env::temp_dir().join(format!("ventop_storage_pcie_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
         let pci = temp_dir.join("sys/pci");
-        std::fs::create_dir_all(&pci).unwrap();
-        std::fs::write(pci.join("current_link_speed"), "16.0 GT/s PCIe\n").unwrap();
-        std::fs::write(pci.join("current_link_width"), "4\n").unwrap();
-        std::fs::write(pci.join("max_link_speed"), "16.0 GT/s PCIe\n").unwrap();
-        std::fs::write(pci.join("max_link_width"), "4\n").unwrap();
+        fs::create_dir_all(&pci).unwrap();
+        fs::write(pci.join("current_link_speed"), "16.0 GT/s PCIe\n").unwrap();
+        fs::write(pci.join("current_link_width"), "4\n").unwrap();
+        fs::write(pci.join("max_link_speed"), "16.0 GT/s PCIe\n").unwrap();
+        fs::write(pci.join("max_link_width"), "4\n").unwrap();
         let _guard = EnvGuard::set_root(&temp_dir);
 
         let full = read_pcie_link("/sys/pci").expect("link");
         assert!(!full.degraded);
-        std::fs::write(pci.join("current_link_speed"), "8.0 GT/s PCIe\n").unwrap();
+        fs::write(pci.join("current_link_speed"), "8.0 GT/s PCIe\n").unwrap();
         let slower = read_pcie_link("/sys/pci").expect("link");
         assert!(slower.degraded);
         assert_eq!(slower.speed, "8.0 GT/s");
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

@@ -437,12 +437,7 @@ mod tests {
     fn test_mcp_snapshot_json_matches_payload() {
         let platform = VentunoPlatform::new(Vec::new(), false);
         let sys = System::new();
-        let mut snap = collect_snapshot_continuous(
-            &sys,
-            &crate::sysinfo_ext::CpuMemSampler::default(),
-            &[],
-            false,
-        );
+        let mut snap = collect_snapshot_continuous(&sys, &CpuMemSampler::default(), &[], false);
         snap.thermals.raw_zones.insert("cpu-0-0".to_string(), 42);
         snap.cpu.total_load_pct = 63.8;
         snap.interval_ms = Some(200.0);
@@ -470,12 +465,7 @@ mod tests {
     fn test_events_keep_their_names() {
         let platform = VentunoPlatform::new(Vec::new(), false);
         let sys = System::new();
-        let mut snap = collect_snapshot_continuous(
-            &sys,
-            &crate::sysinfo_ext::CpuMemSampler::default(),
-            &[],
-            false,
-        );
+        let mut snap = collect_snapshot_continuous(&sys, &CpuMemSampler::default(), &[], false);
         let ev = |event: Cow<'static, str>| ProcessLifecycleEvent {
             event,
             pid: 7,

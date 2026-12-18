@@ -372,12 +372,7 @@ mod tests {
     #[test]
     fn test_ventop_snapshot_serialization() {
         let sys = System::new();
-        let snapshot = collect_snapshot_continuous(
-            &sys,
-            &crate::sysinfo_ext::CpuMemSampler::default(),
-            &[],
-            false,
-        );
+        let snapshot = collect_snapshot_continuous(&sys, &CpuMemSampler::default(), &[], false);
         let json = serde_json::to_string(&snapshot).expect("should serialize");
         assert!(json.contains("Arduino Ventuno Q") || json.contains("Snapdragon"));
         assert!(json.contains("\"available_bytes\":"));

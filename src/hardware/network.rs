@@ -387,37 +387,37 @@ wlp3s0: 0000   57.  -53. -256.       0      0      0      0     91        0\n";
     #[test]
     fn test_network_snapshot_ethernet_and_wlan_discovery_and_rates() {
         let temp_dir = std::env::temp_dir().join(format!("ventop_net_test_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
 
         let end0 = temp_dir.join("sys/class/net/end0/statistics");
         let wlp3s0 = temp_dir.join("sys/class/net/wlp3s0/statistics");
         let proc_net = temp_dir.join("proc/net");
-        std::fs::create_dir_all(&end0).unwrap();
-        std::fs::create_dir_all(&wlp3s0).unwrap();
-        std::fs::create_dir_all(&proc_net).unwrap();
+        fs::create_dir_all(&end0).unwrap();
+        fs::create_dir_all(&wlp3s0).unwrap();
+        fs::create_dir_all(&proc_net).unwrap();
 
-        std::fs::write(temp_dir.join("sys/class/net/end0/operstate"), "up\n").unwrap();
-        std::fs::write(temp_dir.join("sys/class/net/end0/speed"), "2500\n").unwrap();
-        std::fs::write(end0.join("rx_bytes"), "100000\n").unwrap();
-        std::fs::write(end0.join("tx_bytes"), "200000\n").unwrap();
-        std::fs::write(end0.join("rx_packets"), "100\n").unwrap();
-        std::fs::write(end0.join("tx_packets"), "200\n").unwrap();
-        std::fs::write(end0.join("rx_errors"), "0\n").unwrap();
-        std::fs::write(end0.join("tx_errors"), "0\n").unwrap();
-        std::fs::write(end0.join("rx_dropped"), "0\n").unwrap();
-        std::fs::write(end0.join("tx_dropped"), "0\n").unwrap();
+        fs::write(temp_dir.join("sys/class/net/end0/operstate"), "up\n").unwrap();
+        fs::write(temp_dir.join("sys/class/net/end0/speed"), "2500\n").unwrap();
+        fs::write(end0.join("rx_bytes"), "100000\n").unwrap();
+        fs::write(end0.join("tx_bytes"), "200000\n").unwrap();
+        fs::write(end0.join("rx_packets"), "100\n").unwrap();
+        fs::write(end0.join("tx_packets"), "200\n").unwrap();
+        fs::write(end0.join("rx_errors"), "0\n").unwrap();
+        fs::write(end0.join("tx_errors"), "0\n").unwrap();
+        fs::write(end0.join("rx_dropped"), "0\n").unwrap();
+        fs::write(end0.join("tx_dropped"), "0\n").unwrap();
 
-        std::fs::write(temp_dir.join("sys/class/net/wlp3s0/operstate"), "up\n").unwrap();
-        std::fs::write(wlp3s0.join("rx_bytes"), "500000\n").unwrap();
-        std::fs::write(wlp3s0.join("tx_bytes"), "50000\n").unwrap();
-        std::fs::write(wlp3s0.join("rx_packets"), "500\n").unwrap();
-        std::fs::write(wlp3s0.join("tx_packets"), "50\n").unwrap();
-        std::fs::write(wlp3s0.join("rx_errors"), "0\n").unwrap();
-        std::fs::write(wlp3s0.join("tx_errors"), "0\n").unwrap();
-        std::fs::write(wlp3s0.join("rx_dropped"), "91\n").unwrap();
-        std::fs::write(wlp3s0.join("tx_dropped"), "0\n").unwrap();
+        fs::write(temp_dir.join("sys/class/net/wlp3s0/operstate"), "up\n").unwrap();
+        fs::write(wlp3s0.join("rx_bytes"), "500000\n").unwrap();
+        fs::write(wlp3s0.join("tx_bytes"), "50000\n").unwrap();
+        fs::write(wlp3s0.join("rx_packets"), "500\n").unwrap();
+        fs::write(wlp3s0.join("tx_packets"), "50\n").unwrap();
+        fs::write(wlp3s0.join("rx_errors"), "0\n").unwrap();
+        fs::write(wlp3s0.join("tx_errors"), "0\n").unwrap();
+        fs::write(wlp3s0.join("rx_dropped"), "91\n").unwrap();
+        fs::write(wlp3s0.join("tx_dropped"), "0\n").unwrap();
 
-        std::fs::write(
+        fs::write(
             proc_net.join("wireless"),
             "Inter-| sta-| Quality\n face | tus | link level noise\nwlp3s0: 0000   57.  -53. -256. 0 0 0 0 91 0\n",
         )
@@ -443,14 +443,14 @@ wlp3s0: 0000   57.  -53. -256.       0      0      0      0     91        0\n";
 
         // Advance counters after 50ms and verify live throughput calculation
         std::thread::sleep(std::time::Duration::from_millis(50));
-        std::fs::write(end0.join("rx_bytes"), "150000\n").unwrap();
-        std::fs::write(end0.join("tx_bytes"), "225000\n").unwrap();
+        fs::write(end0.join("rx_bytes"), "150000\n").unwrap();
+        fs::write(end0.join("tx_bytes"), "225000\n").unwrap();
         let snap2 = get_network_snapshot();
         let eth2 = snap2.ethernet.unwrap();
         assert!(eth2.rx_bytes_per_sec > 0.0);
         assert!(eth2.tx_bytes_per_sec > 0.0);
 
         drop(_guard);
-        let _ = std::fs::remove_dir_all(&temp_dir);
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }
