@@ -25,6 +25,7 @@ pub use thermals::{
 use crate::file_cache::{is_default_sysfs_root, read_cached_file, resolve_sysfs_path};
 use edgetop_core::prof;
 use std::fs;
+use std::sync::OnceLock;
 
 /// Telemetry snapshot of the Qualcomm Hexagon Tensor NPU (HTP)
 #[derive(Debug, Clone, serde::Serialize)]
@@ -123,7 +124,7 @@ fn discover_cdsp_state_path() -> Option<String> {
 /// Dynamically find and check the CDSP remoteproc state
 pub fn get_cdsp_remoteproc_state() -> (bool, String) {
     let state_path = if is_default_sysfs_root() {
-        static STATE_PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        static STATE_PATH: OnceLock<Option<String>> = OnceLock::new();
         STATE_PATH.get_or_init(discover_cdsp_state_path).clone()
     } else {
         discover_cdsp_state_path()
@@ -158,7 +159,7 @@ pub fn collect_hexagon_snapshot_with_inputs(
 ) -> HexagonNpuSnapshot {
     let (is_running, remoteproc_state) = prof::time("npu.remoteproc", get_cdsp_remoteproc_state);
     let dev_exists = if is_default_sysfs_root() {
-        static DEV_EXISTS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        static DEV_EXISTS: OnceLock<bool> = OnceLock::new();
         *DEV_EXISTS.get_or_init(|| {
             let dev_cdsp = resolve_sysfs_path("/dev/fastrpc-cdsp");
             let dev_cdsp_sec = resolve_sysfs_path("/dev/fastrpc-cdsp-secure");

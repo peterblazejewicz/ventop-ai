@@ -5,6 +5,7 @@ use crate::file_cache::{
     is_default_sysfs_root, read_cached_i32, read_cached_u32, resolve_sysfs_path,
 };
 use std::fs;
+use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 /// Multi-zone on-die silicon thermals for the Hexagon Neural Signal Processor (NSP)
@@ -45,7 +46,7 @@ fn discover_cdsp_cooling_state_path() -> Option<String> {
 /// Read CDSP cooling/throttling state dynamically from /sys/class/thermal/cooling_device*
 pub fn get_cdsp_throttle_state() -> Option<u32> {
     let state_path = if is_default_sysfs_root() {
-        static COOLING_PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        static COOLING_PATH: OnceLock<Option<String>> = OnceLock::new();
         COOLING_PATH
             .get_or_init(discover_cdsp_cooling_state_path)
             .clone()
@@ -84,8 +85,7 @@ fn discover_nsp_thermal_zones() -> Vec<(String, String)> {
 /// Read multi-zone silicon temperatures dynamically for the NSP cluster
 pub fn get_nsp_silicon_thermals() -> NspSiliconThermals {
     if is_default_sysfs_root() {
-        static CACHE: std::sync::Mutex<Option<(NspSiliconThermals, Instant)>> =
-            std::sync::Mutex::new(None);
+        static CACHE: Mutex<Option<(NspSiliconThermals, Instant)>> = Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {
                 if crate::tick_cache::is_fresh(ts, Instant::now(), crate::tick_cache::ONE_TICK) {
@@ -175,7 +175,7 @@ fn read_nsp_silicon_thermals_inner() -> NspSiliconThermals {
     let mut peak: Option<i32> = None;
 
     let zones: Vec<(String, String)> = if is_default_sysfs_root() {
-        static NSP_ZONES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+        static NSP_ZONES: OnceLock<Vec<(String, String)>> = OnceLock::new();
         NSP_ZONES.get_or_init(discover_nsp_thermal_zones).clone()
     } else {
         discover_nsp_thermal_zones()

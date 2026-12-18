@@ -6,7 +6,7 @@ use edgetop_core::prof;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
-use std::sync::Mutex;
+use std::sync::{Mutex, Once, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Telemetry for built-in eMMC (`mmcblk0`) or NVMe (`nvme0n1`) storage drive capacity and I/O
@@ -351,7 +351,7 @@ const NVME_REFRESH: Duration = Duration::from_secs(10);
 /// Start the thread that refreshes NVMe temperature and link every 10 s (user decision
 /// 2026-12-17), so the 8-12 ms temperature read never stalls a tick.
 fn start_nvme_refresher(drives: &'static [StaticDrive]) {
-    static STARTED: std::sync::Once = std::sync::Once::new();
+    static STARTED: Once = Once::new();
     STARTED.call_once(|| {
         if !drives.iter().any(|d| d.kind == "nvme") {
             return;
@@ -724,7 +724,7 @@ fn sample_block_io(
 pub fn get_storage_snapshot() -> StorageSnapshot {
     let owned_info;
     let info: &StaticStorageDeviceInfo = if is_default_sysfs_root() {
-        static INFO: std::sync::OnceLock<StaticStorageDeviceInfo> = std::sync::OnceLock::new();
+        static INFO: OnceLock<StaticStorageDeviceInfo> = OnceLock::new();
         let info = INFO.get_or_init(discover_static_storage_info);
         start_nvme_refresher(&info.drives);
         info

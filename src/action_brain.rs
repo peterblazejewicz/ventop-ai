@@ -6,6 +6,7 @@ use crate::file_cache::{
 };
 use edgetop_core::prof;
 use std::fs;
+use std::sync::Mutex;
 use std::time::Instant;
 
 /// Status of a CAN interface exposed by the STM32H5
@@ -123,8 +124,7 @@ pub fn is_arduino_router_active() -> bool {
 pub fn get_can_interfaces() -> Vec<CanBusStatus> {
     if is_default_sysfs_root() {
         type CanPaths = Vec<(String, String, String, String)>;
-        static CAN_CACHE: std::sync::Mutex<Option<(CanPaths, Instant)>> =
-            std::sync::Mutex::new(None);
+        static CAN_CACHE: Mutex<Option<(CanPaths, Instant)>> = Mutex::new(None);
 
         let paths = {
             let mut guard = CAN_CACHE.lock().unwrap_or_else(|e| e.into_inner());
@@ -224,8 +224,7 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
 /// Collect full telemetry snapshot of the STM32H5 Action Brain
 pub fn collect_action_brain_snapshot() -> ActionBrainSnapshot {
     if is_default_sysfs_root() {
-        static CACHE: std::sync::Mutex<Option<(ActionBrainSnapshot, Instant)>> =
-            std::sync::Mutex::new(None);
+        static CACHE: Mutex<Option<(ActionBrainSnapshot, Instant)>> = Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {
                 if ts.elapsed().as_millis() < 1000 {

@@ -16,8 +16,8 @@ use edgetop_core::prof;
 use std::fs;
 #[cfg(unix)]
 use std::fs::File;
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Qualcomm Adreno GPU telemetry
@@ -284,7 +284,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     // 1. Check direct sysfs GPU busy nodes (`gpu_busy_percentage` or `gpubusy`) if exposed
     let owned_source;
     let busy_source = if is_default_sysfs_root() {
-        static GPU_BUSY_SOURCE: std::sync::OnceLock<GpuBusySource> = std::sync::OnceLock::new();
+        static GPU_BUSY_SOURCE: OnceLock<GpuBusySource> = OnceLock::new();
         GPU_BUSY_SOURCE.get_or_init(|| discover_gpu_busy_source(&base_str))
     } else {
         owned_source = discover_gpu_busy_source(&base_str);
@@ -391,7 +391,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
                         let clients = cache.pending.recheck(
                             now,
                             |pid| {
-                                let pid_path = std::path::PathBuf::from(format!("/proc/{pid}"));
+                                let pid_path = PathBuf::from(format!("/proc/{pid}"));
                                 if !pid_path.exists() {
                                     return PendingCheck::Gone;
                                 }
@@ -662,7 +662,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     (duty_pct, vram_mb)
 }
 
-fn discover_gpu_devfreq() -> Option<(std::path::PathBuf, Vec<u32>)> {
+fn discover_gpu_devfreq() -> Option<(PathBuf, Vec<u32>)> {
     let devfreq_dir = resolve_sysfs_path("/sys/class/devfreq");
     let mut gpu_devfreq_path = None;
 
@@ -697,8 +697,7 @@ fn discover_gpu_devfreq() -> Option<(std::path::PathBuf, Vec<u32>)> {
 /// Read Adreno GPU metrics dynamically from /sys/class/devfreq
 pub fn get_adreno_gpu_metrics() -> AdrenoGpuMetrics {
     let discovered = if is_default_sysfs_root() {
-        static GPU_DEVFREQ: std::sync::OnceLock<Option<(std::path::PathBuf, Vec<u32>)>> =
-            std::sync::OnceLock::new();
+        static GPU_DEVFREQ: OnceLock<Option<(PathBuf, Vec<u32>)>> = OnceLock::new();
         GPU_DEVFREQ.get_or_init(discover_gpu_devfreq).clone()
     } else {
         discover_gpu_devfreq()

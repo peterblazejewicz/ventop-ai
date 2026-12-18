@@ -5,6 +5,7 @@ use crate::file_cache::{
     is_default_sysfs_root, read_cached_file, read_cached_u32, resolve_sysfs_path,
 };
 use std::fs;
+use std::sync::OnceLock;
 
 /// Helper to parse CPU lists from sysfs (e.g. "0 1", "0-1", "4,5,6,7", "4-7")
 fn parse_cpu_list(s: &str) -> Vec<u32> {
@@ -45,7 +46,7 @@ pub struct CpuCluster {
 /// Parse CPU architecture from /proc/cpuinfo
 pub fn get_cpu_architecture() -> String {
     if is_default_sysfs_root() {
-        static CPU_ARCH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        static CPU_ARCH: OnceLock<String> = OnceLock::new();
         return CPU_ARCH
             .get_or_init(detect_cpu_architecture_uncached)
             .clone();
@@ -118,7 +119,7 @@ fn discover_num_cores() -> usize {
 /// Read per-core CPU frequencies in MHz
 pub fn get_cpu_frequencies() -> Vec<u32> {
     let num_cores = if is_default_sysfs_root() {
-        static NUM_CORES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        static NUM_CORES: OnceLock<usize> = OnceLock::new();
         *NUM_CORES.get_or_init(discover_num_cores)
     } else {
         discover_num_cores()
@@ -223,7 +224,7 @@ fn discover_policy_topologies() -> Vec<PolicyTopology> {
 pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
     let owned_policies;
     let policies: &[PolicyTopology] = if is_default_sysfs_root() {
-        static POLICIES: std::sync::OnceLock<Vec<PolicyTopology>> = std::sync::OnceLock::new();
+        static POLICIES: OnceLock<Vec<PolicyTopology>> = OnceLock::new();
         POLICIES.get_or_init(discover_policy_topologies).as_slice()
     } else {
         owned_policies = discover_policy_topologies();
@@ -304,7 +305,7 @@ pub fn get_cpu_clusters_with_load(per_core_pct: &[f32]) -> Vec<CpuCluster> {
 /// falling back to the standard Arduino Ventuno Q / Snapdragon QCS8275 layout (Cores 0-3 Big, Cores 4-7 Little).
 pub fn is_big_core(core: u32) -> bool {
     if is_default_sysfs_root() && (core as usize) < 32 {
-        static BIG_CORES: std::sync::OnceLock<[bool; 32]> = std::sync::OnceLock::new();
+        static BIG_CORES: OnceLock<[bool; 32]> = OnceLock::new();
         let arr = BIG_CORES.get_or_init(|| {
             let mut res = [false; 32];
             for (idx, val) in res.iter_mut().enumerate() {

@@ -6,6 +6,7 @@ use edgetop_core::prof;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Hardware power and fan metrics from INA232 and EMC2305 hwmon sensors
@@ -57,7 +58,7 @@ struct HwmonDeviceReadings {
 fn list_hwmon_input_prefixes(path: &Path) -> Vec<(String, String)> {
     if is_default_sysfs_root() {
         type HwmonInputMap = std::collections::HashMap<PathBuf, Vec<(String, String)>>;
-        static DIR_CACHE: std::sync::Mutex<Option<HwmonInputMap>> = std::sync::Mutex::new(None);
+        static DIR_CACHE: Mutex<Option<HwmonInputMap>> = Mutex::new(None);
         let mut guard = DIR_CACHE.lock().unwrap_or_else(|e| e.into_inner());
         let map = guard.get_or_insert_with(std::collections::HashMap::new);
         if let Some(cached) = map.get(path) {
@@ -336,8 +337,7 @@ fn read_fan_channel(input_path: &str, fault_path: &str) -> Option<u32> {
 }
 
 fn read_hardware_power_fan_default() -> HardwarePowerFan {
-    static CACHE: std::sync::Mutex<Option<(HardwarePowerFan, Instant)>> =
-        std::sync::Mutex::new(None);
+    static CACHE: Mutex<Option<(HardwarePowerFan, Instant)>> = Mutex::new(None);
     if let Ok(guard) = CACHE.lock() {
         if let Some((ref cached, ts)) = *guard {
             if ts.elapsed().as_millis() < 500 {
@@ -353,10 +353,10 @@ fn read_hardware_power_fan_default() -> HardwarePowerFan {
         }
     }
 
-    static HWMON_PLAN: std::sync::OnceLock<StaticHwmonPlan> = std::sync::OnceLock::new();
+    static HWMON_PLAN: OnceLock<StaticHwmonPlan> = OnceLock::new();
     let plan = HWMON_PLAN.get_or_init(|| prof::time("power.plan", discover_static_hwmon_plan));
 
-    static FAN_CACHE: std::sync::Mutex<Option<FanCacheState>> = std::sync::Mutex::new(None);
+    static FAN_CACHE: Mutex<Option<FanCacheState>> = Mutex::new(None);
 
     let mut result = HardwarePowerFan::default();
 
@@ -557,7 +557,7 @@ fn get_hardware_power_fan_uncached_opts(include_fan: bool) -> HardwarePowerFan {
     let mut best_fan_priority = 0u8;
 
     let devices: Vec<(PathBuf, String)> = if is_default_sysfs_root() {
-        static HWMON_DEVS: std::sync::OnceLock<Vec<(PathBuf, String)>> = std::sync::OnceLock::new();
+        static HWMON_DEVS: OnceLock<Vec<(PathBuf, String)>> = OnceLock::new();
         HWMON_DEVS.get_or_init(discover_hwmon_devices).clone()
     } else {
         discover_hwmon_devices()

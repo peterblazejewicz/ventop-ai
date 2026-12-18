@@ -3,6 +3,7 @@
 
 use crate::file_cache::{is_default_sysfs_root, resolve_sysfs_path};
 use std::fs;
+use std::sync::OnceLock;
 
 /// Platform software and build facts (kernel version, dpkg package versions, git hash)
 #[derive(Debug, Clone, serde::Serialize)]
@@ -21,7 +22,7 @@ pub struct PlatformRunFacts {
 /// Detect board name
 pub fn get_board_name() -> String {
     if is_default_sysfs_root() {
-        static BOARD_NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        static BOARD_NAME: OnceLock<String> = OnceLock::new();
         return BOARD_NAME.get_or_init(detect_board_name_uncached).clone();
     }
     detect_board_name_uncached()
@@ -61,7 +62,7 @@ fn detect_board_name_uncached() -> String {
 /// Detect Qualcomm SoC model
 pub fn get_soc_model() -> String {
     if is_default_sysfs_root() {
-        static SOC_MODEL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        static SOC_MODEL: OnceLock<String> = OnceLock::new();
         return SOC_MODEL.get_or_init(detect_soc_model_uncached).clone();
     }
     detect_soc_model_uncached()
@@ -106,7 +107,7 @@ fn detect_soc_model_uncached() -> String {
 
 /// Retrieve platform software and build facts, parsed strictly once at startup
 pub fn get_platform_run_facts() -> &'static PlatformRunFacts {
-    static FACTS: std::sync::OnceLock<PlatformRunFacts> = std::sync::OnceLock::new();
+    static FACTS: OnceLock<PlatformRunFacts> = OnceLock::new();
     FACTS.get_or_init(|| {
         let osrelease_path = resolve_sysfs_path("/proc/sys/kernel/osrelease");
         let kernel_version = fs::read_to_string(&osrelease_path)

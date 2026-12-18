@@ -9,6 +9,7 @@ use edgetop_core::prof;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -102,7 +103,7 @@ type NetDevStatsTuple = (u64, u64, u64, u64, u64, u64, u64, u64);
 
 fn parse_proc_net_dev(
     content: &str,
-    discovered: &[(String, &'static str, std::path::PathBuf)],
+    discovered: &[(String, &'static str, PathBuf)],
 ) -> HashMap<String, NetDevStatsTuple> {
     let mut map = HashMap::with_capacity(discovered.len());
     for line in content.lines() {
@@ -146,7 +147,7 @@ fn read_u64_stat(path: &std::path::Path) -> u64 {
 
 fn discover_net_interfaces(
     wireless_map: &HashMap<String, (u32, i32, i32)>,
-) -> Vec<(String, &'static str, std::path::PathBuf)> {
+) -> Vec<(String, &'static str, PathBuf)> {
     let net_dir = resolve_sysfs_path("/sys/class/net");
     let mut out = Vec::new();
     if let Ok(entries) = fs::read_dir(&net_dir) {
@@ -182,7 +183,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
     .unwrap_or_default();
 
     let discovered = if is_default_sysfs_root() {
-        type DiscoveredIface = (String, &'static str, std::path::PathBuf);
+        type DiscoveredIface = (String, &'static str, PathBuf);
         static IFACE_CACHE: Mutex<Option<(Vec<DiscoveredIface>, Instant)>> = Mutex::new(None);
         let mut guard = IFACE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((ref list, ts)) = *guard {

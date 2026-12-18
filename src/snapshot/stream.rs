@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::is_default_sysfs_root;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use edgetop_core::prof;
@@ -127,7 +127,7 @@ fn build_snapshot_internal(
     let timestamp_unix_ms = duration.as_millis() as u64;
 
     let host = if is_default_sysfs_root() {
-        static HOST_INFO: std::sync::OnceLock<HostInfo> = std::sync::OnceLock::new();
+        static HOST_INFO: OnceLock<HostInfo> = OnceLock::new();
         HOST_INFO
             .get_or_init(|| HostInfo {
                 board: get_board_name(),

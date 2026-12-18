@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::fs;
 #[cfg(unix)]
 use std::fs::File;
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -269,7 +270,7 @@ pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
                         let clients = cache.pending.recheck(
                             now,
                             |pid| {
-                                let pid_path = std::path::PathBuf::from(format!("/proc/{pid}"));
+                                let pid_path = PathBuf::from(format!("/proc/{pid}"));
                                 if !pid_path.exists() {
                                     return PendingCheck::Gone;
                                 }
