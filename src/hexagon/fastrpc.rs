@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::resolve_sysfs_path;
+use crate::file_cache::{is_default_sysfs_root, resolve_sysfs_path};
 use crate::hardware::gpu::parse_drm_fdinfo_with_client;
 use crate::hardware::is_big_core;
 use crate::hexagon::inference::{
@@ -232,7 +232,7 @@ fn build_fastrpc_process(
 /// 1. Command-line inspection (/proc/*/cmdline, world-readable) matching HTP / QNN / llama-server
 /// 2. File descriptor inspection (/proc/*/fd, when elevated) matching /dev/fastrpc-cdsp*
 pub fn scan_fastrpc_processes() -> Vec<FastRpcProcess> {
-    let is_default_root = crate::file_cache::is_default_sysfs_root();
+    let is_default_root = is_default_sysfs_root();
     let now = Instant::now();
 
     let mut found_map: HashMap<u32, FastRpcProcess> = HashMap::new();

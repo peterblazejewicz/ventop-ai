@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_i32, resolve_sysfs_path};
+use crate::file_cache::{is_default_sysfs_root, read_cached_i32, resolve_sysfs_path};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::fs;
@@ -119,7 +119,7 @@ fn discover_thermal_zones() -> Vec<(String, String)> {
 
 /// Filter and consolidate the 48 hardware thermal zones into 6 key operational metrics
 pub fn get_consolidated_thermals() -> VentunoThermals {
-    if crate::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         static CACHE: Mutex<Option<(VentunoThermals, Instant)>> = Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {

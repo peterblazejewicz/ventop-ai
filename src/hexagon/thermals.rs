@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_i32, read_cached_u32, resolve_sysfs_path};
+use crate::file_cache::{
+    is_default_sysfs_root, read_cached_i32, read_cached_u32, resolve_sysfs_path,
+};
 use std::fs;
 
 /// Multi-zone on-die silicon thermals for the Hexagon Neural Signal Processor (NSP)
@@ -41,7 +43,7 @@ fn discover_cdsp_cooling_state_path() -> Option<String> {
 
 /// Read CDSP cooling/throttling state dynamically from /sys/class/thermal/cooling_device*
 pub fn get_cdsp_throttle_state() -> Option<u32> {
-    let state_path = if crate::file_cache::is_default_sysfs_root() {
+    let state_path = if is_default_sysfs_root() {
         static COOLING_PATH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
         COOLING_PATH
             .get_or_init(discover_cdsp_cooling_state_path)
@@ -80,7 +82,7 @@ fn discover_nsp_thermal_zones() -> Vec<(String, String)> {
 
 /// Read multi-zone silicon temperatures dynamically for the NSP cluster
 pub fn get_nsp_silicon_thermals() -> NspSiliconThermals {
-    if crate::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         static CACHE: std::sync::Mutex<Option<(NspSiliconThermals, std::time::Instant)>> =
             std::sync::Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
@@ -175,7 +177,7 @@ fn read_nsp_silicon_thermals_inner() -> NspSiliconThermals {
     let mut vtcm_max: Option<i32> = None;
     let mut peak: Option<i32> = None;
 
-    let zones: Vec<(String, String)> = if crate::file_cache::is_default_sysfs_root() {
+    let zones: Vec<(String, String)> = if is_default_sysfs_root() {
         static NSP_ZONES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
         NSP_ZONES.get_or_init(discover_nsp_thermal_zones).clone()
     } else {

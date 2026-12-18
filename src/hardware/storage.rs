@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_bytes_with, resolve_sysfs_path};
+use crate::file_cache::{is_default_sysfs_root, read_cached_bytes_with, resolve_sysfs_path};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -178,7 +178,7 @@ fn query_statvfs(mount_point: &str) -> Option<(u64, u64, u64)> {
                 return Some(t);
             }
         }
-    } else if !crate::file_cache::is_default_sysfs_root() {
+    } else if !is_default_sysfs_root() {
         return None;
     }
 
@@ -374,7 +374,7 @@ fn start_nvme_refresher(drives: &'static [StaticDrive]) {
 /// NVMe temperature and link: the refresher's latest value; read in place only on the first tick
 /// (so `--oneshot` has one) and under a fixture root.
 fn nvme_slow_facts(d: &StaticDrive) -> SlowFacts {
-    if !crate::file_cache::is_default_sysfs_root() {
+    if !is_default_sysfs_root() {
         return read_nvme_facts(d);
     }
     let mut guard = NVME_FACTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -589,7 +589,7 @@ fn read_block_mounts() -> Vec<MountEntry> {
 /// Block mounts, re-read every 15 s on the real root so a late mount (`/data` at about 18 s after
 /// boot) shows up without a restart.
 fn block_mounts() -> Vec<MountEntry> {
-    if !crate::file_cache::is_default_sysfs_root() {
+    if !is_default_sysfs_root() {
         return read_block_mounts();
     }
     static MOUNTS: Mutex<Option<(Vec<MountEntry>, Instant)>> = Mutex::new(None);
@@ -607,7 +607,7 @@ fn block_mounts() -> Vec<MountEntry> {
 /// `statvfs` of a mount point, cached per mount point on the real root: 2 s for `/` (as before),
 /// 5 s for the other mounts (`/data`, `/boot/efi`, `/var/persist`) to keep the tick cost down.
 fn cached_statvfs(mount_point: &str) -> Option<(u64, u64, u64)> {
-    if !crate::file_cache::is_default_sysfs_root() {
+    if !is_default_sysfs_root() {
         return query_statvfs(mount_point);
     }
     type VfsBytesTuple = (u64, u64, u64);
@@ -722,7 +722,7 @@ fn sample_block_io(
 /// plus every built-in drive with its mounted filesystems in `drives`.
 pub fn get_storage_snapshot() -> StorageSnapshot {
     let owned_info;
-    let info: &StaticStorageDeviceInfo = if crate::file_cache::is_default_sysfs_root() {
+    let info: &StaticStorageDeviceInfo = if is_default_sysfs_root() {
         static INFO: std::sync::OnceLock<StaticStorageDeviceInfo> = std::sync::OnceLock::new();
         let info = INFO.get_or_init(discover_static_storage_info);
         start_nvme_refresher(&info.drives);

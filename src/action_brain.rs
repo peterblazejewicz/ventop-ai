@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_file, read_cached_u64, resolve_sysfs_path};
+use crate::file_cache::{
+    is_default_sysfs_root, read_cached_file, read_cached_u64, resolve_sysfs_path,
+};
 use std::fs;
 
 /// Status of a CAN interface exposed by the STM32H5
@@ -117,7 +119,7 @@ pub fn is_arduino_router_active() -> bool {
 
 /// Inspect CAN interfaces exposed by the STM32H5 (can0, can1, can2)
 pub fn get_can_interfaces() -> Vec<CanBusStatus> {
-    if crate::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         type CanPaths = Vec<(String, String, String, String)>;
         static CAN_CACHE: std::sync::Mutex<Option<(CanPaths, std::time::Instant)>> =
             std::sync::Mutex::new(None);
@@ -219,7 +221,7 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
 
 /// Collect full telemetry snapshot of the STM32H5 Action Brain
 pub fn collect_action_brain_snapshot() -> ActionBrainSnapshot {
-    if crate::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         static CACHE: std::sync::Mutex<Option<(ActionBrainSnapshot, std::time::Instant)>> =
             std::sync::Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {

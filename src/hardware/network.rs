@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{
-    read_cached_bytes_with, read_cached_file, read_cached_u64, resolve_sysfs_path,
+    is_default_sysfs_root, read_cached_bytes_with, read_cached_file, read_cached_u64,
+    resolve_sysfs_path,
 };
 use serde::Serialize;
 use std::collections::HashMap;
@@ -179,7 +180,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
     })
     .unwrap_or_default();
 
-    let discovered = if crate::file_cache::is_default_sysfs_root() {
+    let discovered = if is_default_sysfs_root() {
         type DiscoveredIface = (String, &'static str, std::path::PathBuf);
         static IFACE_CACHE: Mutex<Option<(Vec<DiscoveredIface>, Instant)>> = Mutex::new(None);
         let mut guard = IFACE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
@@ -203,7 +204,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
     let mut interfaces = Vec::with_capacity(discovered.len());
     let now = Instant::now();
 
-    let net_dev_map = if crate::file_cache::is_default_sysfs_root() {
+    let net_dev_map = if is_default_sysfs_root() {
         read_cached_bytes_with("/proc/net/dev", |bytes| {
             std::str::from_utf8(bytes)
                 .map(|s| parse_proc_net_dev(s, &discovered))
@@ -219,7 +220,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
 
     for (name, kind, path) in discovered {
         let is_eth = kind == "ethernet";
-        let (is_up, speed_mbps) = if crate::file_cache::is_default_sysfs_root() {
+        let (is_up, speed_mbps) = if is_default_sysfs_root() {
             type LinkStateMap = HashMap<String, ((bool, Option<u32>), Instant)>;
             static LINK_CACHE: Mutex<Option<LinkStateMap>> = Mutex::new(None);
             let mut lguard = LINK_CACHE.lock().unwrap_or_else(|e| e.into_inner());

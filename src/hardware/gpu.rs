@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_file, read_cached_u32, resolve_sysfs_path};
+use crate::file_cache::{
+    is_default_sysfs_root, read_cached_file, read_cached_u32, resolve_sysfs_path,
+};
 #[cfg(not(unix))]
 use crate::proc_scan::read_small_file_stack;
 use crate::proc_scan::{
@@ -280,7 +282,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
 
     // 1. Check direct sysfs GPU busy nodes (`gpu_busy_percentage` or `gpubusy`) if exposed
     let owned_source;
-    let busy_source = if crate::file_cache::is_default_sysfs_root() {
+    let busy_source = if is_default_sysfs_root() {
         static GPU_BUSY_SOURCE: std::sync::OnceLock<GpuBusySource> = std::sync::OnceLock::new();
         GPU_BUSY_SOURCE.get_or_init(|| discover_gpu_busy_source(&base_str))
     } else {
@@ -330,7 +332,7 @@ fn read_gpu_busy_and_vram(devfreq_base: &Path) -> (Option<f32>, Option<u64>) {
     // 3. Inspect DRM client `/proc/<pid>/fdinfo/*` for `drm-engine-gpu` and `drm-total-memory`
     // Cache candidate DRM client PIDs for 2 seconds and remember non-DRM PIDs for 15 seconds.
     let now = Instant::now();
-    let is_default_root = crate::file_cache::is_default_sysfs_root();
+    let is_default_root = is_default_sysfs_root();
     let mut candidate_pids: Vec<(u32, Vec<String>)> = Vec::new();
     let mut use_cached = false;
     let mut needs_full_sweep = true;
@@ -693,7 +695,7 @@ fn discover_gpu_devfreq() -> Option<(std::path::PathBuf, Vec<u32>)> {
 
 /// Read Adreno GPU metrics dynamically from /sys/class/devfreq
 pub fn get_adreno_gpu_metrics() -> AdrenoGpuMetrics {
-    let discovered = if crate::file_cache::is_default_sysfs_root() {
+    let discovered = if is_default_sysfs_root() {
         static GPU_DEVFREQ: std::sync::OnceLock<Option<(std::path::PathBuf, Vec<u32>)>> =
             std::sync::OnceLock::new();
         GPU_DEVFREQ.get_or_init(discover_gpu_devfreq).clone()

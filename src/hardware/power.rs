@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_u32, resolve_sysfs_path};
+use crate::file_cache::{is_default_sysfs_root, read_cached_u32, resolve_sysfs_path};
 use edgetop_core::prof;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -54,7 +54,7 @@ struct HwmonDeviceReadings {
 }
 
 fn list_hwmon_input_prefixes(path: &Path) -> Vec<(String, String)> {
-    if crate::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         type HwmonInputMap = std::collections::HashMap<PathBuf, Vec<(String, String)>>;
         static DIR_CACHE: std::sync::Mutex<Option<HwmonInputMap>> = std::sync::Mutex::new(None);
         let mut guard = DIR_CACHE.lock().unwrap_or_else(|e| e.into_inner());
@@ -538,7 +538,7 @@ fn scan_all_fan_channels_and_cache(
 
 /// Read hardware fan speed and live board power draw from /sys/class/hwmon
 pub fn get_hardware_power_fan() -> HardwarePowerFan {
-    if crate::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         return read_hardware_power_fan_default();
     }
     get_hardware_power_fan_uncached()
@@ -555,7 +555,7 @@ fn get_hardware_power_fan_uncached_opts(include_fan: bool) -> HardwarePowerFan {
     let mut best_power_uw = 0u32;
     let mut best_fan_priority = 0u8;
 
-    let devices: Vec<(PathBuf, String)> = if crate::file_cache::is_default_sysfs_root() {
+    let devices: Vec<(PathBuf, String)> = if is_default_sysfs_root() {
         static HWMON_DEVS: std::sync::OnceLock<Vec<(PathBuf, String)>> = std::sync::OnceLock::new();
         HWMON_DEVS.get_or_init(discover_hwmon_devices).clone()
     } else {

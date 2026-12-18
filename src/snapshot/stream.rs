@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
+use crate::file_cache::is_default_sysfs_root;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -125,7 +126,7 @@ fn build_snapshot_internal(
     let timestamp_unix = duration.as_secs();
     let timestamp_unix_ms = duration.as_millis() as u64;
 
-    let host = if crate::file_cache::is_default_sysfs_root() {
+    let host = if is_default_sysfs_root() {
         static HOST_INFO: std::sync::OnceLock<HostInfo> = std::sync::OnceLock::new();
         HOST_INFO
             .get_or_init(|| HostInfo {
@@ -159,22 +160,21 @@ fn build_snapshot_internal(
 
     let cpu_clusters_section = prof::section("cpu.clusters");
     let clusters = get_cpu_clusters_with_load(&per_core_pct);
-    let per_core_freq_mhz = if crate::file_cache::is_default_sysfs_root()
-        && clusters.iter().any(|c| c.cur_freq_mhz > 0)
-    {
-        let num_cores = per_core_pct.len().max(8);
-        let mut freqs = vec![0u32; num_cores];
-        for cl in &clusters {
-            for &core_id in &cl.cores {
-                if (core_id as usize) < freqs.len() {
-                    freqs[core_id as usize] = cl.cur_freq_mhz;
+    let per_core_freq_mhz =
+        if is_default_sysfs_root() && clusters.iter().any(|c| c.cur_freq_mhz > 0) {
+            let num_cores = per_core_pct.len().max(8);
+            let mut freqs = vec![0u32; num_cores];
+            for cl in &clusters {
+                for &core_id in &cl.cores {
+                    if (core_id as usize) < freqs.len() {
+                        freqs[core_id as usize] = cl.cur_freq_mhz;
+                    }
                 }
             }
-        }
-        freqs
-    } else {
-        get_cpu_frequencies()
-    };
+            freqs
+        } else {
+            get_cpu_frequencies()
+        };
     drop(cpu_clusters_section);
 
     let (big_cluster_load_pct, little_cluster_load_pct) = if !per_core_pct.is_empty() {

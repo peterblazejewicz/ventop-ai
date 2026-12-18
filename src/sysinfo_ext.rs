@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::{read_cached_bytes_with, read_cached_u64};
+use crate::file_cache::{is_default_sysfs_root, read_cached_bytes_with, read_cached_u64};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
@@ -1563,7 +1563,7 @@ fn pid_may_match(pid: u32, comm: &str, patterns_lower: &[String]) -> bool {
 /// [`process_matches_patterns`] makes the final decision, as before.
 pub fn refresh_tracked_processes(sys: &mut System, patterns: &[String]) {
     #[cfg(target_os = "linux")]
-    if crate::file_cache::is_default_sysfs_root() && !patterns.is_empty() {
+    if is_default_sysfs_root() && !patterns.is_empty() {
         let mut guard = TRACK_SCAN.lock().unwrap_or_else(|e| e.into_inner());
         let scan = guard.get_or_insert_with(|| TrackScan {
             known: HashMap::new(),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
-use crate::file_cache::resolve_sysfs_path;
+use crate::file_cache::{is_default_sysfs_root, resolve_sysfs_path};
 use std::fs;
 
 /// Platform software and build facts (kernel version, dpkg package versions, git hash)
@@ -20,7 +20,7 @@ pub struct PlatformRunFacts {
 
 /// Detect board name
 pub fn get_board_name() -> String {
-    if crate::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         static BOARD_NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
         return BOARD_NAME.get_or_init(detect_board_name_uncached).clone();
     }
@@ -60,7 +60,7 @@ fn detect_board_name_uncached() -> String {
 
 /// Detect Qualcomm SoC model
 pub fn get_soc_model() -> String {
-    if crate::file_cache::is_default_sysfs_root() {
+    if is_default_sysfs_root() {
         static SOC_MODEL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
         return SOC_MODEL.get_or_init(detect_soc_model_uncached).clone();
     }
