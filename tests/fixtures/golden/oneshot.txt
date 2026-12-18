@@ -1,0 +1,68 @@
+================================================================================
+  VENTOP-AI TELEMETRY SNAPSHOT - Arduino Ventuno Q (Qualcomm QCS8275)
+================================================================================
+Kernel: 6.6.52-qli-1.3 | Arch: aarch64 | Uptime: 93784s
+Load Avg: 1.42, 1.18, 0.96
+
+--- CPU CLUSTERS (8 Cores) ---
+  Silver: 1958 MHz [governor: schedutil]
+  Gold: 2112 MHz [governor: schedutil]
+  Prime: 2361 MHz [governor: schedutil]
+  Total CPU Load: 30.2% (User: 21.5%, Sys: 6.2%, IOWait: 0.5%, Idle: 71.8%)
+
+--- THE AI BRAIN: Qualcomm Hexagon NPU (40 TOPS) ---
+  Core: HTP0 (Hexagon v75 (HTP)) | Activity: Active | GLINK IRQs: 842/s
+  Silicon Units: 4x HW Threads | 4x HVX (1024-bit) | 1x HMX Matrix | 8 MB VTCM
+  Silicon Thermals: Core/HVX: 58°C | Matrix: 61°C | VTCM: 56°C (Peak: 61°C)
+  Status: running | VRAM Allocated (DMA-BUF): 1402 MB | Throttle Level: 0/4
+  Inference Power: +3.4 W above idle (baseline: 11.3 W)
+  Polling Host CPU: 37.5%
+  Active FastRPC Workloads:
+    - PID 2412: llama-server [RSS: 1384 MB] (Model: qwen2.5-1.5b-instruct-q4_0)
+      Offload: dev=/dev/fastrpc-cdsp | layers=Some(99) | threads=Some(4) | flash_attn=true | ctx=Some(2048) | port=Some(8000) | poll_cpu=37.5%
+      Engine Metrics: prompt=0.0 TPS | decode=14.6 TPS | cached_tokens=64 | slot_state=generating_tokens
+
+--- THE ACTION BRAIN: STM32H5 Real-Time Coprocessor ---
+  MCU: STM32H5F5 (Cortex-M33 @ 250 MHz) | RTOS: Zephyr RTOS
+  Serial Link: /dev/ttySTM0 (115200 baud) | router.sock: ACTIVE
+  CAN Interfaces: can0: UP  can1: DOWN
+
+--- ADRENO 623 GPU ---
+  Clock: 479 MHz | Governor: msm-adreno-tz | Busy: 12.5% | VRAM: 96 MB
+
+--- HARDWARE POWER & FAN ---
+  Board Power: 14.70 W | Voltage: 12.06 V | Current: 1.22 A (ina232)
+  Fan Speed: 3120 RPM (emc2305)
+
+--- THERMALS (6 Consolidated Zones) ---
+  CPU Gold: 52°C | CPU Silver: 47°C | GPU: 45°C | NPU: 58°C | RAM: 44°C | Board: 39°C
+
+--- MEMORY & TRANSFERS ---
+  RAM Used: 5.00 / 15.00 GB (33.3%) | Available: 10.00 GB | Free: 8.00 GB
+  Swap Used: 144.0 / 8192.0 MB
+  ZRAM: 128.0 MB compressed -> 512.0 MB orig (Limit: 8192.0 MB)
+  Page Transfers: In 2048.0 KB/s | Out 512.0 KB/s | Faults: 1840/s (Major: 2.0/s)
+  PSI (some avg10): CPU 1.25% | Mem 0.00% | IO 0.42%
+  Qualcomm Interconnect Peak BW: 6144.0 MB/s
+
+--- BUILT-IN STORAGE & I/O ---
+  Drive: mmcblk0 | Capacity: 58.0 GB | RootFS Used: 21.0 / 52.0 GB (40.4%)
+  I/O Rate: Read 0.12 MB/s (12 IOPS) | Write 0.06 MB/s (6 IOPS) | Active Util: 1.5% | Wear: 0x01 0x01
+  Drive: nvme0n1 (NVMe, Viper VP4000M 500GB, fw VP4M1.0) | Capacity: 465.0 GB | Mounts: /data 37.0 / 458.0 GB (8.1%)
+  I/O Rate: Read 1.00 MB/s (64 IOPS) | Write 0.00 MB/s (0 IOPS) | Active Util: 3.0% | Temp: 41.0°C (warn 83°C) | PCIe: 8.0 GT/s x4 of 16.0 GT/s x4
+
+--- NETWORK INTERFACES (Ethernet & WLAN) ---
+  end0 (ethernet, UP): RX 0.02 MB/s (1024.0 MB total) | TX 0.01 MB/s (256.0 MB total) | Speed: 1000 Mbps
+  wlan0 (wlan, UP): RX 0.02 MB/s (1024.0 MB total) | TX 0.01 MB/s (256.0 MB total) | Quality: 57/70 | Signal: -53 dBm
+
+--- AI DIAGNOSTICS ---
+  Inference running on the NPU within thermal limits.
+  Active Bottlenecks: NPU decode bound
+  Recommendation: No action needed.
+
+--- TRACKED PROCESSES & CORE PLACEMENT ---
+  PID 2412: llama-server (CPU: 37.5% [Big: 31.2%, Little: 6.3%], RSS: 1384 MB, Threads: 2)
+    Core Distribution: Big (Gold/Prime): 1 threads | Little (Silver): 1 threads
+      TID 2412: llama-server -> Core 6 (Prime)
+      TID 2419: llama-worker -> Core 2 (Silv)
+================================================================================

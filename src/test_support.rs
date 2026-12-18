@@ -7,7 +7,8 @@
 //! Golden files live in `tests/fixtures/golden/<name>.txt`. Tests compare against them by
 //! default. Set `UPDATE_GOLDENS=1` to rewrite them: do that only in the commit that creates a
 //! golden, or in a commit that changes the output on purpose, and name the rewritten goldens in
-//! its message.
+//! its message. Trailing whitespace is trimmed from every line on both sides (the repository's
+//! `.editorconfig` trims it from files), so it is not part of what a golden pins.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -20,6 +21,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::style::{Color, Modifier};
 use ratatui::{Frame, Terminal};
+use tempfile::TempDir;
 
 use crate::action_brain::{ActionBrainSnapshot, CanBusStatus};
 use crate::diagnostics::AiDiagnostics;
@@ -44,12 +46,20 @@ fn golden_path(name: &str) -> PathBuf {
         .join(format!("{name}.txt"))
 }
 
+/// Every line with trailing whitespace (and any `\r`) removed, each ending in `\n`.
+fn trim_line_ends(text: &str) -> String {
+    text.lines()
+        .map(|line| format!("{}\n", line.trim_end()))
+        .collect()
+}
+
 /// Compare `actual` with the golden file `name`, or rewrite the file when `UPDATE_GOLDENS=1`.
 pub(crate) fn assert_golden(name: &str, actual: &str) {
     let path = golden_path(name);
+    let actual = trim_line_ends(actual);
     if std::env::var("UPDATE_GOLDENS").as_deref() == Ok("1") {
         fs::create_dir_all(path.parent().expect("golden dir")).expect("create golden dir");
-        fs::write(&path, actual).expect("write golden");
+        fs::write(&path, &actual).expect("write golden");
         return;
     }
     let Ok(expected) = fs::read_to_string(&path) else {
@@ -58,7 +68,7 @@ pub(crate) fn assert_golden(name: &str, actual: &str) {
             path.display()
         );
     };
-    let expected = expected.replace("\r\n", "\n");
+    let expected = trim_line_ends(&expected);
     if expected == actual {
         return;
     }
@@ -143,6 +153,39 @@ pub(crate) fn buffer_to_text(buf: &Buffer) -> String {
         }
     }
     text
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fake sysfs root
+
+/// A temporary sysfs root with the nodes the one-shot text and the memory panel read live:
+/// per-core `cpuinfo_max_freq` (Silver 0-3, Gold 4-5, Prime 6-7, as on the QCS8275) and zram0.
+/// Use it with `crate::file_cache::EnvGuard::set_root(root.path())`.
+pub(crate) fn fixture_sysfs_root() -> TempDir {
+    let root = TempDir::new().expect("temp sysfs root");
+    for core in 0..8u32 {
+        let dir = root
+            .path()
+            .join(format!("sys/devices/system/cpu/cpu{core}/cpufreq"));
+        fs::create_dir_all(&dir).unwrap();
+        let khz = match core {
+            0..=3 => 1_958_400,
+            4..=5 => 2_112_000,
+            _ => 2_361_600,
+        };
+        fs::write(dir.join("cpuinfo_max_freq"), format!("{khz}\n")).unwrap();
+    }
+    let zram = root.path().join("sys/block/zram0");
+    fs::create_dir_all(&zram).unwrap();
+    for (file, value) in [
+        ("orig_data_size", 536_870_912u64),
+        ("compr_data_size", 134_217_728),
+        ("mem_used_total", 150_994_944),
+        ("disksize", 8_589_934_592),
+    ] {
+        fs::write(zram.join(file), format!("{value}\n")).unwrap();
+    }
+    root
 }
 
 // ---------------------------------------------------------------------------------------------

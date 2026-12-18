@@ -523,3 +523,19 @@ pub fn format_oneshot(s: &VentopSnapshot) -> String {
     );
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::file_cache::EnvGuard;
+    use crate::test_support::{assert_golden, fixture_snapshot, fixture_sysfs_root};
+
+    /// The whole `--oneshot` report for the full fixture snapshot. The fake sysfs root serves
+    /// the per-core max frequencies that `get_core_cluster_label` reads for the thread lines.
+    #[test]
+    fn test_format_oneshot_matches_golden() {
+        let root = fixture_sysfs_root();
+        let _guard = EnvGuard::set_root(root.path());
+        assert_golden("oneshot", &format_oneshot(&fixture_snapshot()));
+    }
+}
