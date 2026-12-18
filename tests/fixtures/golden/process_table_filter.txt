@@ -1,0 +1,120 @@
+=== filter "" offset 0 typing false ===
+┌ Process List ────────────────────────────────────────────────────────────────────────────────────┐
+│PID      Name                     User         CPU %    Mem %    Nice   Core         Th    State  │
+│2412     llama-server             root          62.5      1.5    0      6 (Prime)    4     S      │
+│2577     Llama-Bench              root          12.0      1.5    0      4 (Gold)     4     S      │
+│3101     Łódź-worker              root           3.0      1.5    0      1 (Silv)     4     S      │
+│118      kworker/u16:2            root           0.5      1.5    0      0 (Silv)     4     S      │
+│1        systemd                  root           0.1      1.5    0      2 (Silv)     4     S      │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-99 DarkGray
+ 1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
+ 2: 0-9 DarkGray, 10-21 Magenta BOLD, 22-47 DarkGray, 48-52 Red, 53-72 DarkGray, 73-81 Yellow, 82-99 DarkGray
+ 3: 0-9 DarkGray, 10-20 White, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
+ 4: 0-9 DarkGray, 10-20 White, 21-99 DarkGray
+ 5: 0-9 DarkGray, 10-22 White, 23-99 DarkGray
+ 6: 0-9 DarkGray, 10-16 White, 17-99 DarkGray
+ 7: 0-99 DarkGray
+ 8: 0-99 DarkGray
+=== filter "LLAMA" offset 0 typing false ===
+┌ Process List [Filter: LLAMA] ────────────────────────────────────────────────────────────────────┐
+│PID      Name                     User         CPU %    Mem %    Nice   Core         Th    State  │
+│2412     llama-server             root          62.5      1.5    0      6 (Prime)    4     S      │
+│2577     Llama-Bench              root          12.0      1.5    0      4 (Gold)     4     S      │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-99 DarkGray
+ 1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
+ 2: 0-9 DarkGray, 10-21 Magenta BOLD, 22-47 DarkGray, 48-52 Red, 53-72 DarkGray, 73-81 Yellow, 82-99 DarkGray
+ 3: 0-9 DarkGray, 10-20 White, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
+ 4: 0-99 DarkGray
+ 5: 0-99 DarkGray
+ 6: 0-99 DarkGray
+ 7: 0-99 DarkGray
+ 8: 0-99 DarkGray
+=== filter "zzz" offset 0 typing false ===
+┌ Process List [Filter: zzz] ──────────────────────────────────────────────────────────────────────┐
+│PID      Name                     User         CPU %    Mem %    Nice   Core         Th    State  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-99 DarkGray
+ 1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
+ 2: 0-99 DarkGray
+ 3: 0-99 DarkGray
+ 4: 0-99 DarkGray
+ 5: 0-99 DarkGray
+ 6: 0-99 DarkGray
+ 7: 0-99 DarkGray
+ 8: 0-99 DarkGray
+=== filter "ŁÓDŹ" offset 0 typing false ===
+┌ Process List [Filter: ŁÓDŹ] ─────────────────────────────────────────────────────────────────────┐
+│PID      Name                     User         CPU %    Mem %    Nice   Core         Th    State  │
+│3101     Łódź-worker              root           3.0      1.5    0      1 (Silv)     4     S      │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-99 DarkGray
+ 1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
+ 2: 0-9 DarkGray, 10-20 White, 21-99 DarkGray
+ 3: 0-99 DarkGray
+ 4: 0-99 DarkGray
+ 5: 0-99 DarkGray
+ 6: 0-99 DarkGray
+ 7: 0-99 DarkGray
+ 8: 0-99 DarkGray
+=== filter "llama" offset 1 typing false ===
+┌ Process List [Filter: llama] [Offset: +1/2] ─────────────────────────────────────────────────────┐
+│PID      Name                     User         CPU %    Mem %    Nice   Core         Th    State  │
+│2577     Llama-Bench              root          12.0      1.5    0      4 (Gold)     4     S      │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-99 DarkGray
+ 1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
+ 2: 0-9 DarkGray, 10-20 White, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
+ 3: 0-99 DarkGray
+ 4: 0-99 DarkGray
+ 5: 0-99 DarkGray
+ 6: 0-99 DarkGray
+ 7: 0-99 DarkGray
+ 8: 0-99 DarkGray
+=== filter "ll" offset 0 typing true ===
+┌ Process List [Filter: ll_] ──────────────────────────────────────────────────────────────────────┐
+│PID      Name                     User         CPU %    Mem %    Nice   Core         Th    State  │
+│2412     llama-server             root          62.5      1.5    0      6 (Prime)    4     S      │
+│2577     Llama-Bench              root          12.0      1.5    0      4 (Gold)     4     S      │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-99 DarkGray
+ 1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
+ 2: 0-9 DarkGray, 10-21 Magenta BOLD, 22-47 DarkGray, 48-52 Red, 53-72 DarkGray, 73-81 Yellow, 82-99 DarkGray
+ 3: 0-9 DarkGray, 10-20 White, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
+ 4: 0-99 DarkGray
+ 5: 0-99 DarkGray
+ 6: 0-99 DarkGray
+ 7: 0-99 DarkGray
+ 8: 0-99 DarkGray

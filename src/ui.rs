@@ -1953,6 +1953,60 @@ mod tests {
         );
     }
 
+    fn process(pid: u32, name: &str, cpu: f32, cpu_core: u32) -> ProcessInfo {
+        ProcessInfo {
+            pid,
+            name: name.to_string(),
+            user: "root".to_string(),
+            cpu,
+            mem: 1.5,
+            nice: 0,
+            cpu_core,
+            state: 'S',
+            num_threads: 4,
+        }
+    }
+
+    /// The process table under each filter state: no filter, a filter in another case, no
+    /// match, a non-ASCII filter in another case, a filter with a scroll offset, and filter
+    /// typing mode. Core labels come from the fake sysfs root.
+    #[test]
+    fn test_process_table_filter() {
+        let root = fixture_sysfs_root();
+        let _guard = EnvGuard::set_root(root.path());
+        let processes = [
+            process(2412, "llama-server", 62.5, 6),
+            process(2577, "Llama-Bench", 12.0, 4),
+            process(3101, "Łódź-worker", 3.0, 1),
+            process(118, "kworker/u16:2", 0.5, 0),
+            process(1, "systemd", 0.1, 2),
+        ];
+        let cases: [(&str, usize, bool); 6] = [
+            ("", 0, false),
+            ("LLAMA", 0, false),
+            ("zzz", 0, false),
+            ("ŁÓDŹ", 0, false),
+            ("llama", 1, false),
+            ("ll", 0, true),
+        ];
+        let mut out = String::new();
+        for (filter, scroll_offset, filter_mode) in cases {
+            let ui_state = UiState {
+                process_filter: filter.to_string(),
+                scroll_offset,
+                filter_mode,
+                ..UiState::default()
+            };
+            out.push_str(&format!(
+                "=== filter {filter:?} offset {scroll_offset} typing {filter_mode} ===\n"
+            ));
+            out.push_str(&render_to_text(100, 9, |f| {
+                render_process_table(f, f.area(), &processes, &ui_state)
+            }));
+        }
+        assert_golden("process_table_filter", &out);
+    }
+
     fn line_text(line: &Line) -> String {
         line.spans.iter().map(|s| s.content.as_ref()).collect()
     }
