@@ -1803,9 +1803,11 @@ fn render_footer(frame: &mut Frame, area: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::file_cache::EnvGuard;
     use crate::test_support::{
-        assert_golden, fixture_action_brain, fixture_gpu, fixture_hexagon, render_to_text,
-        EngineFixture,
+        assert_golden, fixture_action_brain, fixture_gpu, fixture_hexagon, fixture_network,
+        fixture_power_fan, fixture_storage, fixture_sysfs_root, fixture_thermals,
+        fixture_transfers, render_to_text, EngineFixture,
     };
 
     /// Panel widths whose inner width (width - 2) falls on each side of the dual-brain panel's
@@ -1859,6 +1861,52 @@ mod tests {
             "dual_brain_no_process",
             &dual_brain_text(EngineFixture::NoProcess),
         );
+    }
+
+    /// Inner widths (width / 2 - 2 for each half) on each side of the mid-grid thresholds: 52, 54,
+    /// 60 and 64 on the left (memory and storage), 54, 56, 60, 62 and 64 on the right (power,
+    /// thermals and network). The last one is a wide grid where no line is cut off.
+    const MID_GRID_INNER_WIDTHS: [u16; 13] = [51, 52, 53, 54, 55, 56, 59, 60, 61, 62, 63, 64, 90];
+    /// 5 content rows today, 2 border rows and 1 spare row.
+    const MID_GRID_HEIGHT: u16 = 8;
+
+    /// The mid grid at every width in [`MID_GRID_INNER_WIDTHS`]. RAM and swap come from
+    /// `System::new()`, which reads nothing and reports 0 (sysinfo has no setters); ZRAM comes
+    /// from the fake sysfs root.
+    fn mid_grid_text(storage: &StorageSnapshot) -> String {
+        let root = fixture_sysfs_root();
+        let _guard = EnvGuard::set_root(root.path());
+        let sys = System::new();
+        let (thermals, power_fan, transfers, network) = (
+            fixture_thermals(),
+            fixture_power_fan(),
+            fixture_transfers(),
+            fixture_network(),
+        );
+        let mut out = String::new();
+        for inner in MID_GRID_INNER_WIDTHS {
+            let width = 2 * (inner + 2);
+            out.push_str(&format!("=== width {width} (inner {inner} per half) ===\n"));
+            out.push_str(&render_to_text(width, MID_GRID_HEIGHT, |f| {
+                render_mid_grid(
+                    f,
+                    f.area(),
+                    &sys,
+                    &thermals,
+                    &power_fan,
+                    &transfers,
+                    storage,
+                    &network,
+                )
+            }));
+        }
+        out
+    }
+
+    /// eMMC root drive and an NVMe drive at `/data`.
+    #[test]
+    fn test_mid_grid_emmc_root_and_nvme_data() {
+        assert_golden("mid_grid_emmc_nvme", &mid_grid_text(&fixture_storage()));
     }
 
     #[test]

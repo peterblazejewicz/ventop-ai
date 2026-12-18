@@ -1,0 +1,234 @@
+=== width 106 (inner 51 per half) ===
+┌ Memory, Transfers & Built-in Storage ─────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ──────────┐
+│LPDDR5 RAM: 0.00/0.00GB ( 0.0%) [----------]       ││Power : 14.70W [12.06V/1.22A] | Fan: 3120 RPM      │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB  ││Therm : G:52° S:47° GPU:45° NPU:58° R:44° PM:39°   │
+│Mem Xfer  : In:2048K Out:512K Flt:1840/s PSI:0.0/0.││ETH   : end0 (up 1G) | RX:0.02 TX:0.01M/s          │
+│eMMC Disk : 21.0/52.0G (40%) | R:0.1 W:0.1M/s      ││WLAN  : wlan0 (-53dBm Q57) | RX:0.02 TX:0.01M/s    │
+│NVMe Disk : /data 8%/458G 41C | R:1 W:0M/s         ││                                                   │
+│                                                   ││                                                   │
+└───────────────────────────────────────────────────┘└───────────────────────────────────────────────────┘
+--- styles
+ 0: 0-52 Green, 53-105 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-32 White, 33-52 Green, 53-53 Yellow, 54-61 Yellow BOLD, 62-67 White BOLD, 68-82 DarkGray, 83-90 Cyan BOLD, 91-98 White BOLD, 99-105 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-52 Green, 53-53 Yellow, 54-61 LightRed, 62-81 White, 82-89 Magenta BOLD, 90-95 White, 96-101 Cyan, 102-105 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-51 White, 52-52 Green, 53-53 Yellow, 54-61 LightBlue, 62-74 White, 75-94 Cyan, 95-105 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-29 White, 30-45 DarkGray, 46-52 Green, 53-53 Yellow, 54-61 LightGreen, 62-80 White, 81-100 Cyan, 101-105 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-30 White, 31-42 DarkGray, 43-52 Green, 53-105 Yellow
+ 6: 0-52 Green, 53-105 Yellow
+ 7: 0-52 Green, 53-105 Yellow
+=== width 108 (inner 52 per half) ===
+┌ Memory, Transfers & Built-in Storage ──────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ───────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------││Power : 14.70W [12.06V/1.22A] | Fan: 3120 RPM       │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB   ││Therm : G:52° S:47° GPU:45° NPU:58° R:44° PM:39°    │
+│Mem Xfer  : In:2048K Out:512K Flt:1840/s PSI:0.0/0.4││ETH   : end0 (up 1G) | RX:0.02 TX:0.01M/s           │
+│eMMC Disk : 21.0/52.0G (40%) | R:0.1 W:0.1M/s       ││WLAN  : wlan0 (-53dBm Q57) | RX:0.02 TX:0.01M/s     │
+│NVMe Disk : /data 8%/458G 41C | R:1 W:0M/s          ││                                                    │
+│                                                    ││                                                    │
+└────────────────────────────────────────────────────┘└────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-53 Green, 54-107 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-53 Green, 54-54 Yellow, 55-62 Yellow BOLD, 63-68 White BOLD, 69-83 DarkGray, 84-91 Cyan BOLD, 92-99 White BOLD, 100-107 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-53 Green, 54-54 Yellow, 55-62 LightRed, 63-82 White, 83-90 Magenta BOLD, 91-96 White, 97-102 Cyan, 103-107 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-52 White, 53-53 Green, 54-54 Yellow, 55-62 LightBlue, 63-75 White, 76-95 Cyan, 96-107 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-29 White, 30-45 DarkGray, 46-53 Green, 54-54 Yellow, 55-62 LightGreen, 63-81 White, 82-101 Cyan, 102-107 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-30 White, 31-42 DarkGray, 43-53 Green, 54-107 Yellow
+ 6: 0-53 Green, 54-107 Yellow
+ 7: 0-53 Green, 54-107 Yellow
+=== width 110 (inner 53 per half) ===
+┌ Memory, Transfers & Built-in Storage ───────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]││Power : 14.70W [12.06V/1.22A] | Fan: 3120 RPM        │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB    ││Therm : G:52° S:47° GPU:45° NPU:58° R:44° PM:39°     │
+│Mem Xfer  : In:2048K Out:512K Flt:1840/s PSI:0.0/0.4%││ETH   : end0 (up 1G) | RX:0.02 TX:0.01M/s            │
+│eMMC Disk : 21.0/52.0G (40%) | R:0.1 W:0.1M/s        ││WLAN  : wlan0 (-53dBm Q57) | RX:0.02 TX:0.01M/s      │
+│NVMe Disk : /data 8%/458G 41C | R:1 W:0M/s           ││                                                     │
+│                                                     ││                                                     │
+└─────────────────────────────────────────────────────┘└─────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-54 Green, 55-109 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-54 Green, 55-55 Yellow, 56-63 Yellow BOLD, 64-69 White BOLD, 70-84 DarkGray, 85-92 Cyan BOLD, 93-100 White BOLD, 101-109 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-54 Green, 55-55 Yellow, 56-63 LightRed, 64-83 White, 84-91 Magenta BOLD, 92-97 White, 98-103 Cyan, 104-109 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-53 White, 54-54 Green, 55-55 Yellow, 56-63 LightBlue, 64-76 White, 77-96 Cyan, 97-109 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-29 White, 30-45 DarkGray, 46-54 Green, 55-55 Yellow, 56-63 LightGreen, 64-82 White, 83-102 Cyan, 103-109 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-30 White, 31-42 DarkGray, 43-54 Green, 55-109 Yellow
+ 6: 0-54 Green, 55-109 Yellow
+ 7: 0-54 Green, 55-109 Yellow
+=== width 112 (inner 54 per half) ===
+┌ Memory, Transfers & Built-in Storage ────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ─────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------] ││Power   : 14.70W [12.06V/1.22A] | Fan: 3120 RPM       │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB     ││Thermals: G:52° S:47° GPU:45° NPU:58° RAM:44° PMIC:39°│
+│Mem Xfer  : In:2048K Out:512K/s | Flt:1840/s | PSI:0.0││Ethernet: end0 (up 1000Mbps) | RX:0.02 TX:0.01MB/s    │
+│eMMC Disk : mmcblk0 21.0/52.0G (40%) | R:0.1 W:0.1M/s ││WLAN    : wlan0 (-53dBm 57/70) | RX:0.02 TX:0.01M/s   │
+│NVMe Disk : /data 37.0/458.0G (8%) 41C | R:1.0 W:0.0M/││                                                      │
+│                                                      ││                                                      │
+└──────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-55 Green, 56-111 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-55 Green, 56-56 Yellow, 57-66 Yellow BOLD, 67-72 White BOLD, 73-87 DarkGray, 88-95 Cyan BOLD, 96-103 White BOLD, 104-111 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-55 Green, 56-56 Yellow, 57-66 LightRed, 67-86 White, 87-94 Magenta BOLD, 95-102 White, 103-110 Cyan, 111-111 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-54 White, 55-55 Green, 56-56 Yellow, 57-66 LightBlue, 67-85 White, 86-106 Cyan, 107-111 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-37 White, 38-53 DarkGray, 54-55 Green, 56-56 Yellow, 57-66 LightGreen, 67-87 White, 88-107 Cyan, 108-111 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-39 White, 40-54 DarkGray, 55-55 Green, 56-111 Yellow
+ 6: 0-55 Green, 56-111 Yellow
+ 7: 0-55 Green, 56-111 Yellow
+=== width 114 (inner 55 per half) ===
+┌ Memory, Transfers & Built-in Storage ─────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ──────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]  ││Power   : 14.70W [12.06V/1.22A] | Fan: 3120 RPM        │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB      ││Thermals: G:52° S:47° GPU:45° NPU:58° RAM:44° PMIC:39° │
+│Mem Xfer  : In:2048K Out:512K/s | Flt:1840/s | PSI:0.0/││Ethernet: end0 (up 1000Mbps) | RX:0.02 TX:0.01MB/s     │
+│eMMC Disk : mmcblk0 21.0/52.0G (40%) | R:0.1 W:0.1M/s  ││WLAN    : wlan0 (-53dBm 57/70) | RX:0.02 TX:0.01M/s    │
+│NVMe Disk : /data 37.0/458.0G (8%) 41C | R:1.0 W:0.0M/s││                                                       │
+│                                                       ││                                                       │
+└───────────────────────────────────────────────────────┘└───────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-56 Green, 57-113 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-56 Green, 57-57 Yellow, 58-67 Yellow BOLD, 68-73 White BOLD, 74-88 DarkGray, 89-96 Cyan BOLD, 97-104 White BOLD, 105-113 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-56 Green, 57-57 Yellow, 58-67 LightRed, 68-87 White, 88-95 Magenta BOLD, 96-103 White, 104-111 Cyan, 112-113 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-55 White, 56-56 Green, 57-57 Yellow, 58-67 LightBlue, 68-86 White, 87-107 Cyan, 108-113 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-37 White, 38-53 DarkGray, 54-56 Green, 57-57 Yellow, 58-67 LightGreen, 68-88 White, 89-108 Cyan, 109-113 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-39 White, 40-55 DarkGray, 56-56 Green, 57-113 Yellow
+ 6: 0-56 Green, 57-113 Yellow
+ 7: 0-56 Green, 57-113 Yellow
+=== width 116 (inner 56 per half) ===
+┌ Memory, Transfers & Built-in Storage ──────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ───────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]   ││Power   : 14.70W [12.06V/1.22A] | Fan: 3120 RPM         │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB       ││Thermals: Gold:52° Silv:47° GPU:45° NPU:58° RAM:44° PMIC│
+│Mem Xfer  : In:2048K Out:512K/s | Flt:1840/s | PSI:0.0/0││Ethernet: end0 (up 1000Mbps) | RX:0.02 TX:0.01MB/s      │
+│eMMC Disk : mmcblk0 21.0/52.0G (40%) | R:0.1 W:0.1M/s   ││WLAN    : wlan0 (-53dBm 57/70) | RX:0.02 TX:0.01M/s     │
+│NVMe Disk : /data 37.0/458.0G (8%) 41C | R:1.0 W:0.0M/s ││                                                        │
+│                                                        ││                                                        │
+└────────────────────────────────────────────────────────┘└────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-57 Green, 58-115 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-57 Green, 58-58 Yellow, 59-68 Yellow BOLD, 69-74 White BOLD, 75-89 DarkGray, 90-97 Cyan BOLD, 98-105 White BOLD, 106-115 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-57 Green, 58-58 Yellow, 59-68 LightRed, 69-94 White, 95-102 Magenta BOLD, 103-110 White, 111-114 Cyan, 115-115 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-56 White, 57-57 Green, 58-58 Yellow, 59-68 LightBlue, 69-87 White, 88-108 Cyan, 109-115 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-37 White, 38-53 DarkGray, 54-57 Green, 58-58 Yellow, 59-68 LightGreen, 69-89 White, 90-109 Cyan, 110-115 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-39 White, 40-55 DarkGray, 56-57 Green, 58-115 Yellow
+ 6: 0-57 Green, 58-115 Yellow
+ 7: 0-57 Green, 58-115 Yellow
+=== width 122 (inner 59 per half) ===
+┌ Memory, Transfers & Built-in Storage ─────────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ──────────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]      ││Power   : 14.70W [12.06V/1.22A] | Fan: 3120 RPM            │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB          ││Thermals: Gold:52° Silv:47° GPU:45° NPU:58° RAM:44° PMIC:39│
+│Mem Xfer  : In:2048K Out:512K/s | Flt:1840/s | PSI:0.0/0.4%││Ethernet: end0 (up 1000Mbps) | RX:0.02 TX:0.01MB/s         │
+│eMMC Disk : mmcblk0 21.0/52.0G (40%) | R:0.1 W:0.1M/s      ││WLAN    : wlan0 (-53dBm 57/70) | RX:0.02 TX:0.01M/s        │
+│NVMe Disk : /data 37.0/458.0G (8%) 41C | R:1.0 W:0.0M/s    ││                                                           │
+│                                                           ││                                                           │
+└───────────────────────────────────────────────────────────┘└───────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-60 Green, 61-121 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-60 Green, 61-61 Yellow, 62-71 Yellow BOLD, 72-77 White BOLD, 78-92 DarkGray, 93-100 Cyan BOLD, 101-108 White BOLD, 109-121 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-60 Green, 61-61 Yellow, 62-71 LightRed, 72-97 White, 98-105 Magenta BOLD, 106-113 White, 114-120 Cyan, 121-121 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-59 White, 60-60 Green, 61-61 Yellow, 62-71 LightBlue, 72-90 White, 91-111 Cyan, 112-121 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-37 White, 38-53 DarkGray, 54-60 Green, 61-61 Yellow, 62-71 LightGreen, 72-92 White, 93-112 Cyan, 113-121 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-39 White, 40-55 DarkGray, 56-60 Green, 61-121 Yellow
+ 6: 0-60 Green, 61-121 Yellow
+ 7: 0-60 Green, 61-121 Yellow
+=== width 124 (inner 60 per half) ===
+┌ Memory, Transfers & Built-in Storage ──────────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ───────────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]       ││Board Power: 14.70 W [12.06V/1.22A @ ina232] | Fan: 3120 RPM│
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB           ││Thermals: Gold:52° Silv:47° GPU:45° NPU:58° RAM:44° PMIC:39°│
+│Mem Xfer  : In:2048K/s Out:512K/s | Flt:1840/s | PSI(M/I):0.││Ethernet: end0 (up 1000Mbps) | RX:0.02 TX:0.01MB/s          │
+│eMMC Disk : mmcblk0 21.0/52.0G (40%) | R:0.1 W:0.1M/s       ││WLAN    : wlan0 (-53dBm 57/70) | RX:0.02 TX:0.01M/s         │
+│NVMe Disk : /data 37.0/458.0G (8%) 41C | R:1.0 W:0.0M/s     ││                                                            │
+│                                                            ││                                                            │
+└────────────────────────────────────────────────────────────┘└────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-61 Green, 62-123 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-61 Green, 62-62 Yellow, 63-75 Yellow BOLD, 76-82 White BOLD, 83-106 DarkGray, 107-114 Cyan BOLD, 115-122 White BOLD, 123-123 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-61 Green, 62-62 Yellow, 63-72 LightRed, 73-98 White, 99-106 Magenta BOLD, 107-114 White, 115-122 Cyan, 123-123 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-60 White, 61-61 Green, 62-62 Yellow, 63-72 LightBlue, 73-91 White, 92-112 Cyan, 113-123 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-37 White, 38-53 DarkGray, 54-61 Green, 62-62 Yellow, 63-72 LightGreen, 73-93 White, 94-113 Cyan, 114-123 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-39 White, 40-55 DarkGray, 56-61 Green, 62-123 Yellow
+ 6: 0-61 Green, 62-123 Yellow
+ 7: 0-61 Green, 62-123 Yellow
+=== width 126 (inner 61 per half) ===
+┌ Memory, Transfers & Built-in Storage ───────────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ────────────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]        ││Board Power: 14.70 W [12.06V/1.22A @ ina232] | Fan: 3120 RPM │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB            ││Thermals: Gold:52° Silv:47° GPU:45° NPU:58° RAM:44° PMIC:39° │
+│Mem Xfer  : In:2048K/s Out:512K/s | Flt:1840/s | PSI(M/I):0.0││Ethernet: end0 (up 1000Mbps) | RX:0.02 TX:0.01MB/s           │
+│eMMC Disk : mmcblk0 21.0/52.0G (40%) | R:0.1 W:0.1M/s        ││WLAN    : wlan0 (-53dBm 57/70) | RX:0.02 TX:0.01M/s          │
+│NVMe Disk : /data 37.0/458.0G (8%) 41C | R:1.0 W:0.0M/s      ││                                                             │
+│                                                             ││                                                             │
+└─────────────────────────────────────────────────────────────┘└─────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-62 Green, 63-125 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-62 Green, 63-63 Yellow, 64-76 Yellow BOLD, 77-83 White BOLD, 84-107 DarkGray, 108-115 Cyan BOLD, 116-123 White BOLD, 124-125 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-62 Green, 63-63 Yellow, 64-73 LightRed, 74-99 White, 100-107 Magenta BOLD, 108-115 White, 116-123 Cyan, 124-125 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-61 White, 62-62 Green, 63-63 Yellow, 64-73 LightBlue, 74-92 White, 93-113 Cyan, 114-125 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-37 White, 38-53 DarkGray, 54-62 Green, 63-63 Yellow, 64-73 LightGreen, 74-94 White, 95-114 Cyan, 115-125 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-39 White, 40-55 DarkGray, 56-62 Green, 63-125 Yellow
+ 6: 0-62 Green, 63-125 Yellow
+ 7: 0-62 Green, 63-125 Yellow
+=== width 128 (inner 62 per half) ===
+┌ Memory, Transfers & Built-in Storage ────────────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ─────────────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]         ││Board Power: 14.70 W [12.06V/1.22A @ ina232] | Fan: 3120 RPM  │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB             ││Thermals: Gold:52° Silv:47° GPU:45° NPU:58° RAM:44° PMIC:39°  │
+│Mem Xfer  : In:2048K/s Out:512K/s | Flt:1840/s | PSI(M/I):0.0/││Ethernet: end0 (up 1000Mbps) | RX:0.02MB/s TX:0.01MB/s        │
+│eMMC Disk : mmcblk0 21.0/52.0G (40%) | R:0.1 W:0.1M/s         ││WLAN    : wlan0 (up -53dBm Q:57/70) | RX:0.02MB/s TX:0.01MB/s │
+│NVMe Disk : /data 37.0/458.0G (8%) 41C | R:1.0 W:0.0M/s       ││                                                              │
+│                                                              ││                                                              │
+└──────────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-63 Green, 64-127 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-63 Green, 64-64 Yellow, 65-77 Yellow BOLD, 78-84 White BOLD, 85-108 DarkGray, 109-116 Cyan BOLD, 117-124 White BOLD, 125-127 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-63 Green, 64-64 Yellow, 65-74 LightRed, 75-100 White, 101-108 Magenta BOLD, 109-116 White, 117-124 Cyan, 125-127 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-62 White, 63-63 Green, 64-64 Yellow, 65-74 LightBlue, 75-93 White, 94-118 Cyan, 119-127 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-37 White, 38-53 DarkGray, 54-63 Green, 64-64 Yellow, 65-74 LightGreen, 75-100 White, 101-125 Cyan, 126-127 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-39 White, 40-55 DarkGray, 56-63 Green, 64-127 Yellow
+ 6: 0-63 Green, 64-127 Yellow
+ 7: 0-63 Green, 64-127 Yellow
+=== width 130 (inner 63 per half) ===
+┌ Memory, Transfers & Built-in Storage ─────────────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ──────────────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]          ││Board Power: 14.70 W [12.06V/1.22A @ ina232] | Fan: 3120 RPM   │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB              ││Thermals: Gold:52° Silv:47° GPU:45° NPU:58° RAM:44° PMIC:39°   │
+│Mem Xfer  : In:2048K/s Out:512K/s | Flt:1840/s | PSI(M/I):0.0/0││Ethernet: end0 (up 1000Mbps) | RX:0.02MB/s TX:0.01MB/s         │
+│eMMC Disk : mmcblk0 21.0/52.0G (40%) | R:0.1 W:0.1M/s          ││WLAN    : wlan0 (up -53dBm Q:57/70) | RX:0.02MB/s TX:0.01MB/s  │
+│NVMe Disk : /data 37.0/458.0G (8%) 41C | R:1.0 W:0.0M/s        ││                                                               │
+│                                                               ││                                                               │
+└───────────────────────────────────────────────────────────────┘└───────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-64 Green, 65-129 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-64 Green, 65-65 Yellow, 66-78 Yellow BOLD, 79-85 White BOLD, 86-109 DarkGray, 110-117 Cyan BOLD, 118-125 White BOLD, 126-129 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-64 Green, 65-65 Yellow, 66-75 LightRed, 76-101 White, 102-109 Magenta BOLD, 110-117 White, 118-125 Cyan, 126-129 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-63 White, 64-64 Green, 65-65 Yellow, 66-75 LightBlue, 76-94 White, 95-119 Cyan, 120-129 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-37 White, 38-53 DarkGray, 54-64 Green, 65-65 Yellow, 66-75 LightGreen, 76-101 White, 102-126 Cyan, 127-129 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-39 White, 40-55 DarkGray, 56-64 Green, 65-129 Yellow
+ 6: 0-64 Green, 65-129 Yellow
+ 7: 0-64 Green, 65-129 Yellow
+=== width 132 (inner 64 per half) ===
+┌ Memory, Transfers & Built-in Storage ──────────────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ───────────────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]           ││Board Power: 14.70 W [12.06V/1.22A @ ina232] | Fan: 3120 RPM    │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB               ││Thermals: Gold:52°C Silv:47°C GPU:45°C NPU:58°C RAM:44°C PMIC:39│
+│Mem Xfer  : In:2048K/s Out:512K/s | Flt:1840/s | PSI(M/I):0.0/0.││Ethernet: end0 (up 1000Mbps) | RX:0.02MB/s TX:0.01MB/s          │
+│eMMC Disk : mmcblk0 21.0/52.0GB (40%) | R:0.1 W:0.1MB/s (Util:2%││WLAN    : wlan0 (up -53dBm Q:57/70) | RX:0.02MB/s TX:0.01MB/s   │
+│NVMe Disk : /data 37.0/458.0GB (8%) 41C | R:1.0 W:0.0MB/s (Util:││                                                                │
+│                                                                ││                                                                │
+└────────────────────────────────────────────────────────────────┘└────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-65 Green, 66-131 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-65 Green, 66-66 Yellow, 67-79 Yellow BOLD, 80-86 White BOLD, 87-110 DarkGray, 111-118 Cyan BOLD, 119-126 White BOLD, 127-131 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-65 Green, 66-66 Yellow, 67-76 LightRed, 77-105 White, 106-114 Magenta BOLD, 115-123 White, 124-130 Cyan, 131-131 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-64 White, 65-65 Green, 66-66 Yellow, 67-76 LightBlue, 77-95 White, 96-120 Cyan, 121-131 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-38 White, 39-64 DarkGray, 65-65 Green, 66-66 Yellow, 67-76 LightGreen, 77-102 White, 103-127 Cyan, 128-131 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-40 White, 41-64 DarkGray, 65-65 Green, 66-131 Yellow
+ 6: 0-65 Green, 66-131 Yellow
+ 7: 0-65 Green, 66-131 Yellow
+=== width 184 (inner 90 per half) ===
+┌ Memory, Transfers & Built-in Storage ────────────────────────────────────────────────────┐┌ Power, Thermals & Network (ETH / Wi-Fi) ─────────────────────────────────────────────────┐
+│LPDDR5 RAM: 0.00 / 0.00 GB ( 0.0%) [----------------]                                     ││Board Power: 14.70 W [12.06V/1.22A @ ina232] | Fan: 3120 RPM                              │
+│Available : 0.00 GB | Swap: None | ZRAM:128/512MB                                         ││Thermals: Gold:52°C Silv:47°C GPU:45°C NPU:58°C RAM:44°C PMIC:39°C                        │
+│Mem Xfer  : In:2048K/s Out:512K/s | Flt:1840/s | PSI(M/I):0.0/0.4% | ICC:6144MB/s         ││Ethernet: end0 (up 1000Mbps) | RX:0.02MB/s TX:0.01MB/s                                    │
+│eMMC Disk : mmcblk0 21.0/52.0GB (40%) | R:0.1 W:0.1MB/s (Util:2%)                         ││WLAN    : wlan0 (up -53dBm Q:57/70) | RX:0.02MB/s TX:0.01MB/s                             │
+│NVMe Disk : /data 37.0/458.0GB (8%) 41C | R:1.0 W:0.0MB/s (Util:3%)                       ││                                                                                          │
+│                                                                                          ││                                                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-91 Green, 92-183 Yellow
+ 1: 0-0 Green, 1-12 Green BOLD, 13-35 White, 36-91 Green, 92-92 Yellow, 93-105 Yellow BOLD, 106-112 White BOLD, 113-136 DarkGray, 137-144 Cyan BOLD, 145-152 White BOLD, 153-183 Yellow
+ 2: 0-0 Green, 1-12 LightGreen, 13-19 White BOLD, 20-49 DarkGray, 50-91 Green, 92-92 Yellow, 93-102 LightRed, 103-131 White, 132-140 Magenta BOLD, 141-149 White, 150-158 Cyan, 159-183 Yellow
+ 3: 0-0 Green, 1-12 LightCyan, 13-81 White, 82-91 Green, 92-92 Yellow, 93-102 LightBlue, 103-121 White, 122-146 Cyan, 147-183 Yellow
+ 4: 0-0 Green, 1-12 Cyan, 13-38 White, 39-65 DarkGray, 66-91 Green, 92-92 Yellow, 93-102 LightGreen, 103-128 White, 129-153 Cyan, 154-183 Yellow
+ 5: 0-0 Green, 1-12 Cyan, 13-40 White, 41-67 DarkGray, 68-91 Green, 92-183 Yellow
+ 6: 0-91 Green, 92-183 Yellow
+ 7: 0-91 Green, 92-183 Yellow
