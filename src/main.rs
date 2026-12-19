@@ -224,13 +224,6 @@ fn run_stream_mode(opts: CliOptions) -> Result<()> {
 fn collect_tui_data(sys: &System, sort: ProcessSortMode) -> TuiData {
     let per_core_pct: Vec<f32> = sys.cpus().iter().map(|c| c.cpu_usage()).collect();
     let clusters = get_cpu_clusters_with_load(&per_core_pct);
-    let mut cpu_freqs: Vec<u32> = clusters
-        .iter()
-        .flat_map(|c| c.cores.iter().map(move |_| c.cur_freq_mhz))
-        .collect();
-    if cpu_freqs.is_empty() {
-        cpu_freqs = get_cpu_frequencies();
-    }
     let gpu = get_adreno_gpu_metrics();
     let power_fan = get_hardware_power_fan();
     let thermals = get_consolidated_thermals();
@@ -245,7 +238,6 @@ fn collect_tui_data(sys: &System, sort: ProcessSortMode) -> TuiData {
     let top_processes = get_top_processes(sys, 40, sort);
     TuiData {
         clusters,
-        cpu_freqs,
         gpu,
         power_fan,
         thermals,

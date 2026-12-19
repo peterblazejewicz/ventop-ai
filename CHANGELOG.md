@@ -4,6 +4,11 @@ All notable changes to `ventop-ai` are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- TUI: each tick no longer builds a per-core frequency list that no panel shows (and, when the
+  CPU clusters are unknown, no longer reads every core's `scaling_cur_freq` for it).
+
 ### Fixed
 
 - Three shared caches (the GLINK interrupt rate tracker, the previous `/proc/stat` sample and

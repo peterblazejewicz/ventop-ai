@@ -55,8 +55,6 @@ impl UiState {
 /// The data of one TUI frame, read once per tick by `run_tui`.
 pub struct TuiData {
     pub clusters: Vec<CpuCluster>,
-    /// Per-core frequencies; no panel shows them.
-    pub cpu_freqs: Vec<u32>,
     pub gpu: AdrenoGpuMetrics,
     pub power_fan: HardwarePowerFan,
     pub thermals: VentunoThermals,
