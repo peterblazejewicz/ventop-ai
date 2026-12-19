@@ -16,7 +16,7 @@ use crate::hardware::{
     AdrenoGpuMetrics, CpuCluster, DriveSnapshot, HardwarePowerFan, MemoryTransferMetrics,
     NetInterfaceMetrics, NetworkSnapshot, StorageSnapshot, VentunoThermals,
 };
-use crate::hexagon::HexagonNpuSnapshot;
+use crate::hexagon::{FastRpcProcess, HexagonNpuSnapshot};
 use crate::sysinfo_ext::{get_zram_info, ProcessInfo, ProcessSortMode};
 
 pub struct UiState {
@@ -520,9 +520,33 @@ fn render_dual_brain_panel(
     hexagon: &HexagonNpuSnapshot,
     action_brain: &ActionBrainSnapshot,
 ) {
-    let mut lines = Vec::new();
+    let inner_width = area.width.saturating_sub(2);
+    let mut lines = vec![
+        npu_header_line(hexagon, inner_width),
+        npu_geometry_line(hexagon, inner_width),
+        npu_thermals_line(hexagon),
+    ];
+    lines.extend(npu_workload_lines(hexagon, inner_width));
+    lines.push(gpu_line(gpu, inner_width));
+    lines.push(Line::from(Span::styled(
+        "─".repeat((inner_width as usize).max(10)),
+        Style::default().fg(Color::DarkGray),
+    )));
+    lines.push(action_brain_line(action_brain, inner_width));
+    lines.push(action_brain_status_line(action_brain, inner_width));
 
-    // 1. The AI Brain Header
+    let brain_block = Paragraph::new(lines).block(
+        Block::default()
+            .title(" Dual-Brain Telemetry (AI + Action) ")
+            .borders(Borders::ALL)
+            .style(Style::default().fg(Color::Magenta)),
+    );
+    frame.render_widget(brain_block, area);
+}
+
+/// The NPU header: name, remoteproc state and the activity, live or latched from the first
+/// engine that reports one, otherwise the snapshot's activity status.
+fn npu_header_line(hexagon: &HexagonNpuSnapshot, inner_width: u16) -> Line<'_> {
     let state_color = if hexagon.is_available {
         Color::Green
     } else {
@@ -568,9 +592,7 @@ fn render_dual_brain_panel(
         (hexagon.activity_status.to_string(), col)
     };
 
-    let inner_width = area.width.saturating_sub(2);
-
-    lines.push(Line::from(vec![
+    Line::from(vec![
         Span::styled(
             if inner_width < 66 {
                 "◆ AI BRAIN: "
@@ -602,10 +624,12 @@ fn render_dual_brain_panel(
             Style::default().fg(act_color).add_modifier(Modifier::BOLD),
         ),
         Span::raw("]"),
-    ]));
+    ])
+}
 
-    // 2. NPU Core Silicon Geometry
-    lines.push(Line::from(vec![
+/// NPU core silicon geometry: threads, HVX, HMX and VTCM.
+fn npu_geometry_line(hexagon: &HexagonNpuSnapshot, inner_width: u16) -> Line<'static> {
+    Line::from(vec![
         Span::styled(
             if inner_width < 72 {
                 "  Geometry: "
@@ -651,9 +675,11 @@ fn render_dual_brain_panel(
             format!("{}MB VTCM", hexagon.vtcm_sram_mb),
             Style::default().fg(Color::LightCyan),
         ),
-    ]));
+    ])
+}
 
-    // 3. Silicon Multi-Zone Thermals & Throttling & Interrupts
+/// NPU silicon zone temperatures, throttle level and GLINK interrupts.
+fn npu_thermals_line(hexagon: &HexagonNpuSnapshot) -> Line<'static> {
     let fmt_temp = |val: Option<i32>| -> (String, Color) {
         match val {
             Some(t) => {
@@ -684,7 +710,7 @@ fn render_dual_brain_panel(
         .map(|i| format!(" | IRQs: {}/s", i))
         .unwrap_or_default();
 
-    lines.push(Line::from(vec![
+    Line::from(vec![
         Span::styled("  Thermals: ", Style::default().fg(Color::DarkGray)),
         Span::styled("Core:", Style::default().fg(Color::DarkGray)),
         Span::styled(c_str, Style::default().fg(c_col)),
@@ -697,9 +723,98 @@ fn render_dual_brain_panel(
         Span::styled(" | Throt: ", Style::default().fg(Color::DarkGray)),
         Span::styled(throttle_str, Style::default().fg(throttle_col)),
         Span::styled(irq_str, Style::default().fg(Color::Cyan)),
-    ]));
+    ])
+}
 
-    // 4 & 5. Active LLM Workloads & HTP Offload Parameters
+/// The NPU workload lines: one process gets a title and an offload line, two or more get one
+/// row each (at most two), and none gets the idle FastRPC and VRAM lines.
+fn npu_workload_lines(hexagon: &HexagonNpuSnapshot, inner_width: u16) -> Vec<Line<'_>> {
+    match hexagon.active_processes.as_slice() {
+        [] => npu_idle_lines(hexagon),
+        [p] => vec![workload_title_line(p), workload_offload_line(p, hexagon)],
+        processes => processes
+            .iter()
+            .take(2)
+            .enumerate()
+            .map(|(idx, p)| workload_row(idx, p, inner_width))
+            .collect(),
+    }
+}
+
+/// The title line of the only NPU workload: model or process name, PID and port, polling CPU
+/// and the engine speed.
+fn workload_title_line(p: &FastRpcProcess) -> Line<'_> {
+    let raw_name = p.model_name.as_deref().unwrap_or(&p.name);
+    let model_title = raw_name.strip_suffix(".gguf").unwrap_or(raw_name);
+    let port_str = p.port.map(|pt| format!(":{}", pt)).unwrap_or_default();
+
+    let label = if p.model_name.is_some() {
+        "  LLM Model: "
+    } else {
+        "  Workload: "
+    };
+
+    let mut title_spans = vec![
+        Span::styled(label, Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            model_title,
+            Style::default()
+                .fg(Color::LightGreen)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!(" [PID {}{}]", p.pid, port_str),
+            Style::default().fg(Color::Yellow),
+        ),
+    ];
+    if p.polling_cpu_pct > 5.0 {
+        title_spans.push(Span::styled(
+            format!(" (Poll CPU: {:.0}%)", p.polling_cpu_pct),
+            Style::default()
+                .fg(Color::LightRed)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+    if let Some(ref em) = p.engine_metrics {
+        if em.slot_state == "generating_tokens" {
+            title_spans.push(Span::styled(
+                format!(" ⚡ {:.1} tok/s", em.decode_tokens_per_sec),
+                Style::default()
+                    .fg(Color::LightGreen)
+                    .add_modifier(Modifier::BOLD),
+            ));
+        } else if em.slot_state == "processing_prompt" {
+            title_spans.push(Span::styled(
+                format!(" ⚡ Prefill: {:.0} T/s", em.prompt_tokens_per_sec),
+                Style::default()
+                    .fg(Color::LightYellow)
+                    .add_modifier(Modifier::BOLD),
+            ));
+        } else if let (Some(tps), Some(age)) = (em.latched_decode_tps, em.seconds_since_active) {
+            let col = if age < 5 {
+                Color::Cyan
+            } else {
+                Color::DarkGray
+            };
+            let s = if let Some(ptps) = em.latched_prompt_tps {
+                format!(" [last: {:.1} T/s (P:{:.0})]", tps, ptps)
+            } else {
+                format!(" [last: {:.1} T/s]", tps)
+            };
+            title_spans.push(Span::styled(s, Style::default().fg(col)));
+        } else {
+            title_spans.push(Span::styled(
+                " [idle]",
+                Style::default().fg(Color::DarkGray),
+            ));
+        }
+    }
+    Line::from(title_spans)
+}
+
+/// The offload line of the only NPU workload: target device, llama.cpp options and the VRAM
+/// allocation.
+fn workload_offload_line(p: &FastRpcProcess, hexagon: &HexagonNpuSnapshot) -> Line<'static> {
     let vram_label = if hexagon.vram_is_estimated {
         "VRAM Alloc(est): "
     } else {
@@ -710,306 +825,221 @@ fn render_dual_brain_panel(
         .map(|m| format!("{}MB", m))
         .unwrap_or_else(|| "Dynamic".to_string());
 
-    if !hexagon.active_processes.is_empty() {
-        if hexagon.active_processes.len() == 1 {
-            let p = &hexagon.active_processes[0];
-            let raw_name = p.model_name.as_deref().unwrap_or(&p.name);
-            let model_title = raw_name.strip_suffix(".gguf").unwrap_or(raw_name);
-            let port_str = p.port.map(|pt| format!(":{}", pt)).unwrap_or_default();
+    let mut offload_spans = vec![
+        Span::styled("  Offload: ", Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            format!("dev:{}", p.target_device),
+            Style::default().fg(Color::Cyan),
+        ),
+    ];
+    if let Some(ngl) = p.n_gpu_layers {
+        offload_spans.push(Span::styled(
+            format!(" ngl:{}", ngl),
+            Style::default().fg(Color::LightMagenta),
+        ));
+    }
+    if let Some(thr) = p.n_threads {
+        offload_spans.push(Span::styled(
+            format!(" thr:{}", thr),
+            Style::default().fg(Color::Yellow),
+        ));
+    }
+    if p.flash_attn {
+        offload_spans.push(Span::styled(" fa:on", Style::default().fg(Color::Green)));
+    }
+    if let Some(ctx) = p.context_size {
+        offload_spans.push(Span::styled(
+            format!(" ctx:{}", ctx),
+            Style::default().fg(Color::DarkGray),
+        ));
+    }
+    offload_spans.push(Span::styled(" | ", Style::default().fg(Color::DarkGray)));
+    offload_spans.push(Span::styled(
+        vram_label,
+        Style::default().fg(Color::DarkGray),
+    ));
+    offload_spans.push(Span::styled(
+        vram_val,
+        Style::default()
+            .fg(Color::Cyan)
+            .add_modifier(Modifier::BOLD),
+    ));
+    Line::from(offload_spans)
+}
 
-            let label = if p.model_name.is_some() {
-                "  LLM Model: "
-            } else {
-                "  Workload: "
-            };
+/// One row per NPU workload when there are two or more: name (cut to fit the line), engine
+/// speed, polling CPU, GPU layers and resident memory.
+fn workload_row(idx: usize, p: &FastRpcProcess, inner_width: u16) -> Line<'static> {
+    let raw_name = p.model_name.as_deref().unwrap_or(&p.name);
+    let clean_name = raw_name.strip_suffix(".gguf").unwrap_or(raw_name);
+    let port_str = p.port.map(|pt| format!(":{}", pt)).unwrap_or_default();
+    let poll_str = if p.polling_cpu_pct > 5.0 {
+        format!(" poll:{:.0}%", p.polling_cpu_pct)
+    } else {
+        String::new()
+    };
 
-            let mut title_spans = vec![
-                Span::styled(label, Style::default().fg(Color::DarkGray)),
-                Span::styled(
-                    model_title,
-                    Style::default()
-                        .fg(Color::LightGreen)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(
-                    format!(" [PID {}{}]", p.pid, port_str),
-                    Style::default().fg(Color::Yellow),
-                ),
-            ];
-            if p.polling_cpu_pct > 5.0 {
-                title_spans.push(Span::styled(
-                    format!(" (Poll CPU: {:.0}%)", p.polling_cpu_pct),
-                    Style::default()
-                        .fg(Color::LightRed)
-                        .add_modifier(Modifier::BOLD),
-                ));
-            }
-            if let Some(ref em) = p.engine_metrics {
-                if em.slot_state == "generating_tokens" {
-                    title_spans.push(Span::styled(
-                        format!(" ⚡ {:.1} tok/s", em.decode_tokens_per_sec),
-                        Style::default()
-                            .fg(Color::LightGreen)
-                            .add_modifier(Modifier::BOLD),
-                    ));
-                } else if em.slot_state == "processing_prompt" {
-                    title_spans.push(Span::styled(
-                        format!(" ⚡ Prefill: {:.0} T/s", em.prompt_tokens_per_sec),
-                        Style::default()
-                            .fg(Color::LightYellow)
-                            .add_modifier(Modifier::BOLD),
-                    ));
-                } else if let (Some(tps), Some(age)) =
-                    (em.latched_decode_tps, em.seconds_since_active)
-                {
-                    let col = if age < 5 {
-                        Color::Cyan
-                    } else {
-                        Color::DarkGray
-                    };
-                    let s = if let Some(ptps) = em.latched_prompt_tps {
-                        format!(" [last: {:.1} T/s (P:{:.0})]", tps, ptps)
-                    } else {
-                        format!(" [last: {:.1} T/s]", tps)
-                    };
-                    title_spans.push(Span::styled(s, Style::default().fg(col)));
-                } else {
-                    title_spans.push(Span::styled(
-                        " [idle]",
-                        Style::default().fg(Color::DarkGray),
-                    ));
-                }
-            }
-            lines.push(Line::from(title_spans));
+    let tps_span = workload_row_speed(p, inner_width);
+    let tps_len = tps_span.content.chars().count();
 
-            let mut offload_spans = vec![
-                Span::styled("  Offload: ", Style::default().fg(Color::DarkGray)),
-                Span::styled(
-                    format!("dev:{}", p.target_device),
-                    Style::default().fg(Color::Cyan),
-                ),
-            ];
-            if let Some(ngl) = p.n_gpu_layers {
-                offload_spans.push(Span::styled(
-                    format!(" ngl:{}", ngl),
-                    Style::default().fg(Color::LightMagenta),
-                ));
-            }
-            if let Some(thr) = p.n_threads {
-                offload_spans.push(Span::styled(
-                    format!(" thr:{}", thr),
-                    Style::default().fg(Color::Yellow),
-                ));
-            }
-            if p.flash_attn {
-                offload_spans.push(Span::styled(" fa:on", Style::default().fg(Color::Green)));
-            }
-            if let Some(ctx) = p.context_size {
-                offload_spans.push(Span::styled(
-                    format!(" ctx:{}", ctx),
-                    Style::default().fg(Color::DarkGray),
-                ));
-            }
-            offload_spans.push(Span::styled(" | ", Style::default().fg(Color::DarkGray)));
-            offload_spans.push(Span::styled(
-                vram_label,
-                Style::default().fg(Color::DarkGray),
-            ));
-            offload_spans.push(Span::styled(
-                vram_val,
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ));
-            lines.push(Line::from(offload_spans));
+    let prefix = if inner_width < 55 {
+        format!("  #{}{}: ", idx + 1, port_str)
+    } else if p.model_name.is_some() {
+        format!("  LLM #{}{}: ", idx + 1, port_str)
+    } else {
+        format!("  Proc #{}{}: ", idx + 1, port_str)
+    };
+
+    let vram_str = if inner_width < 55 {
+        format!("[{:.1}G]", p.rss_mb as f32 / 1024.0)
+    } else {
+        format!("[{}MB]", p.rss_mb)
+    };
+
+    let ngl_str = if inner_width >= 75 {
+        p.n_gpu_layers
+            .map(|l| format!(" ngl:{}", l))
+            .unwrap_or_default()
+    } else {
+        String::new()
+    };
+
+    // Compute budget for model name to prevent line wrap
+    let overhead = prefix.chars().count()
+        + 1
+        + tps_len
+        + 1
+        + poll_str.chars().count()
+        + ngl_str.chars().count()
+        + 1
+        + vram_str.chars().count();
+    let max_model_len = (inner_width as usize).saturating_sub(overhead).max(8);
+    let display_name = if clean_name.chars().count() > max_model_len {
+        let mut s: String = clean_name
+            .chars()
+            .take(max_model_len.saturating_sub(1))
+            .collect();
+        s.push('…');
+        s
+    } else {
+        clean_name.to_string()
+    };
+
+    let mut row_spans = vec![
+        Span::styled(prefix, Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            display_name,
+            Style::default()
+                .fg(Color::LightGreen)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::raw(" "),
+        tps_span,
+    ];
+    if !poll_str.is_empty() {
+        row_spans.push(Span::styled(poll_str, Style::default().fg(Color::LightRed)));
+    }
+    if !ngl_str.is_empty() {
+        row_spans.push(Span::styled(
+            ngl_str,
+            Style::default().fg(Color::LightMagenta),
+        ));
+    }
+    row_spans.push(Span::raw(" "));
+    row_spans.push(Span::styled(vram_str, Style::default().fg(Color::Yellow)));
+    Line::from(row_spans)
+}
+
+/// The engine speed of a workload row: live while generating or processing a prompt, the latched
+/// speed after that, `[idle]` without engine metrics or a latched speed.
+fn workload_row_speed(p: &FastRpcProcess, inner_width: u16) -> Span<'static> {
+    let idle = || Span::styled("[idle]", Style::default().fg(Color::DarkGray));
+    let Some(em) = p.engine_metrics.as_ref() else {
+        return idle();
+    };
+    if em.slot_state == "generating_tokens" {
+        let text = if inner_width < 55 {
+            format!("⚡{:.1}T/s", em.decode_tokens_per_sec)
         } else {
-            // 2 or more processes
-            for (idx, p) in hexagon.active_processes.iter().take(2).enumerate() {
-                let raw_name = p.model_name.as_deref().unwrap_or(&p.name);
-                let clean_name = raw_name.strip_suffix(".gguf").unwrap_or(raw_name);
-                let port_str = p.port.map(|pt| format!(":{}", pt)).unwrap_or_default();
-                let poll_str = if p.polling_cpu_pct > 5.0 {
-                    format!(" poll:{:.0}%", p.polling_cpu_pct)
-                } else {
-                    String::new()
-                };
-
-                // Determine TPS and styling
-                let (tps_span, tps_len) = match p.engine_metrics.as_ref() {
-                    Some(em) if em.slot_state == "generating_tokens" => {
-                        let text = if inner_width < 55 {
-                            format!("⚡{:.1}T/s", em.decode_tokens_per_sec)
-                        } else {
-                            format!("⚡ {:.1} tok/s", em.decode_tokens_per_sec)
-                        };
-                        let len = text.chars().count();
-                        (
-                            Span::styled(
-                                text,
-                                Style::default()
-                                    .fg(Color::LightGreen)
-                                    .add_modifier(Modifier::BOLD),
-                            ),
-                            len,
-                        )
-                    }
-                    Some(em) if em.slot_state == "processing_prompt" => {
-                        let text = if inner_width < 55 {
-                            format!("⚡P:{:.0}T/s", em.prompt_tokens_per_sec)
-                        } else {
-                            format!("⚡ Prefill: {:.0} T/s", em.prompt_tokens_per_sec)
-                        };
-                        let len = text.chars().count();
-                        (
-                            Span::styled(
-                                text,
-                                Style::default()
-                                    .fg(Color::LightYellow)
-                                    .add_modifier(Modifier::BOLD),
-                            ),
-                            len,
-                        )
-                    }
-                    Some(em) => {
-                        if let (Some(tps), Some(age)) =
-                            (em.latched_decode_tps, em.seconds_since_active)
-                        {
-                            let col = if age < 5 {
-                                Color::Cyan
-                            } else {
-                                Color::DarkGray
-                            };
-                            let text = if inner_width < 55 {
-                                format!("[{:.1}T/s]", tps)
-                            } else if inner_width >= 80 {
-                                if let Some(ptps) = em.latched_prompt_tps {
-                                    format!("[last: {:.1} T/s (P:{:.0})]", tps, ptps)
-                                } else {
-                                    format!("[last: {:.1} T/s]", tps)
-                                }
-                            } else {
-                                format!("[last: {:.1} T/s]", tps)
-                            };
-                            let len = text.chars().count();
-                            (Span::styled(text, Style::default().fg(col)), len)
-                        } else {
-                            let text = "[idle]".to_string();
-                            let len = text.len();
-                            (
-                                Span::styled(text, Style::default().fg(Color::DarkGray)),
-                                len,
-                            )
-                        }
-                    }
-                    None => {
-                        let text = "[idle]".to_string();
-                        let len = text.len();
-                        (
-                            Span::styled(text, Style::default().fg(Color::DarkGray)),
-                            len,
-                        )
-                    }
-                };
-
-                let prefix = if inner_width < 55 {
-                    format!("  #{}{}: ", idx + 1, port_str)
-                } else if p.model_name.is_some() {
-                    format!("  LLM #{}{}: ", idx + 1, port_str)
-                } else {
-                    format!("  Proc #{}{}: ", idx + 1, port_str)
-                };
-
-                let vram_str = if inner_width < 55 {
-                    format!("[{:.1}G]", p.rss_mb as f32 / 1024.0)
-                } else {
-                    format!("[{}MB]", p.rss_mb)
-                };
-
-                let ngl_str = if inner_width >= 75 {
-                    p.n_gpu_layers
-                        .map(|l| format!(" ngl:{}", l))
-                        .unwrap_or_default()
-                } else {
-                    String::new()
-                };
-
-                // Compute budget for model name to prevent line wrap
-                let overhead = prefix.chars().count()
-                    + 1
-                    + tps_len
-                    + 1
-                    + poll_str.chars().count()
-                    + ngl_str.chars().count()
-                    + 1
-                    + vram_str.chars().count();
-                let max_model_len = (inner_width as usize).saturating_sub(overhead).max(8);
-                let display_name = if clean_name.chars().count() > max_model_len {
-                    let mut s: String = clean_name
-                        .chars()
-                        .take(max_model_len.saturating_sub(1))
-                        .collect();
-                    s.push('…');
-                    s
-                } else {
-                    clean_name.to_string()
-                };
-
-                let mut row_spans = vec![
-                    Span::styled(prefix, Style::default().fg(Color::DarkGray)),
-                    Span::styled(
-                        display_name,
-                        Style::default()
-                            .fg(Color::LightGreen)
-                            .add_modifier(Modifier::BOLD),
-                    ),
-                    Span::raw(" "),
-                    tps_span,
-                ];
-                if !poll_str.is_empty() {
-                    row_spans.push(Span::styled(poll_str, Style::default().fg(Color::LightRed)));
-                }
-                if !ngl_str.is_empty() {
-                    row_spans.push(Span::styled(
-                        ngl_str,
-                        Style::default().fg(Color::LightMagenta),
-                    ));
-                }
-                row_spans.push(Span::raw(" "));
-                row_spans.push(Span::styled(vram_str, Style::default().fg(Color::Yellow)));
-
-                lines.push(Line::from(row_spans));
-            }
+            format!("⚡ {:.1} tok/s", em.decode_tokens_per_sec)
+        };
+        return Span::styled(
+            text,
+            Style::default()
+                .fg(Color::LightGreen)
+                .add_modifier(Modifier::BOLD),
+        );
+    }
+    if em.slot_state == "processing_prompt" {
+        let text = if inner_width < 55 {
+            format!("⚡P:{:.0}T/s", em.prompt_tokens_per_sec)
+        } else {
+            format!("⚡ Prefill: {:.0} T/s", em.prompt_tokens_per_sec)
+        };
+        return Span::styled(
+            text,
+            Style::default()
+                .fg(Color::LightYellow)
+                .add_modifier(Modifier::BOLD),
+        );
+    }
+    let (Some(tps), Some(age)) = (em.latched_decode_tps, em.seconds_since_active) else {
+        return idle();
+    };
+    let col = if age < 5 {
+        Color::Cyan
+    } else {
+        Color::DarkGray
+    };
+    let text = if inner_width < 55 {
+        format!("[{:.1}T/s]", tps)
+    } else if inner_width >= 80 {
+        if let Some(ptps) = em.latched_prompt_tps {
+            format!("[last: {:.1} T/s (P:{:.0})]", tps, ptps)
+        } else {
+            format!("[last: {:.1} T/s]", tps)
         }
     } else {
-        let fastrpc_label = if hexagon.is_available && hexagon.remoteproc_state == "running" {
-            Span::styled("/dev/fastrpc-cdsp ready", Style::default().fg(Color::Green))
-        } else {
-            Span::styled(
-                "/dev/fastrpc-cdsp offline",
-                Style::default().fg(Color::DarkGray),
-            )
-        };
-        lines.push(Line::from(vec![
+        format!("[last: {:.1} T/s]", tps)
+    };
+    Span::styled(text, Style::default().fg(col))
+}
+
+/// The two lines shown when no process uses the NPU: FastRPC and VRAM availability.
+fn npu_idle_lines(hexagon: &HexagonNpuSnapshot) -> Vec<Line<'static>> {
+    let ready = hexagon.is_available && hexagon.remoteproc_state == "running";
+    let fastrpc_label = if ready {
+        Span::styled("/dev/fastrpc-cdsp ready", Style::default().fg(Color::Green))
+    } else {
+        Span::styled(
+            "/dev/fastrpc-cdsp offline",
+            Style::default().fg(Color::DarkGray),
+        )
+    };
+    let vram_display = if ready {
+        Span::styled(
+            "Dynamic Zero-Copy Unified LPDDR5",
+            Style::default().fg(Color::Cyan),
+        )
+    } else {
+        Span::styled("Unavailable", Style::default().fg(Color::DarkGray))
+    };
+    vec![
+        Line::from(vec![
             Span::styled("  Workloads: ", Style::default().fg(Color::DarkGray)),
             Span::styled("Idle", Style::default().fg(Color::DarkGray)),
             Span::styled(" | FastRPC: ", Style::default().fg(Color::DarkGray)),
             fastrpc_label,
-        ]));
-        let vram_display = if hexagon.is_available && hexagon.remoteproc_state == "running" {
-            Span::styled(
-                "Dynamic Zero-Copy Unified LPDDR5",
-                Style::default().fg(Color::Cyan),
-            )
-        } else {
-            Span::styled("Unavailable", Style::default().fg(Color::DarkGray))
-        };
-        lines.push(Line::from(vec![
+        ]),
+        Line::from(vec![
             Span::styled("  VRAM Allocation: ", Style::default().fg(Color::DarkGray)),
             vram_display,
-        ]));
-    }
+        ]),
+    ]
+}
 
-    // 6. Adreno GPU
+/// Adreno GPU: clock, busy share, VRAM and (from 70 columns) the governor.
+fn gpu_line(gpu: &AdrenoGpuMetrics, inner_width: u16) -> Line<'static> {
     let gpu_freq_str = gpu
         .cur_freq_mhz
         .map(|f| format!("{} MHz", f))
@@ -1030,32 +1060,22 @@ fn render_dual_brain_panel(
     } else {
         String::new()
     };
-    lines.push(Line::from(vec![
+    Line::from(vec![
         Span::styled("  Adreno 623 GPU: ", Style::default().fg(Color::DarkGray)),
         Span::styled(gpu_freq_str, Style::default().fg(Color::White)),
         Span::styled(gpu_busy_str, Style::default().fg(Color::Cyan)),
         Span::styled(gpu_vram_str, Style::default().fg(Color::LightYellow)),
         Span::styled(gpu_gov_str, Style::default().fg(Color::DarkGray)),
-    ]));
+    ])
+}
 
-    // 7. Divider
-    lines.push(Line::from(Span::styled(
-        "─".repeat((inner_width as usize).max(10)),
-        Style::default().fg(Color::DarkGray),
-    )));
-
-    // 8. The Action Brain
+/// The Action Brain header: MCU and its serial link.
+fn action_brain_line(action_brain: &ActionBrainSnapshot, inner_width: u16) -> Line<'_> {
     let link_color = if action_brain.is_available {
         Color::Green
     } else {
         Color::Red
     };
-    let sock_color = if action_brain.router_socket_active {
-        Color::Green
-    } else {
-        Color::DarkGray
-    };
-
     let serial_display = if inner_width < 76 {
         action_brain
             .serial_device
@@ -1065,7 +1085,7 @@ fn render_dual_brain_panel(
         &action_brain.serial_device
     };
 
-    lines.push(Line::from(vec![
+    Line::from(vec![
         Span::styled(
             if inner_width < 76 {
                 "◆ ACTION BRAIN: "
@@ -1096,9 +1116,16 @@ fn render_dual_brain_panel(
             },
             Style::default().fg(Color::DarkGray),
         ),
-    ]));
+    ])
+}
 
-    // 9. Action Brain Status & CAN
+/// Action Brain RPC socket state and CAN buses.
+fn action_brain_status_line(action_brain: &ActionBrainSnapshot, inner_width: u16) -> Line<'static> {
+    let sock_color = if action_brain.router_socket_active {
+        Color::Green
+    } else {
+        Color::DarkGray
+    };
     let mut can_spans = vec![
         Span::styled(
             if inner_width < 60 {
@@ -1141,15 +1168,7 @@ fn render_dual_brain_panel(
     } else {
         can_spans.push(Span::styled("None", Style::default().fg(Color::DarkGray)));
     }
-    lines.push(Line::from(can_spans));
-
-    let brain_block = Paragraph::new(lines).block(
-        Block::default()
-            .title(" Dual-Brain Telemetry (AI + Action) ")
-            .borders(Borders::ALL)
-            .style(Style::default().fg(Color::Magenta)),
-    );
-    frame.render_widget(brain_block, area);
+    Line::from(can_spans)
 }
 
 #[allow(clippy::too_many_arguments)]
