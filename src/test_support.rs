@@ -7,7 +7,10 @@
 //! Golden files live in `tests/fixtures/golden/<name>.txt`. Tests compare against them by
 //! default. Set `UPDATE_GOLDENS=1` to rewrite them: do that only in the commit that creates a
 //! golden, or in a commit that changes the output on purpose, and name the rewritten goldens in
-//! its message. Trailing whitespace is trimmed from every line on both sides (the repository's
+//! its message. With the switch, a golden whose content changes (or a new one) is written and its
+//! test fails, naming the file, so the run lists every rewritten golden; an unchanged golden is
+//! not written and its test passes. Run the tests again without the switch to check. Trailing
+//! whitespace is trimmed from every line on both sides (the repository's
 //! `.editorconfig` trims it from files), so it is not part of what a golden pins.
 
 use std::collections::HashMap;
@@ -56,23 +59,37 @@ fn trim_line_ends(text: &str) -> String {
 
 /// Compare `actual` with the golden file `name`, or rewrite the file when `UPDATE_GOLDENS=1`.
 pub(crate) fn assert_golden(name: &str, actual: &str) {
-    let path = golden_path(name);
+    let update = std::env::var("UPDATE_GOLDENS").as_deref() == Ok("1");
+    check_golden(&golden_path(name), actual, update);
+}
+
+/// [`assert_golden`] for one file, with the `UPDATE_GOLDENS` switch as `update`.
+fn check_golden(path: &Path, actual: &str, update: bool) {
     let actual = trim_line_ends(actual);
-    if std::env::var("UPDATE_GOLDENS").as_deref() == Ok("1") {
-        fs::create_dir_all(path.parent().expect("golden dir")).expect("create golden dir");
-        fs::write(&path, &actual).expect("write golden");
+    let expected = fs::read_to_string(path).ok().map(|e| trim_line_ends(&e));
+    if expected.as_deref() == Some(actual.as_str()) {
         return;
     }
-    let Ok(expected) = fs::read_to_string(&path) else {
+    if update {
+        fs::create_dir_all(path.parent().expect("golden dir")).expect("create golden dir");
+        fs::write(path, &actual).expect("write golden");
+        let what = if expected.is_some() {
+            "rewritten"
+        } else {
+            "created"
+        };
+        panic!(
+            "golden {} {what} (UPDATE_GOLDENS=1): check it with git diff, then run the tests \
+             again without UPDATE_GOLDENS",
+            path.display()
+        );
+    }
+    let Some(expected) = expected else {
         panic!(
             "golden file {} is missing: run this test with UPDATE_GOLDENS=1 to create it",
             path.display()
         );
     };
-    let expected = trim_line_ends(&expected);
-    if expected == actual {
-        return;
-    }
     let mut exp_lines = expected.lines();
     let mut act_lines = actual.lines();
     let mut line = 1;
@@ -636,15 +653,37 @@ pub(crate) fn fixture_snapshot() -> VentopSnapshot {
 mod tests {
     use super::*;
 
+    /// The panic message of `f`, which must panic.
+    fn panic_message(f: impl FnOnce() + std::panic::UnwindSafe) -> String {
+        let err = std::panic::catch_unwind(f).expect_err("must panic");
+        err.downcast_ref::<String>().cloned().unwrap_or_default()
+    }
+
     #[test]
     fn test_missing_golden_names_the_update_switch() {
-        if std::env::var("UPDATE_GOLDENS").as_deref() == Ok("1") {
-            return; // the switch would create the file instead of failing
-        }
-        let err = std::panic::catch_unwind(|| assert_golden("__no_such_golden__", "x"))
-            .expect_err("a missing golden must fail");
-        let msg = err.downcast_ref::<String>().cloned().unwrap_or_default();
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("missing.txt");
+        let msg = panic_message(|| check_golden(&path, "x", false));
         assert!(msg.contains("UPDATE_GOLDENS=1"), "message: {msg}");
+    }
+
+    #[test]
+    fn test_update_mode_writes_only_a_changed_golden_and_fails() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("golden.txt");
+
+        let msg = panic_message(|| check_golden(&path, "a  \n", true));
+        assert!(msg.contains("created"), "message: {msg}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a\n");
+
+        // Unchanged content passes in both modes; trailing whitespace is not compared.
+        check_golden(&path, "a\n", true);
+        check_golden(&path, "a \n", false);
+
+        let msg = panic_message(|| check_golden(&path, "b\n", true));
+        assert!(msg.contains("rewritten"), "message: {msg}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "b\n");
+        check_golden(&path, "b\n", false);
     }
 
     #[test]
