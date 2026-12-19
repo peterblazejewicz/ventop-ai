@@ -2,7 +2,14 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
-## [Unreleased]
+## [0.7.1] - 2026-12-19
+
+Fixes found by a code review and by new golden tests, plus a code simplification with no change
+in behavior: imports instead of full paths, one freshness check for the result caches, and the
+three longest TUI and `--oneshot` functions split into one function per section or line, checked
+with golden tests of the TUI panels and the `--oneshot` report (111 -> 133 tests). Board check
+(ventuno-one, ventuno-two): the simplified build reports the same values as 0.7.0 within
+tolerance over 60 s, with the same profile sections and read counts within run-to-run spread.
 
 ### Changed
 

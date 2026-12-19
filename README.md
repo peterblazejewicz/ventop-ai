@@ -7,7 +7,7 @@
 [![Target](https://img.shields.io/badge/Target-aarch64--unknown--linux--gnu-blue)]()
 [![Overhead](https://img.shields.io/badge/CPU%20Overhead-%3C0.5%25%20of%208%20cores-brightgreen)](#6-measured-overhead-across-versions)
 [![License](https://img.shields.io/badge/License-MIT%20AND%20BSD--3--Clause-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-111%20passed-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-133%20passed-brightgreen)]()
 [![Rust](https://img.shields.io/badge/Rust-1.88%2B%20%282021%20Edition%29-orange)]()
 
 Low-overhead system monitor and Hexagon NPU telemetry daemon for the **Arduino Ventuno Q** single-board computer (Qualcomm Snapdragon QCS8275 SoC + STM32H5F5 MCU).
@@ -176,7 +176,8 @@ ventop-ai
 - **Memory, Transfers & Built-in Storage**:
   - LPDDR5 RAM used and available, swap (and ZRAM when present).
   - `Mem Xfer`: page-in and page-out rate (`/proc/vmstat`), page faults per second, and memory and I/O pressure (PSI `some avg10` from `/proc/pressure`).
-  - `eMMC Disk`: the drive that holds `/`, its usage, read and write rates and util.
+  - `eMMC Disk`: the drive that holds `/`, its usage, read and write rates and util. The label
+    follows the drive's kind (`NVMe Disk` or `SD Card` when `/` is on one of those; since 0.7.1).
   - `NVMe Disk` (since 0.7.0): one line per extra built-in drive, here the M.2 NVMe at `/data`, with usage, drive temperature, rates and util; a red `PCIe x1/4` tag appears when the link runs narrower than the drive supports.
 - **Power, Thermals & Network (ETH / Wi-Fi)**: board power with bus voltage and current from the INA232, fan RPM, temperatures (CPU Gold and Silver, GPU, NPU, RAM, PMIC), Ethernet link state, speed and RX/TX rates (`/proc/net/dev`), and WLAN signal in dBm and link quality (`/proc/net/wireless`) with RX/TX rates.
 - **Process List**: PID, name, user, CPU %, memory %, nice, the core it last ran on with its cluster, thread count and state.
