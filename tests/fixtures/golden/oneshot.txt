@@ -64,5 +64,5 @@ Load Avg: 1.42, 1.18, 0.96
   PID 2412: llama-server (CPU: 37.5% [Big: 31.2%, Little: 6.3%], RSS: 1384 MB, Threads: 2)
     Core Distribution: Big (Gold/Prime): 1 threads | Little (Silver): 1 threads
       TID 2412: llama-server -> Core 6 (Prime)
-      TID 2419: llama-worker -> Core 2 (Silv)
+      TID 2419: llama-worker -> Core 2 (Silver)
 ================================================================================

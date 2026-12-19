@@ -3,9 +3,9 @@
 │PID      Name                     User         CPU %    Mem %    Nice   Core         Th    State  │
 │2412     llama-server             root          62.5      1.5    0      6 (Prime)    4     S      │
 │2577     Llama-Bench              root          12.0      1.5    0      4 (Gold)     4     S      │
-│3101     Łódź-worker              root           3.0      1.5    0      1 (Silv)     4     S      │
-│118      kworker/u16:2            root           0.5      1.5    0      0 (Silv)     4     S      │
-│1        systemd                  root           0.1      1.5    0      2 (Silv)     4     S      │
+│3101     Łódź-worker              root           3.0      1.5    0      1 (Silver)   4     S      │
+│118      kworker/u16:2            root           0.5      1.5    0      0 (Silver)   4     S      │
+│1        systemd                  root           0.1      1.5    0      2 (Silver)   4     S      │
 │                                                                                                  │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 --- styles
@@ -61,7 +61,7 @@
 === filter "ŁÓDŹ" offset 0 typing false ===
 ┌ Process List [Filter: ŁÓDŹ] ─────────────────────────────────────────────────────────────────────┐
 │PID      Name                     User         CPU %    Mem %    Nice   Core         Th    State  │
-│3101     Łódź-worker              root           3.0      1.5    0      1 (Silv)     4     S      │
+│3101     Łódź-worker              root           3.0      1.5    0      1 (Silver)   4     S      │
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │

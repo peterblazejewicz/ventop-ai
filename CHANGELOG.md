@@ -24,6 +24,9 @@ All notable changes to `ventop-ai` are documented in this file.
 - TUI process table: the magenta highlight of AI processes (names with `llama`, `qnn`, `fastrpc`
   or `arduino`) missed names in other case, such as `Llama-Bench`. It now ignores case, like the
   process filter.
+- The little-core cluster label is `Silver` everywhere: the TUI process table Core column and the
+  `--oneshot` thread lines said `Silv`, while the cluster headers and temperatures said `Silver`.
+  The CPU panel still shortens it to `Silv` below 45 columns.
 
 ## [0.7.0] - 2026-12-17
 

@@ -349,7 +349,7 @@ fn detect_is_big_core_uncached(core: u32) -> bool {
     core < 4
 }
 
-/// Get cluster label for a core ("Gold", "Prime", "Silv", or "Core").
+/// Get cluster label for a core ("Gold", "Prime", "Silver", or "Core").
 pub fn get_core_cluster_label(core: u32) -> &'static str {
     let max_freq_path = format!(
         "/sys/devices/system/cpu/cpu{}/cpufreq/cpuinfo_max_freq",
@@ -361,7 +361,7 @@ pub fn get_core_cluster_label(core: u32) -> &'static str {
         } else if max_khz >= 2_050_000 {
             return "Gold";
         } else if max_khz > 0 {
-            return "Silv";
+            return "Silver";
         }
     }
 
@@ -372,7 +372,7 @@ pub fn get_core_cluster_label(core: u32) -> &'static str {
         } else if cap > 600 {
             return "Gold";
         } else if cap > 0 {
-            return "Silv";
+            return "Silver";
         }
     }
 
@@ -381,7 +381,7 @@ pub fn get_core_cluster_label(core: u32) -> &'static str {
     } else if core < 4 {
         "Prime"
     } else if core < 8 {
-        "Silv"
+        "Silver"
     } else {
         "Core"
     }
@@ -513,7 +513,7 @@ mod tests {
 
         assert_eq!(get_core_cluster_label(0), "Gold");
         assert_eq!(get_core_cluster_label(2), "Prime");
-        assert_eq!(get_core_cluster_label(4), "Silv");
+        assert_eq!(get_core_cluster_label(4), "Silver");
 
         drop(_guard);
         let _ = fs::remove_dir_all(&temp_dir);
