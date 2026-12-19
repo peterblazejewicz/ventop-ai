@@ -115,6 +115,19 @@ pub fn collect_snapshot_continuous(
     build_snapshot_internal(sys, cpu_mem, tracked_patterns, include_threads)
 }
 
+/// Board, SoC, host name, kernel and architecture of this host, with the fixed NPU and MCU facts.
+fn read_host_info() -> HostInfo {
+    HostInfo {
+        board: get_board_name(),
+        soc: get_soc_model(),
+        hostname: System::host_name().unwrap_or_else(|| "ventuno".to_string()),
+        kernel: System::kernel_version().unwrap_or_else(|| "unknown".to_string()),
+        architecture: get_cpu_architecture(),
+        nsp_tops: 40,
+        mcu_coprocessor: "STM32H5F5 Cortex-M33 @ 250MHz".to_string(),
+    }
+}
+
 fn build_snapshot_internal(
     sys: &System,
     cpu_mem: &CpuMemSampler,
@@ -126,29 +139,12 @@ fn build_snapshot_internal(
     let timestamp_unix = duration.as_secs();
     let timestamp_unix_ms = duration.as_millis() as u64;
 
+    // On the real root the host does not change while the tool runs: read it once.
     let host = if is_default_sysfs_root() {
         static HOST_INFO: OnceLock<HostInfo> = OnceLock::new();
-        HOST_INFO
-            .get_or_init(|| HostInfo {
-                board: get_board_name(),
-                soc: get_soc_model(),
-                hostname: System::host_name().unwrap_or_else(|| "ventuno".to_string()),
-                kernel: System::kernel_version().unwrap_or_else(|| "unknown".to_string()),
-                architecture: get_cpu_architecture(),
-                nsp_tops: 40,
-                mcu_coprocessor: "STM32H5F5 Cortex-M33 @ 250MHz".to_string(),
-            })
-            .clone()
+        HOST_INFO.get_or_init(read_host_info).clone()
     } else {
-        HostInfo {
-            board: get_board_name(),
-            soc: get_soc_model(),
-            hostname: System::host_name().unwrap_or_else(|| "ventuno".to_string()),
-            kernel: System::kernel_version().unwrap_or_else(|| "unknown".to_string()),
-            architecture: get_cpu_architecture(),
-            nsp_tops: 40,
-            mcu_coprocessor: "STM32H5F5 Cortex-M33 @ 250MHz".to_string(),
-        }
+        read_host_info()
     };
 
     let per_core_pct: Vec<f32> = cpu_mem.per_core_pct();
