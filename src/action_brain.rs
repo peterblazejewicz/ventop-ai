@@ -225,8 +225,9 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
     interfaces
 }
 
-/// How long a collected Action Brain snapshot is reused.
-const ACTION_BRAIN_TTL: Duration = Duration::from_millis(1000);
+/// How long a collected Action Brain snapshot is reused: one 1 s stream tick, so the snapshot
+/// (and its CAN byte counters) refreshes on every tick, not every 2nd (see [`tick_cache`]).
+const ACTION_BRAIN_TTL: Duration = tick_cache::ONE_TICK;
 
 /// Collect full telemetry snapshot of the STM32H5 Action Brain
 pub fn collect_action_brain_snapshot() -> ActionBrainSnapshot {

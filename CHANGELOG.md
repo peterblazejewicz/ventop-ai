@@ -11,6 +11,11 @@ All notable changes to `ventop-ai` are documented in this file.
 
 ### Fixed
 
+- The Action Brain section (`action_brain`, including the CAN byte counters) refreshed on only
+  about 35 of 59 ticks of `--stream 1000`, so the counters stepped every 2nd line. Its cache
+  lifetime is now 900 ms, like the thermal caches, and it refreshes every tick. Cost on
+  ventuno-one, pinned: +0.08 ms CPU per tick on a big core, +0.22 ms on a little core. Log:
+  `docs/experiments/2026-12-19-action-brain-900ms.md`.
 - Three shared caches (the GLINK interrupt rate tracker, the previous `/proc/stat` sample and
   the user-name cache) used `lock().unwrap()`: after a panic while one of them was held, every
   later use panicked as well, for example every following MCP request. They now recover the
