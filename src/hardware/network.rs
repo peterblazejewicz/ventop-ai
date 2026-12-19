@@ -9,7 +9,7 @@ use edgetop_core::prof;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::SplitWhitespace;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -146,7 +146,24 @@ fn parse_proc_net_dev(
     map
 }
 
-fn read_u64_stat(path: &std::path::Path) -> u64 {
+/// Link state from sysfs: whether `operstate` is "up", and for Ethernet the `speed` in Mbps
+/// (absent when the file is missing or not positive, as when the link is down).
+fn read_link_state(path: &Path, is_eth: bool) -> (bool, Option<u32>) {
+    let operstate = fs::read_to_string(path.join("operstate")).unwrap_or_default();
+    let up = operstate.trim().eq_ignore_ascii_case("up");
+    let speed = if is_eth {
+        fs::read_to_string(path.join("speed"))
+            .ok()
+            .and_then(|s| s.trim().parse::<i32>().ok())
+            .filter(|&v| v > 0)
+            .map(|v| v as u32)
+    } else {
+        None
+    };
+    (up, speed)
+}
+
+fn read_u64_stat(path: &Path) -> u64 {
     read_cached_u64(&path.to_string_lossy()).unwrap_or(0)
 }
 
@@ -232,39 +249,17 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
             static LINK_CACHE: Mutex<Option<LinkStateMap>> = Mutex::new(None);
             let mut lguard = LINK_CACHE.lock().unwrap_or_else(|e| e.into_inner());
             let lmap = lguard.get_or_insert_with(HashMap::new);
-            if let Some(&(state, ts)) = lmap.get(&name) {
-                if now.duration_since(ts).as_millis() < 2000 {
-                    state
-                } else {
-                    let _s = prof::section("network.link");
-                    let operstate = fs::read_to_string(path.join("operstate")).unwrap_or_default();
-                    let up = operstate.trim().eq_ignore_ascii_case("up");
-                    let spd = if is_eth {
-                        fs::read_to_string(path.join("speed"))
-                            .ok()
-                            .and_then(|s| s.trim().parse::<i32>().ok())
-                            .filter(|&v| v > 0)
-                            .map(|v| v as u32)
-                    } else {
-                        None
-                    };
-                    lmap.insert(name.clone(), ((up, spd), now));
-                    (up, spd)
-                }
+            let cached = lmap
+                .get(&name)
+                .filter(|&&(_, ts)| now.duration_since(ts).as_millis() < 2000)
+                .map(|&(state, _)| state);
+            if let Some(state) = cached {
+                state
             } else {
-                let operstate = fs::read_to_string(path.join("operstate")).unwrap_or_default();
-                let up = operstate.trim().eq_ignore_ascii_case("up");
-                let spd = if is_eth {
-                    fs::read_to_string(path.join("speed"))
-                        .ok()
-                        .and_then(|s| s.trim().parse::<i32>().ok())
-                        .filter(|&v| v > 0)
-                        .map(|v| v as u32)
-                } else {
-                    None
-                };
-                lmap.insert(name.clone(), ((up, spd), now));
-                (up, spd)
+                let _s = prof::section("network.link");
+                let state = read_link_state(&path, is_eth);
+                lmap.insert(name.clone(), (state, now));
+                state
             }
         } else {
             let operstate =
