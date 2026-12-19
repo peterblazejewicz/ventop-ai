@@ -10,6 +10,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
+use std::str::SplitWhitespace;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -115,17 +116,21 @@ fn parse_proc_net_dev(
             continue;
         }
         let mut cols = rest.split_whitespace();
-        let rx_bytes = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-        let rx_packets = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-        let rx_errors = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-        let rx_dropped = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        // The next column as a number; a missing or unparsable column reads as 0.
+        let next_u64 = |cols: &mut SplitWhitespace| -> u64 {
+            cols.next().and_then(|s| s.parse().ok()).unwrap_or(0)
+        };
+        let rx_bytes = next_u64(&mut cols);
+        let rx_packets = next_u64(&mut cols);
+        let rx_errors = next_u64(&mut cols);
+        let rx_dropped = next_u64(&mut cols);
         let _ = cols.next(); // fifo
         let _ = cols.next(); // frame
         let _ = cols.next(); // compressed
         let _ = cols.next(); // multicast
-        let tx_bytes = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-        let tx_packets = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-        let tx_errors = cols.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let tx_bytes = next_u64(&mut cols);
+        let tx_packets = next_u64(&mut cols);
+        let tx_errors = next_u64(&mut cols);
         let Some(tx_dropped_str) = cols.next() else {
             continue;
         };
