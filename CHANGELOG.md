@@ -27,6 +27,8 @@ All notable changes to `ventop-ai` are documented in this file.
 - The little-core cluster label is `Silver` everywhere: the TUI process table Core column and the
   `--oneshot` thread lines said `Silv`, while the cluster headers and temperatures said `Silver`.
   The CPU panel still shortens it to `Silv` below 45 columns.
+- `--schema`: the field dictionary had no entry for `stats` (`uptime_secs`, `load_avg_1m`,
+  `load_avg_5m`, `load_avg_15m`); it now lists them.
 
 ## [0.7.0] - 2026-12-17
 

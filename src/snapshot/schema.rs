@@ -334,6 +334,26 @@ pub const SCHEMA_FIELDS: &[SchemaField] = &[
         description: "Synthesized AI health status, active bottlenecks, NPU state, and recommendations",
     },
     SchemaField {
+        field: "stats.uptime_secs",
+        field_type: "u64",
+        description: "System uptime in seconds (/proc/uptime)",
+    },
+    SchemaField {
+        field: "stats.load_avg_1m",
+        field_type: "f64",
+        description: "1-minute load average (/proc/loadavg)",
+    },
+    SchemaField {
+        field: "stats.load_avg_5m",
+        field_type: "f64",
+        description: "5-minute load average (/proc/loadavg)",
+    },
+    SchemaField {
+        field: "stats.load_avg_15m",
+        field_type: "f64",
+        description: "15-minute load average (/proc/loadavg)",
+    },
+    SchemaField {
         field: "tracked_processes[]",
         field_type: "array?",
         description: "Processes tracked via --proc with Big vs Little CPU %",
@@ -351,7 +371,7 @@ mod tests {
 
     #[test]
     fn test_schema_completeness_dictionary() {
-        assert_eq!(SCHEMA_FIELDS.len(), 58);
+        assert_eq!(SCHEMA_FIELDS.len(), 62);
         for top in [
             "cpu.total_load_pct",
             "hexagon_npu.active_processes[]",
@@ -422,20 +442,14 @@ mod tests {
             );
         }
 
-        // Every schema property is described by at least one SCHEMA_FIELDS entry. `stats` has
-        // none today: a known gap, listed here so that a new one fails this test.
-        const NOT_IN_DICTIONARY: &[&str] = &["stats"];
+        // Every schema property is described by at least one SCHEMA_FIELDS entry.
         for prop in props {
             let covered = SCHEMA_FIELDS[1..].iter().any(|f| {
                 f.field == prop
                     || f.field.starts_with(&format!("{prop}."))
                     || f.field == format!("{prop}[]")
             });
-            assert_eq!(
-                covered,
-                !NOT_IN_DICTIONARY.contains(&prop),
-                "property {prop}: in SCHEMA_FIELDS = {covered}"
-            );
+            assert!(covered, "property {prop} has no SCHEMA_FIELDS entry");
         }
     }
 
