@@ -183,7 +183,11 @@ pub fn get_top_processes(
 /// Helper to extract fields after the command name from /proc/[pid]/stat content.
 /// The command name in field 2 is enclosed in parentheses and may contain spaces or parentheses.
 /// Returns the remaining whitespace-separated fields starting at field 3 (state).
-pub fn parse_stat_after_comm(stat_content: &str) -> Option<Vec<&str>> {
+///
+/// Test-only: the reference parser that the stack-buffered task stat readers are checked
+/// against (`test_parse_stat_summary_and_task_stat_bytes_parity`).
+#[cfg(test)]
+fn parse_stat_after_comm(stat_content: &str) -> Option<Vec<&str>> {
     let rparen = stat_content.rfind(')')?;
     let rest = &stat_content[rparen + 1..];
     Some(rest.split_whitespace().collect())
@@ -619,26 +623,6 @@ fn parse_task_stat_bytes<'a>(
     Some((name, utime.saturating_add(stime), cpu_core))
 }
 
-/// Read thread-level placement and affinity for a specific PID.
-/// `is_big_core` is a predicate determining if core index belongs to the big cluster.
-/// Returns `(threads, distribution, little_count, big_count, little_ticks, big_ticks)`.
-pub fn get_process_threads_placement_with_predicate<F>(
-    pid: u32,
-    is_big_core: F,
-) -> (
-    Vec<ThreadPlacement>,
-    HashMap<String, usize>,
-    usize,
-    usize,
-    u64,
-    u64,
-)
-where
-    F: Fn(u32) -> bool,
-{
-    get_process_threads_placement_with_predicate_opts(pid, is_big_core, true)
-}
-
 /// Read thread-level placement and affinity for a specific PID, optionally collecting
 /// per-thread entries (`include_threads`). Never opens `task/<tid>/comm` since thread names
 /// live inside `task/<tid>/stat`.
@@ -801,7 +785,7 @@ pub fn is_secondary_thread(pid: u32) -> bool {
 /// Fields that `--proc` tracking reads through sysinfo (name, exe, argv, CPU, RSS), when the
 /// `/proc` fast path is off (fixture sysfs roots, non-Linux).
 fn tracked_refresh_kind() -> sysinfo::ProcessRefreshKind {
-    // Threads are read from /proc/<pid>/task by get_process_threads_placement_with_predicate.
+    // Threads are read from /proc/<pid>/task by get_process_threads_placement_with_predicate_opts.
     sysinfo::ProcessRefreshKind::nothing()
         .without_tasks()
         .with_cpu()
