@@ -168,8 +168,14 @@ fn write_fastrpc_process(out: &mut String, p: &FastRpcProcess) {
     };
     let _ = writeln!(
         out,
-        "      Offload: dev={} | layers={:?} | threads={:?} | flash_attn={} | ctx={:?} | port={:?}{}",
-        p.device, p.n_gpu_layers, p.n_threads, p.flash_attn, p.context_size, p.port, poll_str
+        "      Offload: dev={} | layers={} | threads={} | flash_attn={} | ctx={} | port={}{}",
+        p.device,
+        opt_or(p.n_gpu_layers, "-", |v| v.to_string()),
+        opt_or(p.n_threads, "-", |v| v.to_string()),
+        p.flash_attn,
+        opt_or(p.context_size, "-", |v| v.to_string()),
+        opt_or(p.port, "-", |v| v.to_string()),
+        poll_str
     );
     if let Some(ref em) = p.engine_metrics {
         let _ = writeln!(

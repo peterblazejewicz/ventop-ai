@@ -19,7 +19,7 @@ Load Avg: 1.42, 1.18, 0.96
   Polling Host CPU: 37.5%
   Active FastRPC Workloads:
     - PID 2412: llama-server [RSS: 1384 MB] (Model: qwen2.5-1.5b-instruct-q4_0)
-      Offload: dev=/dev/fastrpc-cdsp | layers=Some(99) | threads=Some(4) | flash_attn=true | ctx=Some(2048) | port=Some(8000) | poll_cpu=37.5%
+      Offload: dev=/dev/fastrpc-cdsp | layers=99 | threads=4 | flash_attn=true | ctx=2048 | port=8000 | poll_cpu=37.5%
       Engine Metrics: prompt=0.0 TPS | decode=14.6 TPS | cached_tokens=64 | slot_state=generating_tokens
 
 --- THE ACTION BRAIN: STM32H5 Real-Time Coprocessor ---

@@ -18,6 +18,9 @@ All notable changes to `ventop-ai` are documented in this file.
 - TUI: the root disk line always said `eMMC Disk`, also when `/` is on an NVMe drive or an SD
   card. It now shows the root drive's kind (`NVMe Disk`, `eMMC Disk`, `SD Card`, or `Disk` when
   the kind is unknown), like the lines of the other drives.
+- `--oneshot`: the offload line of a FastRPC process printed `layers=Some(99)`, `threads=Some(4)`,
+  `ctx=Some(2048)`, `port=Some(8000)`. It now prints the plain value, or `-` when the setting is
+  unknown.
 
 ## [0.7.0] - 2026-12-17
 
