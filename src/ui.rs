@@ -14,7 +14,7 @@ use sysinfo::System;
 use crate::action_brain::ActionBrainSnapshot;
 use crate::hardware::{
     AdrenoGpuMetrics, CpuCluster, DriveSnapshot, HardwarePowerFan, MemoryTransferMetrics,
-    NetworkSnapshot, StorageSnapshot, VentunoThermals,
+    NetInterfaceMetrics, NetworkSnapshot, StorageSnapshot, VentunoThermals,
 };
 use crate::hexagon::HexagonNpuSnapshot;
 use crate::sysinfo_ext::{get_zram_info, ProcessInfo, ProcessSortMode};
@@ -1170,11 +1170,39 @@ fn render_mid_grid(
             Constraint::Percentage(50), // Hardware Power, Thermals & Network
         ])
         .split(area);
+    render_memory_panel(frame, cols[0], sys, mem_transfers, storage);
+    render_power_panel(frame, cols[1], thermals, power_fan, network);
+}
 
-    let left_inner = cols[0].width.saturating_sub(2) as usize;
-    let right_inner = cols[1].width.saturating_sub(2) as usize;
+/// Left half of the mid grid: RAM, swap and ZRAM, memory transfers, the root disk and up to two
+/// other drives.
+fn render_memory_panel(
+    frame: &mut Frame,
+    area: Rect,
+    sys: &System,
+    mem_transfers: &MemoryTransferMetrics,
+    storage: &StorageSnapshot,
+) {
+    let left_inner = area.width.saturating_sub(2) as usize;
+    let mut mem_lines = memory_lines(sys, mem_transfers, left_inner);
+    mem_lines.push(disk_usage_line(storage, left_inner));
+    mem_lines.extend(extra_drives(storage).map(|d| drive_line(d, left_inner)));
 
-    // Memory & Storage panel
+    let mem_block = Paragraph::new(mem_lines).block(
+        Block::default()
+            .title(" Memory, Transfers & Built-in Storage ")
+            .borders(Borders::ALL)
+            .style(Style::default().fg(Color::Green)),
+    );
+    frame.render_widget(mem_block, area);
+}
+
+/// The RAM, available-and-swap and memory-transfer lines of the memory panel.
+fn memory_lines(
+    sys: &System,
+    mem_transfers: &MemoryTransferMetrics,
+    left_inner: usize,
+) -> Vec<Line<'static>> {
     let total_ram_gb = sys.total_memory() as f64 / 1_073_741_824.0;
     let used_ram_gb = sys.used_memory() as f64 / 1_073_741_824.0;
     let avail_ram_gb = sys.available_memory() as f64 / 1_073_741_824.0;
@@ -1201,80 +1229,6 @@ fn render_mid_grid(
         .icc_mem_noc_peak_kbps
         .map(|bw| format!(" | ICC:{:.0}MB/s", bw as f64 / 1024.0))
         .unwrap_or_default();
-
-    let fs_pct = storage.root_used_pct;
-    let fs_col = if fs_pct >= 90.0 {
-        Color::LightRed
-    } else {
-        Color::White
-    };
-    let disk_line = if left_inner < 54 {
-        Line::from(vec![
-            Span::styled("eMMC Disk : ", Style::default().fg(Color::Cyan)),
-            Span::styled(
-                format!(
-                    "{:.1}/{:.1}G ({:.0}%) ",
-                    storage.root_used_bytes as f64 / 1_073_741_824.0,
-                    storage.root_total_bytes as f64 / 1_073_741_824.0,
-                    fs_pct
-                ),
-                Style::default().fg(fs_col),
-            ),
-            Span::styled(
-                format!(
-                    "| R:{:.1} W:{:.1}M/s",
-                    storage.read_bytes_per_sec / 1_048_576.0,
-                    storage.write_bytes_per_sec / 1_048_576.0
-                ),
-                Style::default().fg(Color::DarkGray),
-            ),
-        ])
-    } else if left_inner < 64 {
-        Line::from(vec![
-            Span::styled("eMMC Disk : ", Style::default().fg(Color::Cyan)),
-            Span::styled(
-                format!(
-                    "{} {:.1}/{:.1}G ({:.0}%) ",
-                    storage.primary_device,
-                    storage.root_used_bytes as f64 / 1_073_741_824.0,
-                    storage.root_total_bytes as f64 / 1_073_741_824.0,
-                    fs_pct
-                ),
-                Style::default().fg(fs_col),
-            ),
-            Span::styled(
-                format!(
-                    "| R:{:.1} W:{:.1}M/s",
-                    storage.read_bytes_per_sec / 1_048_576.0,
-                    storage.write_bytes_per_sec / 1_048_576.0
-                ),
-                Style::default().fg(Color::DarkGray),
-            ),
-        ])
-    } else {
-        Line::from(vec![
-            Span::styled("eMMC Disk : ", Style::default().fg(Color::Cyan)),
-            Span::styled(
-                format!(
-                    "{} {:.1}/{:.1}GB ({:.0}%) ",
-                    storage.primary_device,
-                    storage.root_used_bytes as f64 / 1_073_741_824.0,
-                    storage.root_total_bytes as f64 / 1_073_741_824.0,
-                    fs_pct
-                ),
-                Style::default().fg(fs_col),
-            ),
-            Span::styled(
-                format!(
-                    "| R:{:.1} W:{:.1}MB/s (Util:{:.0}%)",
-                    storage.read_bytes_per_sec / 1_048_576.0,
-                    storage.write_bytes_per_sec / 1_048_576.0,
-                    storage.util_pct
-                ),
-                Style::default().fg(Color::DarkGray),
-            ),
-        ])
-    };
 
     let mem_xfer_str = if left_inner < 54 {
         format!(
@@ -1320,7 +1274,7 @@ fn render_mid_grid(
         )
     };
 
-    let mem_lines = vec![
+    vec![
         Line::from(vec![
             Span::styled(
                 "LPDDR5 RAM: ",
@@ -1358,22 +1312,78 @@ fn render_mid_grid(
             Span::styled("Mem Xfer  : ", Style::default().fg(Color::LightCyan)),
             Span::styled(mem_xfer_str, Style::default().fg(Color::White)),
         ]),
-        disk_line,
-    ];
-    let mut mem_lines = mem_lines;
-    mem_lines.extend(extra_drives(storage).map(|d| drive_line(d, left_inner)));
+    ]
+}
 
-    let mem_block = Paragraph::new(mem_lines).block(
-        Block::default()
-            .title(" Memory, Transfers & Built-in Storage ")
-            .borders(Borders::ALL)
-            .style(Style::default().fg(Color::Green)),
+/// The root disk line: used and total size of `/` (red from 90 %), then read and write rates.
+/// Below 54 columns the device name is left out; below 64 the units are short and the
+/// utilization is left out.
+fn disk_usage_line(storage: &StorageSnapshot, left_inner: usize) -> Line<'static> {
+    let fs_pct = storage.root_used_pct;
+    let fs_col = if fs_pct >= 90.0 {
+        Color::LightRed
+    } else {
+        Color::White
+    };
+    let device = if left_inner < 54 {
+        String::new()
+    } else {
+        format!("{} ", storage.primary_device)
+    };
+    let size_unit = if left_inner < 64 { "G" } else { "GB" };
+    let usage = format!(
+        "{}{:.1}/{:.1}{} ({:.0}%) ",
+        device,
+        storage.root_used_bytes as f64 / 1_073_741_824.0,
+        storage.root_total_bytes as f64 / 1_073_741_824.0,
+        size_unit,
+        fs_pct
     );
-    frame.render_widget(mem_block, cols[0]);
+    let read_mb = storage.read_bytes_per_sec / 1_048_576.0;
+    let write_mb = storage.write_bytes_per_sec / 1_048_576.0;
+    let rates = if left_inner < 64 {
+        format!("| R:{:.1} W:{:.1}M/s", read_mb, write_mb)
+    } else {
+        format!(
+            "| R:{:.1} W:{:.1}MB/s (Util:{:.0}%)",
+            read_mb, write_mb, storage.util_pct
+        )
+    };
+    Line::from(vec![
+        Span::styled("eMMC Disk : ", Style::default().fg(Color::Cyan)),
+        Span::styled(usage, Style::default().fg(fs_col)),
+        Span::styled(rates, Style::default().fg(Color::DarkGray)),
+    ])
+}
 
-    // Power, Thermals & Network panel
-    let mut power_lines = Vec::new();
+/// Right half of the mid grid: board power and fan, thermals, Ethernet and WLAN.
+fn render_power_panel(
+    frame: &mut Frame,
+    area: Rect,
+    thermals: &VentunoThermals,
+    power_fan: &HardwarePowerFan,
+    network: &NetworkSnapshot,
+) {
+    let right_inner = area.width.saturating_sub(2) as usize;
+    let eth_iface = network.interfaces.iter().find(|i| i.kind == "ethernet");
+    let wlan_iface = network.interfaces.iter().find(|i| i.kind == "wlan");
+    let power_lines = vec![
+        power_fan_line(power_fan, right_inner),
+        thermals_line(thermals, right_inner),
+        ethernet_line(eth_iface, right_inner),
+        wlan_line(wlan_iface, right_inner),
+    ];
 
+    let power_block = Paragraph::new(power_lines).block(
+        Block::default()
+            .title(" Power, Thermals & Network (ETH / Wi-Fi) ")
+            .borders(Borders::ALL)
+            .style(Style::default().fg(Color::Yellow)),
+    );
+    frame.render_widget(power_block, area);
+}
+
+fn power_fan_line(power_fan: &HardwarePowerFan, right_inner: usize) -> Line<'static> {
     let power_w_str = power_fan
         .board_power_watts
         .map(|w| {
@@ -1408,7 +1418,7 @@ fn render_mid_grid(
         )
     };
 
-    power_lines.push(Line::from(vec![
+    Line::from(vec![
         Span::styled(
             if right_inner < 54 {
                 "Power : "
@@ -1440,36 +1450,24 @@ fn render_mid_grid(
                 .fg(Color::White)
                 .add_modifier(Modifier::BOLD),
         ),
-    ]));
+    ])
+}
 
-    // Thermals: CPU Gold, CPU Silver, GPU, NPU, RAM, PMIC/Board
+/// Thermals: CPU Gold, CPU Silver, GPU, NPU, RAM, PMIC/Board.
+fn thermals_line(thermals: &VentunoThermals, right_inner: usize) -> Line<'static> {
     let deg_suffix = if right_inner < 64 { "°" } else { "°C" };
-    let t_gold = thermals
-        .cpu_gold_celsius
-        .map(|t| format!("{}{}", t, deg_suffix))
-        .unwrap_or_else(|| "-".to_string());
-    let t_silver = thermals
-        .cpu_silver_celsius
-        .map(|t| format!("{}{}", t, deg_suffix))
-        .unwrap_or_else(|| "-".to_string());
-    let t_gpu = thermals
-        .gpu_celsius
-        .map(|t| format!("{}{}", t, deg_suffix))
-        .unwrap_or_else(|| "-".to_string());
-    let t_npu = thermals
-        .npu_nsp_celsius
-        .map(|t| format!("{}{}", t, deg_suffix))
-        .unwrap_or_else(|| "-".to_string());
-    let t_ram = thermals
-        .ram_celsius
-        .map(|t| format!("{}{}", t, deg_suffix))
-        .unwrap_or_else(|| "-".to_string());
-    let t_pmic = thermals
-        .pmic_board_celsius
-        .map(|t| format!("{}{}", t, deg_suffix))
-        .unwrap_or_else(|| "-".to_string());
+    let temp = |t: Option<i32>| {
+        t.map(|t| format!("{}{}", t, deg_suffix))
+            .unwrap_or_else(|| "-".to_string())
+    };
+    let t_gold = temp(thermals.cpu_gold_celsius);
+    let t_silver = temp(thermals.cpu_silver_celsius);
+    let t_gpu = temp(thermals.gpu_celsius);
+    let t_npu = temp(thermals.npu_nsp_celsius);
+    let t_ram = temp(thermals.ram_celsius);
+    let t_pmic = temp(thermals.pmic_board_celsius);
 
-    power_lines.push(Line::from(vec![
+    Line::from(vec![
         Span::styled(
             if right_inner < 54 {
                 "Therm : "
@@ -1517,143 +1515,133 @@ fn render_mid_grid(
             },
             Style::default().fg(Color::Cyan),
         ),
-    ]));
+    ])
+}
 
-    // Ethernet & WLAN lines
-    let eth_iface = network.interfaces.iter().find(|i| i.kind == "ethernet");
-    let wlan_iface = network.interfaces.iter().find(|i| i.kind == "wlan");
-
-    if let Some(eth) = eth_iface {
-        let spd = eth
-            .speed_mbps
-            .map(|s| {
-                if right_inner < 54 {
-                    if s == 2500 {
-                        " 2.5G".to_string()
-                    } else if s >= 1000 && s % 1000 == 0 {
-                        format!(" {}G", s / 1000)
-                    } else {
-                        format!(" {}M", s)
-                    }
-                } else {
-                    format!(" {}Mbps", s)
-                }
-            })
-            .unwrap_or_default();
-        let rate_str = if right_inner < 54 {
-            format!(
-                "| RX:{:.2} TX:{:.2}M/s",
-                eth.rx_bytes_per_sec / 1_048_576.0,
-                eth.tx_bytes_per_sec / 1_048_576.0
-            )
-        } else if right_inner < 62 {
-            format!(
-                "| RX:{:.2} TX:{:.2}MB/s",
-                eth.rx_bytes_per_sec / 1_048_576.0,
-                eth.tx_bytes_per_sec / 1_048_576.0
-            )
-        } else {
-            format!(
-                "| RX:{:.2}MB/s TX:{:.2}MB/s",
-                eth.rx_bytes_per_sec / 1_048_576.0,
-                eth.tx_bytes_per_sec / 1_048_576.0
-            )
-        };
-        power_lines.push(Line::from(vec![
-            Span::styled(
-                if right_inner < 54 {
-                    "ETH   : "
-                } else {
-                    "Ethernet: "
-                },
-                Style::default().fg(Color::LightBlue),
-            ),
-            Span::styled(
-                format!(
-                    "{} ({}{}) ",
-                    eth.name,
-                    if eth.is_up { "up" } else { "down" },
-                    spd
-                ),
-                Style::default().fg(Color::White),
-            ),
-            Span::styled(rate_str, Style::default().fg(Color::Cyan)),
-        ]));
-    } else {
-        power_lines.push(Line::from(vec![
+fn ethernet_line(eth: Option<&NetInterfaceMetrics>, right_inner: usize) -> Line<'static> {
+    let Some(eth) = eth else {
+        return Line::from(vec![
             Span::styled("Ethernet: ", Style::default().fg(Color::LightBlue)),
             Span::styled("None", Style::default().fg(Color::DarkGray)),
-        ]));
-    }
-
-    if let Some(wlan) = wlan_iface {
-        let sig = wlan
-            .signal_dbm
-            .map(|d| format!("{}dBm", d))
-            .unwrap_or_default();
-        let qual = wlan
-            .link_quality
-            .map(|q| {
-                if right_inner < 54 {
-                    format!(" Q{}", q)
-                } else if right_inner < 62 {
-                    format!(" {}/70", q)
+        ]);
+    };
+    let spd = eth
+        .speed_mbps
+        .map(|s| {
+            if right_inner < 54 {
+                if s == 2500 {
+                    " 2.5G".to_string()
+                } else if s >= 1000 && s % 1000 == 0 {
+                    format!(" {}G", s / 1000)
                 } else {
-                    format!(" Q:{}/70", q)
+                    format!(" {}M", s)
                 }
-            })
-            .unwrap_or_default();
-        let status_inner = if !wlan.is_up {
-            "down".to_string()
-        } else if right_inner < 62 && !sig.is_empty() {
-            format!("{}{}", sig, qual)
-        } else if sig.is_empty() {
-            format!("up{}", qual)
-        } else {
-            format!("up {}{}", sig, qual)
-        };
-        let rate_str = if right_inner < 62 {
-            format!(
-                "| RX:{:.2} TX:{:.2}M/s",
-                wlan.rx_bytes_per_sec / 1_048_576.0,
-                wlan.tx_bytes_per_sec / 1_048_576.0
-            )
-        } else {
-            format!(
-                "| RX:{:.2}MB/s TX:{:.2}MB/s",
-                wlan.rx_bytes_per_sec / 1_048_576.0,
-                wlan.tx_bytes_per_sec / 1_048_576.0
-            )
-        };
-        power_lines.push(Line::from(vec![
-            Span::styled(
-                if right_inner < 54 {
-                    "WLAN  : "
-                } else {
-                    "WLAN    : "
-                },
-                Style::default().fg(Color::LightGreen),
-            ),
-            Span::styled(
-                format!("{} ({}) ", wlan.name, status_inner),
-                Style::default().fg(Color::White),
-            ),
-            Span::styled(rate_str, Style::default().fg(Color::Cyan)),
-        ]));
+            } else {
+                format!(" {}Mbps", s)
+            }
+        })
+        .unwrap_or_default();
+    let rate_str = if right_inner < 54 {
+        format!(
+            "| RX:{:.2} TX:{:.2}M/s",
+            eth.rx_bytes_per_sec / 1_048_576.0,
+            eth.tx_bytes_per_sec / 1_048_576.0
+        )
+    } else if right_inner < 62 {
+        format!(
+            "| RX:{:.2} TX:{:.2}MB/s",
+            eth.rx_bytes_per_sec / 1_048_576.0,
+            eth.tx_bytes_per_sec / 1_048_576.0
+        )
     } else {
-        power_lines.push(Line::from(vec![
+        format!(
+            "| RX:{:.2}MB/s TX:{:.2}MB/s",
+            eth.rx_bytes_per_sec / 1_048_576.0,
+            eth.tx_bytes_per_sec / 1_048_576.0
+        )
+    };
+    Line::from(vec![
+        Span::styled(
+            if right_inner < 54 {
+                "ETH   : "
+            } else {
+                "Ethernet: "
+            },
+            Style::default().fg(Color::LightBlue),
+        ),
+        Span::styled(
+            format!(
+                "{} ({}{}) ",
+                eth.name,
+                if eth.is_up { "up" } else { "down" },
+                spd
+            ),
+            Style::default().fg(Color::White),
+        ),
+        Span::styled(rate_str, Style::default().fg(Color::Cyan)),
+    ])
+}
+
+fn wlan_line(wlan: Option<&NetInterfaceMetrics>, right_inner: usize) -> Line<'static> {
+    let Some(wlan) = wlan else {
+        return Line::from(vec![
             Span::styled("WLAN    : ", Style::default().fg(Color::LightGreen)),
             Span::styled("None", Style::default().fg(Color::DarkGray)),
-        ]));
-    }
-
-    let power_block = Paragraph::new(power_lines).block(
-        Block::default()
-            .title(" Power, Thermals & Network (ETH / Wi-Fi) ")
-            .borders(Borders::ALL)
-            .style(Style::default().fg(Color::Yellow)),
-    );
-    frame.render_widget(power_block, cols[1]);
+        ]);
+    };
+    let sig = wlan
+        .signal_dbm
+        .map(|d| format!("{}dBm", d))
+        .unwrap_or_default();
+    let qual = wlan
+        .link_quality
+        .map(|q| {
+            if right_inner < 54 {
+                format!(" Q{}", q)
+            } else if right_inner < 62 {
+                format!(" {}/70", q)
+            } else {
+                format!(" Q:{}/70", q)
+            }
+        })
+        .unwrap_or_default();
+    let status_inner = if !wlan.is_up {
+        "down".to_string()
+    } else if right_inner < 62 && !sig.is_empty() {
+        format!("{}{}", sig, qual)
+    } else if sig.is_empty() {
+        format!("up{}", qual)
+    } else {
+        format!("up {}{}", sig, qual)
+    };
+    let rate_str = if right_inner < 62 {
+        format!(
+            "| RX:{:.2} TX:{:.2}M/s",
+            wlan.rx_bytes_per_sec / 1_048_576.0,
+            wlan.tx_bytes_per_sec / 1_048_576.0
+        )
+    } else {
+        format!(
+            "| RX:{:.2}MB/s TX:{:.2}MB/s",
+            wlan.rx_bytes_per_sec / 1_048_576.0,
+            wlan.tx_bytes_per_sec / 1_048_576.0
+        )
+    };
+    Line::from(vec![
+        Span::styled(
+            if right_inner < 54 {
+                "WLAN  : "
+            } else {
+                "WLAN    : "
+            },
+            Style::default().fg(Color::LightGreen),
+        ),
+        Span::styled(
+            format!("{} ({}) ", wlan.name, status_inner),
+            Style::default().fg(Color::White),
+        ),
+        Span::styled(rate_str, Style::default().fg(Color::Cyan)),
+    ])
 }
 
 fn render_process_table(
