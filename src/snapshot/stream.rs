@@ -31,7 +31,7 @@ static PREV_CPU_STATS: Mutex<Option<CpuStats>> = Mutex::new(None);
 
 /// Reset the global previous CPU stats tracker (useful for deterministic fixture tests)
 pub fn reset_prev_cpu_stats() {
-    let mut lock = PREV_CPU_STATS.lock().unwrap();
+    let mut lock = PREV_CPU_STATS.lock().unwrap_or_else(|e| e.into_inner());
     *lock = None;
 }
 
@@ -90,7 +90,7 @@ pub fn collect_snapshot(
     cpu_mem.refresh();
     // Keep the first /proc/stat sample: user/system/idle % are then measured over the window,
     // not since boot.
-    *PREV_CPU_STATS.lock().unwrap() = cpu_mem.cpu_stats();
+    *PREV_CPU_STATS.lock().unwrap_or_else(|e| e.into_inner()) = cpu_mem.cpu_stats();
     let _ = get_memory_transfer_metrics();
     let _ = get_storage_snapshot();
     let _ = get_network_snapshot();
@@ -206,7 +206,7 @@ fn build_snapshot_internal(
     let ((user_pct, system_pct, iowait_pct, idle_pct), cpu_total_ticks) =
         prof::time("cpu.stat", || {
             let cpu_stats = cpu_mem.cpu_stats().unwrap_or_else(get_cpu_stats);
-            let mut lock = PREV_CPU_STATS.lock().unwrap();
+            let mut lock = PREV_CPU_STATS.lock().unwrap_or_else(|e| e.into_inner());
             let pcts = compute_cpu_pct_from_stats(&cpu_stats, lock.as_ref());
             let window = lock
                 .as_ref()
@@ -316,6 +316,19 @@ fn build_snapshot_internal(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_snapshot_survives_poisoned_cpu_stats() {
+        let root = crate::test_support::fixture_sysfs_root();
+        let _guard = crate::file_cache::EnvGuard::set_root(root.path());
+        crate::test_support::poison_mutex(&PREV_CPU_STATS);
+        reset_prev_cpu_stats();
+        let sampler = CpuMemSampler::default();
+        let first = collect_snapshot_continuous(&System::new(), &sampler, &[], false);
+        let second = collect_snapshot_continuous(&System::new(), &sampler, &[], false);
+        assert!(!first.host.board.is_empty());
+        assert!(!second.host.board.is_empty());
+    }
 
     #[test]
     fn test_compute_cpu_pct_from_stats_sums_to_100() {

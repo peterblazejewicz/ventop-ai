@@ -118,7 +118,7 @@ pub fn get_glink_interrupt_rate() -> u64 {
     let now = Instant::now();
     let current_count = read_glink_interrupt_count().unwrap_or(0);
 
-    let mut tracker_lock = GLINK_TRACKER.lock().unwrap();
+    let mut tracker_lock = GLINK_TRACKER.lock().unwrap_or_else(|e| e.into_inner());
 
     if let Some(ref mut tracker) = *tracker_lock {
         let elapsed = now.duration_since(tracker.last_time).as_secs_f64();
@@ -143,6 +143,14 @@ pub fn get_glink_interrupt_rate() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_glink_rate_survives_a_poisoned_tracker() {
+        crate::test_support::poison_mutex(&GLINK_TRACKER);
+        // Before the fix, the second panic (the poisoned lock) ended the collection.
+        let _ = get_glink_interrupt_rate();
+        let _ = get_glink_interrupt_rate();
+    }
 
     #[test]
     fn test_glink_interrupt_parsing_filters_adsp() {

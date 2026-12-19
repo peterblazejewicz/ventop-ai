@@ -2,6 +2,15 @@
 
 All notable changes to `ventop-ai` are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Three shared caches (the GLINK interrupt rate tracker, the previous `/proc/stat` sample and
+  the user-name cache) used `lock().unwrap()`: after a panic while one of them was held, every
+  later use panicked as well, for example every following MCP request. They now recover the
+  lock's data, as the other caches already did.
+
 ## [0.7.0] - 2026-12-17
 
 Built on edgetop-core 0.3.1 (no core change). Checked on two Ventuno Q boards with a Viper

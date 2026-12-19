@@ -197,7 +197,7 @@ fn get_process_user(process: &Process) -> String {
     if let Some(uid) = process.user_id() {
         let uid_num = **uid;
 
-        let mut cache = USER_CACHE.lock().unwrap();
+        let mut cache = USER_CACHE.lock().unwrap_or_else(|e| e.into_inner());
         if cache.is_none() {
             *cache = Some(HashMap::new());
         }
@@ -2154,6 +2154,26 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_top_processes_survive_a_poisoned_user_cache() {
+        crate::test_support::poison_mutex(&USER_CACHE);
+        // Read users as the TUI does: without them get_process_user never takes the lock.
+        let mut sys = System::new();
+        sys.refresh_processes_specifics(
+            sysinfo::ProcessesToUpdate::All,
+            true,
+            sysinfo::ProcessRefreshKind::nothing()
+                .with_memory()
+                .with_cmd(sysinfo::UpdateKind::OnlyIfNotSet)
+                .with_user(sysinfo::UpdateKind::OnlyIfNotSet),
+        );
+        let top = get_top_processes(&sys, 5, ProcessSortMode::PidAsc);
+        assert!(
+            top.iter().any(|p| p.user != "-"),
+            "no process with a resolved user: {top:?}"
+        );
+    }
 
     #[test]
     fn test_parse_stat_after_comm_standard() {

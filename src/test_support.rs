@@ -112,6 +112,16 @@ fn check_golden(path: &Path, actual: &str, update: bool) {
     }
 }
 
+/// Poison `mutex`: a thread takes the lock and panics while holding it.
+pub(crate) fn poison_mutex<T: Send>(mutex: &'static std::sync::Mutex<T>) {
+    let _ = std::thread::spawn(move || {
+        let _guard = mutex.lock().unwrap_or_else(|e| e.into_inner());
+        panic!("poisoning the mutex on purpose");
+    })
+    .join();
+    assert!(mutex.is_poisoned());
+}
+
 // ---------------------------------------------------------------------------------------------
 // TestBackend buffer dump
 
