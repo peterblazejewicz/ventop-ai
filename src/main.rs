@@ -23,7 +23,7 @@ use ventop_ai::hardware::*;
 use ventop_ai::hexagon::*;
 use ventop_ai::platform::{VentunoPlatform, METADATA};
 use ventop_ai::sysinfo_ext::{get_top_processes, ProcessSortMode};
-use ventop_ai::ui::{render_ui, UiState};
+use ventop_ai::ui::{render_ui, TuiData, UiState};
 
 fn print_help() {
     println!(
@@ -219,6 +219,45 @@ fn run_stream_mode(opts: CliOptions) -> Result<()> {
     Ok(())
 }
 
+/// Read every TUI panel's data once, in a fixed order: the NPU snapshot uses the board power and
+/// thermal zones read just before it.
+fn collect_tui_data(sys: &System, sort: ProcessSortMode) -> TuiData {
+    let per_core_pct: Vec<f32> = sys.cpus().iter().map(|c| c.cpu_usage()).collect();
+    let clusters = get_cpu_clusters_with_load(&per_core_pct);
+    let mut cpu_freqs: Vec<u32> = clusters
+        .iter()
+        .flat_map(|c| c.cores.iter().map(move |_| c.cur_freq_mhz))
+        .collect();
+    if cpu_freqs.is_empty() {
+        cpu_freqs = get_cpu_frequencies();
+    }
+    let gpu = get_adreno_gpu_metrics();
+    let power_fan = get_hardware_power_fan();
+    let thermals = get_consolidated_thermals();
+    let hexagon = collect_hexagon_snapshot_with_inputs(
+        power_fan.board_power_watts,
+        Some(nsp_silicon_thermals_from_raw(&thermals.raw_zones)),
+    );
+    let action_brain = collect_action_brain_snapshot();
+    let mem_transfers = get_memory_transfer_metrics();
+    let storage = get_storage_snapshot();
+    let network = get_network_snapshot();
+    let top_processes = get_top_processes(sys, 40, sort);
+    TuiData {
+        clusters,
+        cpu_freqs,
+        gpu,
+        power_fan,
+        thermals,
+        hexagon,
+        action_brain,
+        mem_transfers,
+        storage,
+        network,
+        top_processes,
+    }
+}
+
 fn run_tui() -> Result<()> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -244,49 +283,13 @@ fn run_tui() -> Result<()> {
     let tick_rate = Duration::from_millis(1000);
     let mut last_tick = Instant::now();
 
-    let per_core_pct: Vec<f32> = sys.cpus().iter().map(|c| c.cpu_usage()).collect();
-    let mut clusters = get_cpu_clusters_with_load(&per_core_pct);
-    let mut cpu_freqs: Vec<u32> = clusters
-        .iter()
-        .flat_map(|c| c.cores.iter().map(move |_| c.cur_freq_mhz))
-        .collect();
-    if cpu_freqs.is_empty() {
-        cpu_freqs = get_cpu_frequencies();
-    }
-    let mut gpu = get_adreno_gpu_metrics();
-    let mut power_fan = get_hardware_power_fan();
-    let mut thermals = get_consolidated_thermals();
-    let mut hexagon = collect_hexagon_snapshot_with_inputs(
-        power_fan.board_power_watts,
-        Some(nsp_silicon_thermals_from_raw(&thermals.raw_zones)),
-    );
-    let mut action_brain = collect_action_brain_snapshot();
-    let mut mem_transfers = get_memory_transfer_metrics();
-    let mut storage = get_storage_snapshot();
-    let mut network = get_network_snapshot();
-    let mut top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
+    let mut data = collect_tui_data(&sys, ui_state.process_sort);
 
     loop {
         let uptime = System::uptime();
 
         terminal.draw(|f| {
-            render_ui(
-                f,
-                &sys,
-                &ui_state,
-                &clusters,
-                &cpu_freqs,
-                &gpu,
-                &hexagon,
-                &action_brain,
-                &thermals,
-                &power_fan,
-                &mem_transfers,
-                &storage,
-                &network,
-                &top_processes,
-                uptime,
-            );
+            render_ui(f, &sys, &ui_state, &data, uptime);
         })?;
 
         let timeout = tick_rate
@@ -317,7 +320,7 @@ fn run_tui() -> Result<()> {
                                 break;
                             }
                             KeyCode::Down | KeyCode::Char('j') => {
-                                let matching_count = ui_state.visible(&top_processes).count();
+                                let matching_count = ui_state.visible(&data.top_processes).count();
                                 if ui_state.scroll_offset + 1 < matching_count {
                                     ui_state.scroll_offset += 1;
                                 }
@@ -326,7 +329,7 @@ fn run_tui() -> Result<()> {
                                 ui_state.scroll_offset = ui_state.scroll_offset.saturating_sub(1);
                             }
                             KeyCode::PageDown => {
-                                let matching_count = ui_state.visible(&top_processes).count();
+                                let matching_count = ui_state.visible(&data.top_processes).count();
                                 ui_state.scroll_offset = (ui_state.scroll_offset + 10)
                                     .min(matching_count.saturating_sub(1));
                             }
@@ -344,7 +347,8 @@ fn run_tui() -> Result<()> {
                                     _ => ProcessSortMode::NameAsc,
                                 };
                                 ui_state.scroll_offset = 0;
-                                top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
+                                data.top_processes =
+                                    get_top_processes(&sys, 40, ui_state.process_sort);
                             }
                             KeyCode::Char('/') => {
                                 ui_state.filter_mode = true;
@@ -361,27 +365,7 @@ fn run_tui() -> Result<()> {
             sys.refresh_memory();
             sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, proc_refresh);
 
-            let per_core_pct: Vec<f32> = sys.cpus().iter().map(|c| c.cpu_usage()).collect();
-            clusters = get_cpu_clusters_with_load(&per_core_pct);
-            cpu_freqs = clusters
-                .iter()
-                .flat_map(|c| c.cores.iter().map(move |_| c.cur_freq_mhz))
-                .collect();
-            if cpu_freqs.is_empty() {
-                cpu_freqs = get_cpu_frequencies();
-            }
-            gpu = get_adreno_gpu_metrics();
-            power_fan = get_hardware_power_fan();
-            thermals = get_consolidated_thermals();
-            hexagon = collect_hexagon_snapshot_with_inputs(
-                power_fan.board_power_watts,
-                Some(nsp_silicon_thermals_from_raw(&thermals.raw_zones)),
-            );
-            action_brain = collect_action_brain_snapshot();
-            mem_transfers = get_memory_transfer_metrics();
-            storage = get_storage_snapshot();
-            network = get_network_snapshot();
-            top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
+            data = collect_tui_data(&sys, ui_state.process_sort);
 
             last_tick = Instant::now();
         }

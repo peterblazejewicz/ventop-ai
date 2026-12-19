@@ -51,24 +51,42 @@ impl UiState {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// The data of one TUI frame, read once per tick by `run_tui`.
+pub struct TuiData {
+    pub clusters: Vec<CpuCluster>,
+    /// Per-core frequencies; no panel shows them.
+    pub cpu_freqs: Vec<u32>,
+    pub gpu: AdrenoGpuMetrics,
+    pub power_fan: HardwarePowerFan,
+    pub thermals: VentunoThermals,
+    pub hexagon: HexagonNpuSnapshot,
+    pub action_brain: ActionBrainSnapshot,
+    pub mem_transfers: MemoryTransferMetrics,
+    pub storage: StorageSnapshot,
+    pub network: NetworkSnapshot,
+    pub top_processes: Vec<ProcessInfo>,
+}
+
 pub fn render_ui(
     frame: &mut Frame,
     sys: &System,
     ui_state: &UiState,
-    clusters: &[CpuCluster],
-    _cpu_freqs: &[u32],
-    gpu: &AdrenoGpuMetrics,
-    hexagon: &HexagonNpuSnapshot,
-    action_brain: &ActionBrainSnapshot,
-    thermals: &VentunoThermals,
-    power_fan: &HardwarePowerFan,
-    mem_transfers: &MemoryTransferMetrics,
-    storage: &StorageSnapshot,
-    network: &NetworkSnapshot,
-    top_processes: &[ProcessInfo],
+    data: &TuiData,
     uptime_secs: u64,
 ) {
+    let TuiData {
+        clusters,
+        gpu,
+        hexagon,
+        action_brain,
+        thermals,
+        power_fan,
+        mem_transfers,
+        storage,
+        network,
+        top_processes,
+        ..
+    } = data;
     let size = frame.area();
     let extra_drive_rows = extra_drives(storage).count() as u16;
 
