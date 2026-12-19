@@ -1810,9 +1810,13 @@ mod tests {
         fixture_transfers, render_to_text, EngineFixture,
     };
 
-    /// Panel widths whose inner width (width - 2) falls on each side of the dual-brain panel's
-    /// width thresholds (55, 60, 66 and 72), and one wide panel (120) where no line is cut off.
-    const DUAL_BRAIN_WIDTHS: [u16; 6] = [56, 61, 67, 73, 74, 120];
+    /// Panel widths whose inner width (width - 2) is the last width below and the first width at
+    /// each of the dual-brain panel's width thresholds (55, 60, 64, 66, 70, 72, 75, 76 and 80), so
+    /// an off-by-one change to a threshold shows in the goldens, and one wide panel (120) where no
+    /// line is cut off.
+    const DUAL_BRAIN_WIDTHS: [u16; 18] = [
+        56, 57, 61, 62, 65, 66, 67, 68, 71, 72, 73, 74, 76, 77, 78, 81, 82, 120,
+    ];
     /// 9 content rows today, 2 border rows and 1 spare row, so a new line shows in the goldens.
     const DUAL_BRAIN_HEIGHT: u16 = 12;
 

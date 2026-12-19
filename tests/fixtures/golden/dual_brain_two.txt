@@ -24,6 +24,32 @@
  9: 0-0 Magenta, 1-12 DarkGray, 13-21 Green BOLD, 22-29 DarkGray, 30-37 Green, 38-45 DarkGray, 46-55 Magenta
 10: 0-55 Magenta
 11: 0-55 Magenta
+=== width 57 (inner 55) ===
+┌ Dual-Brain Telemetry (AI + Action) ───────────────────┐
+│◆ AI BRAIN: Hexagon HTP0 (40 TOPS) | running [Active (1│
+│  Geometry: 4xThr | 4xHVX(1024b) | 1xHMX | 8MB VTCM    │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 |│
+│  LLM #1:8000: qwen2.5… ⚡ 14.6 tok/s poll:38% [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-… [idle] poll:38% [1384MB] │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB     │
+│───────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0   │
+│  RPC sock: CONNECTED | CAN: can0:UP can1:DN           │
+│                                                       │
+└───────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-56 Magenta
+ 1: 0-0 Magenta, 1-12 Magenta BOLD, 13-34 White BOLD, 35-37 Magenta, 38-44 Green, 45-46 Magenta, 47-55 LightGreen BOLD, 56-56 Magenta
+ 2: 0-0 Magenta, 1-12 DarkGray, 13-17 Cyan, 18-20 DarkGray, 21-32 LightMagenta BOLD, 33-35 DarkGray, 36-40 LightYellow BOLD, 41-43 DarkGray, 44-51 LightCyan, 52-56 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-55 Cyan, 56-56 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-23 LightGreen BOLD, 25-37 LightGreen BOLD, 38-46 LightRed, 48-55 Yellow, 56-56 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-29 LightGreen BOLD, 31-36 DarkGray, 37-45 LightRed, 47-54 Yellow, 55-56 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-56 Magenta
+ 7: 0-0 Magenta, 1-55 DarkGray, 56-56 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-56 Magenta
+ 9: 0-0 Magenta, 1-12 DarkGray, 13-21 Green BOLD, 22-29 DarkGray, 30-37 Green, 38-45 DarkGray, 46-56 Magenta
+10: 0-56 Magenta
+11: 0-56 Magenta
 === width 61 (inner 59) ===
 ┌ Dual-Brain Telemetry (AI + Action) ───────────────────────┐
 │◆ AI BRAIN: Hexagon HTP0 (40 TOPS) | running [Active (14.6 │
@@ -50,6 +76,84 @@
  9: 0-0 Magenta, 1-12 DarkGray, 13-21 Green BOLD, 22-29 DarkGray, 30-37 Green, 38-45 DarkGray, 46-60 Magenta
 10: 0-60 Magenta
 11: 0-60 Magenta
+=== width 62 (inner 60) ===
+┌ Dual-Brain Telemetry (AI + Action) ────────────────────────┐
+│◆ AI BRAIN: Hexagon HTP0 (40 TOPS) | running [Active (14.6 t│
+│  Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX | 8MB VTCM │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs│
+│  LLM #1:8000: qwen2.5-1.5b… ⚡ 14.6 tok/s poll:38% [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instr… [idle] poll:38% [1384MB] │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB          │
+│────────────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0        │
+│  RPC router.sock: CONNECTED | CAN: can0:UP can1:DN         │
+│                                                            │
+└────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-61 Magenta
+ 1: 0-0 Magenta, 1-12 Magenta BOLD, 13-34 White BOLD, 35-37 Magenta, 38-44 Green, 45-46 Magenta, 47-60 LightGreen BOLD, 61-61 Magenta
+ 2: 0-0 Magenta, 1-12 DarkGray, 13-22 Cyan, 23-25 DarkGray, 26-39 LightMagenta BOLD, 40-42 DarkGray, 43-48 LightYellow BOLD, 49-51 DarkGray, 52-59 LightCyan, 60-61 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-60 Cyan, 61-61 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-28 LightGreen BOLD, 30-42 LightGreen BOLD, 43-51 LightRed, 53-60 Yellow, 61-61 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-34 LightGreen BOLD, 36-41 DarkGray, 42-50 LightRed, 52-59 Yellow, 60-61 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-61 Magenta
+ 7: 0-0 Magenta, 1-60 DarkGray, 61-61 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-61 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-36 DarkGray, 37-44 Green, 45-52 DarkGray, 53-61 Magenta
+10: 0-61 Magenta
+11: 0-61 Magenta
+=== width 65 (inner 63) ===
+┌ Dual-Brain Telemetry (AI + Action) ───────────────────────────┐
+│◆ AI BRAIN: Hexagon HTP0 (40 TOPS) | running [Active (14.6 tok/│
+│  Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX | 8MB VTCM    │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 8│
+│  LLM #1:8000: qwen2.5-1.5b-in… ⚡ 14.6 tok/s poll:38% [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct… [idle] poll:38% [1384MB] │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB             │
+│───────────────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0           │
+│  RPC router.sock: CONNECTED | CAN: can0:UP can1:DN            │
+│                                                               │
+└───────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-64 Magenta
+ 1: 0-0 Magenta, 1-12 Magenta BOLD, 13-34 White BOLD, 35-37 Magenta, 38-44 Green, 45-46 Magenta, 47-63 LightGreen BOLD, 64-64 Magenta
+ 2: 0-0 Magenta, 1-12 DarkGray, 13-22 Cyan, 23-25 DarkGray, 26-39 LightMagenta BOLD, 40-42 DarkGray, 43-48 LightYellow BOLD, 49-51 DarkGray, 52-59 LightCyan, 60-64 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-63 Cyan, 64-64 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-31 LightGreen BOLD, 33-45 LightGreen BOLD, 46-54 LightRed, 56-63 Yellow, 64-64 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-37 LightGreen BOLD, 39-44 DarkGray, 45-53 LightRed, 55-62 Yellow, 63-64 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-64 Magenta
+ 7: 0-0 Magenta, 1-63 DarkGray, 64-64 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-64 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-36 DarkGray, 37-44 Green, 45-52 DarkGray, 53-64 Magenta
+10: 0-64 Magenta
+11: 0-64 Magenta
+=== width 66 (inner 64) ===
+┌ Dual-Brain Telemetry (AI + Action) ────────────────────────────┐
+│◆ AI BRAIN: Hexagon HTP0 (40 TOPS) | running [Active (14.6 tok/s│
+│  Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX | 8MB VTCM     │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 84│
+│  LLM #1:8000: qwen2.5-1.5b-ins… ⚡ 14.6 tok/s poll:38% [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct-… [idle] poll:38% [1384MB] │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB              │
+│────────────────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0 (115200 bau│
+│  RPC router.sock: CONNECTED | CAN: can0:UP can1:DN             │
+│                                                                │
+└────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-65 Magenta
+ 1: 0-0 Magenta, 1-12 Magenta BOLD, 13-34 White BOLD, 35-37 Magenta, 38-44 Green, 45-46 Magenta, 47-64 LightGreen BOLD, 65-65 Magenta
+ 2: 0-0 Magenta, 1-12 DarkGray, 13-22 Cyan, 23-25 DarkGray, 26-39 LightMagenta BOLD, 40-42 DarkGray, 43-48 LightYellow BOLD, 49-51 DarkGray, 52-59 LightCyan, 60-65 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-64 Cyan, 65-65 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-32 LightGreen BOLD, 34-46 LightGreen BOLD, 47-55 LightRed, 57-64 Yellow, 65-65 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-38 LightGreen BOLD, 40-45 DarkGray, 46-54 LightRed, 56-63 Yellow, 64-65 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-65 Magenta
+ 7: 0-0 Magenta, 1-64 DarkGray, 65-65 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-64 DarkGray, 65-65 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-36 DarkGray, 37-44 Green, 45-52 DarkGray, 53-65 Magenta
+10: 0-65 Magenta
+11: 0-65 Magenta
 === width 67 (inner 65) ===
 ┌ Dual-Brain Telemetry (AI + Action) ─────────────────────────────┐
 │◆ AI BRAIN: Hexagon HTP0 (40 TOPS) | running [Active (14.6 tok/s)│
@@ -76,6 +180,84 @@
  9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-36 DarkGray, 37-44 Green, 45-52 DarkGray, 53-66 Magenta
 10: 0-66 Magenta
 11: 0-66 Magenta
+=== width 68 (inner 66) ===
+┌ Dual-Brain Telemetry (AI + Action) ──────────────────────────────┐
+│◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active │
+│  Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX | 8MB VTCM       │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 842/│
+│  LLM #1:8000: qwen2.5-1.5b-instr… ⚡ 14.6 tok/s poll:38% [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct-q4… [idle] poll:38% [1384MB] │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB                │
+│──────────────────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0 (115200 baud)│
+│  RPC router.sock: CONNECTED | CAN Buses: can0:UP can1:DN         │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-67 Magenta
+ 1: 0-0 Magenta, 1-16 Magenta BOLD, 17-47 White BOLD, 48-50 Magenta, 51-57 Green, 58-59 Magenta, 60-66 LightGreen BOLD, 67-67 Magenta
+ 2: 0-0 Magenta, 1-12 DarkGray, 13-22 Cyan, 23-25 DarkGray, 26-39 LightMagenta BOLD, 40-42 DarkGray, 43-48 LightYellow BOLD, 49-51 DarkGray, 52-59 LightCyan, 60-67 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-66 Cyan, 67-67 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-34 LightGreen BOLD, 36-48 LightGreen BOLD, 49-57 LightRed, 59-66 Yellow, 67-67 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-40 LightGreen BOLD, 42-47 DarkGray, 48-56 LightRed, 58-65 Yellow, 66-67 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-67 Magenta
+ 7: 0-0 Magenta, 1-66 DarkGray, 67-67 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-66 DarkGray, 67-67 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-67 Magenta
+10: 0-67 Magenta
+11: 0-67 Magenta
+=== width 71 (inner 69) ===
+┌ Dual-Brain Telemetry (AI + Action) ─────────────────────────────────┐
+│◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14│
+│  Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX | 8MB VTCM          │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 842/s  │
+│  LLM #1:8000: qwen2.5-1.5b-instruct… ⚡ 14.6 tok/s poll:38% [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct-q4_0 [idle] poll:38% [1384MB]   │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB                   │
+│─────────────────────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0 (115200 baud)   │
+│  RPC router.sock: CONNECTED | CAN Buses: can0:UP can1:DN            │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-70 Magenta
+ 1: 0-0 Magenta, 1-16 Magenta BOLD, 17-47 White BOLD, 48-50 Magenta, 51-57 Green, 58-59 Magenta, 60-69 LightGreen BOLD, 70-70 Magenta
+ 2: 0-0 Magenta, 1-12 DarkGray, 13-22 Cyan, 23-25 DarkGray, 26-39 LightMagenta BOLD, 40-42 DarkGray, 43-48 LightYellow BOLD, 49-51 DarkGray, 52-59 LightCyan, 60-70 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-67 Cyan, 68-70 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-37 LightGreen BOLD, 39-51 LightGreen BOLD, 52-60 LightRed, 62-69 Yellow, 70-70 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-48 DarkGray, 49-57 LightRed, 59-66 Yellow, 67-70 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-70 Magenta
+ 7: 0-0 Magenta, 1-69 DarkGray, 70-70 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-66 DarkGray, 67-70 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-70 Magenta
+10: 0-70 Magenta
+11: 0-70 Magenta
+=== width 72 (inner 70) ===
+┌ Dual-Brain Telemetry (AI + Action) ──────────────────────────────────┐
+│◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14.│
+│  Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX | 8MB VTCM           │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 842/s   │
+│  LLM #1:8000: qwen2.5-1.5b-instruct-… ⚡ 14.6 tok/s poll:38% [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct-q4_0 [idle] poll:38% [1384MB]    │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB [msm-adreno-tz]    │
+│──────────────────────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0 (115200 baud)    │
+│  RPC router.sock: CONNECTED | CAN Buses: can0:UP can1:DN             │
+│                                                                      │
+└──────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-71 Magenta
+ 1: 0-0 Magenta, 1-16 Magenta BOLD, 17-47 White BOLD, 48-50 Magenta, 51-57 Green, 58-59 Magenta, 60-70 LightGreen BOLD, 71-71 Magenta
+ 2: 0-0 Magenta, 1-12 DarkGray, 13-22 Cyan, 23-25 DarkGray, 26-39 LightMagenta BOLD, 40-42 DarkGray, 43-48 LightYellow BOLD, 49-51 DarkGray, 52-59 LightCyan, 60-71 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-67 Cyan, 68-71 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-38 LightGreen BOLD, 40-52 LightGreen BOLD, 53-61 LightRed, 63-70 Yellow, 71-71 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-48 DarkGray, 49-57 LightRed, 59-66 Yellow, 67-71 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-66 DarkGray, 67-71 Magenta
+ 7: 0-0 Magenta, 1-70 DarkGray, 71-71 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-66 DarkGray, 67-71 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-71 Magenta
+10: 0-71 Magenta
+11: 0-71 Magenta
 === width 73 (inner 71) ===
 ┌ Dual-Brain Telemetry (AI + Action) ───────────────────────────────────┐
 │◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14.6│
@@ -128,6 +310,136 @@
  9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-73 Magenta
 10: 0-73 Magenta
 11: 0-73 Magenta
+=== width 76 (inner 74) ===
+┌ Dual-Brain Telemetry (AI + Action) ──────────────────────────────────────┐
+│◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14.6 to│
+│  Core Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX (Matrix) | 8MB VTCM │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 842/s       │
+│  LLM #1:8000: qwen2.5-1.5b-instruct-q4_0 ⚡ 14.6 tok/s poll:38% [1384MB] │
+│  LLM #2:8000: qwen2.5-1.5b-instruct-q4_0 [idle] poll:38% [1384MB]        │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB [msm-adreno-tz]        │
+│──────────────────────────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0 (115200 baud)        │
+│  RPC router.sock: CONNECTED | CAN Buses: can0:UP can1:DN                 │
+│                                                                          │
+└──────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-75 Magenta
+ 1: 0-0 Magenta, 1-16 Magenta BOLD, 17-47 White BOLD, 48-50 Magenta, 51-57 Green, 58-59 Magenta, 60-74 LightGreen BOLD, 75-75 Magenta
+ 2: 0-0 Magenta, 1-17 DarkGray, 18-27 Cyan, 28-30 DarkGray, 31-44 LightMagenta BOLD, 45-47 DarkGray, 48-62 LightYellow BOLD, 63-65 DarkGray, 66-73 LightCyan, 74-75 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-67 Cyan, 68-75 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-55 LightGreen BOLD, 56-64 LightRed, 66-73 Yellow, 74-75 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-48 DarkGray, 49-57 LightRed, 59-66 Yellow, 67-75 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-66 DarkGray, 67-75 Magenta
+ 7: 0-0 Magenta, 1-74 DarkGray, 75-75 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-66 DarkGray, 67-75 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-75 Magenta
+10: 0-75 Magenta
+11: 0-75 Magenta
+=== width 77 (inner 75) ===
+┌ Dual-Brain Telemetry (AI + Action) ───────────────────────────────────────┐
+│◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14.6 tok│
+│  Core Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX (Matrix) | 8MB VTCM  │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 842/s        │
+│  LLM #1:8000: qwen2.5-1.5b-instruc… ⚡ 14.6 tok/s poll:38% ngl:99 [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct-q4_0 [idle] poll:38% ngl:99 [1384MB]  │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB [msm-adreno-tz]         │
+│───────────────────────────────────────────────────────────────────────────│
+│◆ ACTION BRAIN: STM32H5 Cortex-M33 @250MHz | ttySTM0 (115200 baud)         │
+│  RPC router.sock: CONNECTED | CAN Buses: can0:UP can1:DN                  │
+│                                                                           │
+└───────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-76 Magenta
+ 1: 0-0 Magenta, 1-16 Magenta BOLD, 17-47 White BOLD, 48-50 Magenta, 51-57 Green, 58-59 Magenta, 60-75 LightGreen BOLD, 76-76 Magenta
+ 2: 0-0 Magenta, 1-17 DarkGray, 18-27 Cyan, 28-30 DarkGray, 31-44 LightMagenta BOLD, 45-47 DarkGray, 48-62 LightYellow BOLD, 63-65 DarkGray, 66-73 LightCyan, 74-76 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-67 Cyan, 68-76 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-36 LightGreen BOLD, 38-50 LightGreen BOLD, 51-59 LightRed, 60-66 LightMagenta, 68-75 Yellow, 76-76 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-48 DarkGray, 49-57 LightRed, 58-64 LightMagenta, 66-73 Yellow, 74-76 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-66 DarkGray, 67-76 Magenta
+ 7: 0-0 Magenta, 1-75 DarkGray, 76-76 Magenta
+ 8: 0-0 Magenta, 1-16 Blue BOLD, 17-42 White BOLD, 43-45 Magenta, 46-52 Green, 53-66 DarkGray, 67-76 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-76 Magenta
+10: 0-76 Magenta
+11: 0-76 Magenta
+=== width 78 (inner 76) ===
+┌ Dual-Brain Telemetry (AI + Action) ────────────────────────────────────────┐
+│◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14.6 tok/│
+│  Core Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX (Matrix) | 8MB VTCM   │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 842/s         │
+│  LLM #1:8000: qwen2.5-1.5b-instruct… ⚡ 14.6 tok/s poll:38% ngl:99 [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct-q4_0 [idle] poll:38% ngl:99 [1384MB]   │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB [msm-adreno-tz]          │
+│────────────────────────────────────────────────────────────────────────────│
+│◆ THE ACTION BRAIN: STM32H5F5 Cortex-M33 @ 250MHz | /dev/ttySTM0 (115200 bau│
+│  RPC router.sock: CONNECTED | CAN Buses: can0:UP can1:DN                   │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-77 Magenta
+ 1: 0-0 Magenta, 1-16 Magenta BOLD, 17-47 White BOLD, 48-50 Magenta, 51-57 Green, 58-59 Magenta, 60-76 LightGreen BOLD, 77-77 Magenta
+ 2: 0-0 Magenta, 1-17 DarkGray, 18-27 Cyan, 28-30 DarkGray, 31-44 LightMagenta BOLD, 45-47 DarkGray, 48-62 LightYellow BOLD, 63-65 DarkGray, 66-73 LightCyan, 74-77 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-67 Cyan, 68-77 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-37 LightGreen BOLD, 39-51 LightGreen BOLD, 52-60 LightRed, 61-67 LightMagenta, 69-76 Yellow, 77-77 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-48 DarkGray, 49-57 LightRed, 58-64 LightMagenta, 66-73 Yellow, 74-77 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-66 DarkGray, 67-77 Magenta
+ 7: 0-0 Magenta, 1-76 DarkGray, 77-77 Magenta
+ 8: 0-0 Magenta, 1-20 Blue BOLD, 21-49 White BOLD, 50-52 Magenta, 53-64 Green, 65-76 DarkGray, 77-77 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-77 Magenta
+10: 0-77 Magenta
+11: 0-77 Magenta
+=== width 81 (inner 79) ===
+┌ Dual-Brain Telemetry (AI + Action) ───────────────────────────────────────────┐
+│◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14.6 tok/s)]│
+│  Core Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX (Matrix) | 8MB VTCM      │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 842/s            │
+│  LLM #1:8000: qwen2.5-1.5b-instruct-q4… ⚡ 14.6 tok/s poll:38% ngl:99 [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct-q4_0 [idle] poll:38% ngl:99 [1384MB]      │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB [msm-adreno-tz]             │
+│───────────────────────────────────────────────────────────────────────────────│
+│◆ THE ACTION BRAIN: STM32H5F5 Cortex-M33 @ 250MHz | /dev/ttySTM0 (115200 baud) │
+│  RPC router.sock: CONNECTED | CAN Buses: can0:UP can1:DN                      │
+│                                                                               │
+└───────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-80 Magenta
+ 1: 0-0 Magenta, 1-16 Magenta BOLD, 17-47 White BOLD, 48-50 Magenta, 51-57 Green, 58-59 Magenta, 60-78 LightGreen BOLD, 79-80 Magenta
+ 2: 0-0 Magenta, 1-17 DarkGray, 18-27 Cyan, 28-30 DarkGray, 31-44 LightMagenta BOLD, 45-47 DarkGray, 48-62 LightYellow BOLD, 63-65 DarkGray, 66-73 LightCyan, 74-80 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-67 Cyan, 68-80 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-40 LightGreen BOLD, 42-54 LightGreen BOLD, 55-63 LightRed, 64-70 LightMagenta, 72-79 Yellow, 80-80 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-48 DarkGray, 49-57 LightRed, 58-64 LightMagenta, 66-73 Yellow, 74-80 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-66 DarkGray, 67-80 Magenta
+ 7: 0-0 Magenta, 1-79 DarkGray, 80-80 Magenta
+ 8: 0-0 Magenta, 1-20 Blue BOLD, 21-49 White BOLD, 50-52 Magenta, 53-64 Green, 65-78 DarkGray, 79-80 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-80 Magenta
+10: 0-80 Magenta
+11: 0-80 Magenta
+=== width 82 (inner 80) ===
+┌ Dual-Brain Telemetry (AI + Action) ────────────────────────────────────────────┐
+│◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14.6 tok/s)] │
+│  Core Geometry: 4x Threads | 4x HVX (1024b) | 1x HMX (Matrix) | 8MB VTCM       │
+│  Thermals: Core:58°C Mat:61°C VTCM:56°C | Throt: 0/4 | IRQs: 842/s             │
+│  LLM #1:8000: qwen2.5-1.5b-instruct-q4_0 ⚡ 14.6 tok/s poll:38% ngl:99 [1384MB]│
+│  LLM #2:8000: qwen2.5-1.5b-instruct-q4_0 [idle] poll:38% ngl:99 [1384MB]       │
+│  Adreno 623 GPU: 479 MHz | Busy: 12% | VRAM: 96MB [msm-adreno-tz]              │
+│────────────────────────────────────────────────────────────────────────────────│
+│◆ THE ACTION BRAIN: STM32H5F5 Cortex-M33 @ 250MHz | /dev/ttySTM0 (115200 baud)  │
+│  RPC router.sock: CONNECTED | CAN Buses: can0:UP can1:DN                       │
+│                                                                                │
+└────────────────────────────────────────────────────────────────────────────────┘
+--- styles
+ 0: 0-81 Magenta
+ 1: 0-0 Magenta, 1-16 Magenta BOLD, 17-47 White BOLD, 48-50 Magenta, 51-57 Green, 58-59 Magenta, 60-78 LightGreen BOLD, 79-81 Magenta
+ 2: 0-0 Magenta, 1-17 DarkGray, 18-27 Cyan, 28-30 DarkGray, 31-44 LightMagenta BOLD, 45-47 DarkGray, 48-62 LightYellow BOLD, 63-65 DarkGray, 66-73 LightCyan, 74-81 Magenta
+ 3: 0-0 Magenta, 1-17 DarkGray, 18-21 Green, 23-26 DarkGray, 27-30 Green, 32-36 DarkGray, 37-40 Green, 41-50 DarkGray, 51-53 Green, 54-67 Cyan, 68-81 Magenta
+ 4: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-55 LightGreen BOLD, 56-64 LightRed, 65-71 LightMagenta, 73-80 Yellow, 81-81 Magenta
+ 5: 0-0 Magenta, 1-15 DarkGray, 16-41 LightGreen BOLD, 43-48 DarkGray, 49-57 LightRed, 58-64 LightMagenta, 66-73 Yellow, 74-81 Magenta
+ 6: 0-0 Magenta, 1-18 DarkGray, 19-25 White, 26-37 Cyan, 38-50 LightYellow, 51-66 DarkGray, 67-81 Magenta
+ 7: 0-0 Magenta, 1-80 DarkGray, 81-81 Magenta
+ 8: 0-0 Magenta, 1-20 Blue BOLD, 21-49 White BOLD, 50-52 Magenta, 53-64 Green, 65-78 DarkGray, 79-81 Magenta
+ 9: 0-0 Magenta, 1-19 DarkGray, 20-28 Green BOLD, 29-42 DarkGray, 43-50 Green, 51-58 DarkGray, 59-81 Magenta
+10: 0-81 Magenta
+11: 0-81 Magenta
 === width 120 (inner 118) ===
 ┌ Dual-Brain Telemetry (AI + Action) ──────────────────────────────────────────────────────────────────────────────────┐
 │◆ THE AI BRAIN: Qualcomm Hexagon HTP0 (40 TOPS) | running [Active (14.6 tok/s)]                                       │
