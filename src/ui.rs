@@ -1726,10 +1726,11 @@ fn render_process_table(
         .visible(processes)
         .skip(ui_state.scroll_offset)
         .map(|p| {
-            let is_ai = p.name.contains("llama")
-                || p.name.contains("qnn")
-                || p.name.contains("fastrpc")
-                || p.name.contains("arduino");
+            // Without case, like the process filter.
+            let name = p.name.to_lowercase();
+            let is_ai = ["llama", "qnn", "fastrpc", "arduino"]
+                .iter()
+                .any(|ai| name.contains(ai));
             let name_style = if is_ai {
                 Style::default()
                     .fg(Color::Magenta)

@@ -12,7 +12,7 @@
  0: 0-99 DarkGray
  1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
  2: 0-9 DarkGray, 10-21 Magenta BOLD, 22-47 DarkGray, 48-52 Red, 53-72 DarkGray, 73-81 Yellow, 82-99 DarkGray
- 3: 0-9 DarkGray, 10-20 White, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
+ 3: 0-9 DarkGray, 10-20 Magenta BOLD, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
  4: 0-9 DarkGray, 10-20 White, 21-99 DarkGray
  5: 0-9 DarkGray, 10-22 White, 23-99 DarkGray
  6: 0-9 DarkGray, 10-16 White, 17-99 DarkGray
@@ -32,7 +32,7 @@
  0: 0-99 DarkGray
  1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
  2: 0-9 DarkGray, 10-21 Magenta BOLD, 22-47 DarkGray, 48-52 Red, 53-72 DarkGray, 73-81 Yellow, 82-99 DarkGray
- 3: 0-9 DarkGray, 10-20 White, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
+ 3: 0-9 DarkGray, 10-20 Magenta BOLD, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
  4: 0-99 DarkGray
  5: 0-99 DarkGray
  6: 0-99 DarkGray
@@ -91,7 +91,7 @@
 --- styles
  0: 0-99 DarkGray
  1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
- 2: 0-9 DarkGray, 10-20 White, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
+ 2: 0-9 DarkGray, 10-20 Magenta BOLD, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
  3: 0-99 DarkGray
  4: 0-99 DarkGray
  5: 0-99 DarkGray
@@ -112,7 +112,7 @@
  0: 0-99 DarkGray
  1: 0-0 DarkGray, 1-3 Yellow BOLD, 10-13 Yellow BOLD, 35-38 Yellow BOLD, 48-52 Yellow BOLD, 57-61 Yellow BOLD, 66-69 Yellow BOLD, 73-76 Yellow BOLD, 86-87 Yellow BOLD, 92-96 Yellow BOLD, 97-99 DarkGray
  2: 0-9 DarkGray, 10-21 Magenta BOLD, 22-47 DarkGray, 48-52 Red, 53-72 DarkGray, 73-81 Yellow, 82-99 DarkGray
- 3: 0-9 DarkGray, 10-20 White, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
+ 3: 0-9 DarkGray, 10-20 Magenta BOLD, 21-72 DarkGray, 73-80 Yellow, 81-99 DarkGray
  4: 0-99 DarkGray
  5: 0-99 DarkGray
  6: 0-99 DarkGray

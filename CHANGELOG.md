@@ -21,6 +21,9 @@ All notable changes to `ventop-ai` are documented in this file.
 - `--oneshot`: the offload line of a FastRPC process printed `layers=Some(99)`, `threads=Some(4)`,
   `ctx=Some(2048)`, `port=Some(8000)`. It now prints the plain value, or `-` when the setting is
   unknown.
+- TUI process table: the magenta highlight of AI processes (names with `llama`, `qnn`, `fastrpc`
+  or `arduino`) missed names in other case, such as `Llama-Bench`. It now ignores case, like the
+  process filter.
 
 ## [0.7.0] - 2026-12-17
 
