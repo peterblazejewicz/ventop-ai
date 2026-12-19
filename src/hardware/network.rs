@@ -396,6 +396,63 @@ wlp3s0: 0000   57.  -53. -256.       0      0      0      0     91        0\n";
     }
 
     #[test]
+    fn test_parse_proc_net_dev_reads_each_column() {
+        // Every column holds a different number, so a swapped column changes the result.
+        let sample = "\
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 901 902 903 904 905 906 907 908 909 910 911 912 913 914 915 916
+  end0: 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116
+ wlan0: 201 202 bad 204 205 206 207 208 209 210 211 212 213 214 215 216
+ short: 301 302 303 304 305 306 307 308 309 310 311\n";
+        let discovered: Vec<(String, &'static str, PathBuf)> = ["end0", "wlan0", "short"]
+            .iter()
+            .map(|n| (n.to_string(), "ethernet", PathBuf::new()))
+            .collect();
+        let map = parse_proc_net_dev(sample, &discovered);
+
+        // (rx_bytes, tx_bytes, rx_packets, tx_packets, rx_errors, tx_errors, rx_dropped,
+        // tx_dropped); columns 5-8 of each direction (fifo, frame, ...) are not read.
+        assert_eq!(map["end0"], (101, 109, 102, 110, 103, 111, 104, 112));
+        // An unparsable column reads as 0.
+        assert_eq!(map["wlan0"], (201, 209, 202, 210, 0, 211, 204, 212));
+        // A line without the tx_dropped column is skipped, and so is an interface that was not
+        // discovered.
+        assert!(!map.contains_key("short"));
+        assert!(!map.contains_key("lo"));
+        assert_eq!(map.len(), 2);
+    }
+
+    #[test]
+    fn test_read_link_state() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path();
+        let write = |name: &str, value: &str| fs::write(path.join(name), value).unwrap();
+
+        // No files: down, no speed.
+        assert_eq!(read_link_state(path, true), (false, None));
+
+        // operstate is compared without case; speed is read for Ethernet only.
+        write("operstate", "up\n");
+        write("speed", "1000\n");
+        assert_eq!(read_link_state(path, true), (true, Some(1000)));
+        assert_eq!(read_link_state(path, false), (true, None));
+        write("operstate", "UP\n");
+        assert_eq!(read_link_state(path, true), (true, Some(1000)));
+
+        // A speed that is not positive (-1 when the link is down) or not a number is absent.
+        write("operstate", "down\n");
+        for speed in ["-1\n", "0\n", "unknown\n"] {
+            write("speed", speed);
+            assert_eq!(
+                read_link_state(path, true),
+                (false, None),
+                "speed {speed:?}"
+            );
+        }
+    }
+
+    #[test]
     fn test_network_snapshot_ethernet_and_wlan_discovery_and_rates() {
         let temp_dir = std::env::temp_dir().join(format!("ventop_net_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&temp_dir);
