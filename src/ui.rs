@@ -2,6 +2,7 @@
 // Portions Copyright (c) 2025 Alex Jokela and contributors (BSD-3-Clause)
 // Portions Copyright (c) 2026 Piotr Błażejewicz and contributors (MIT)
 
+use edgetop_core::inference::LlamaEngineMetrics;
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
@@ -556,20 +557,25 @@ fn npu_header_line(hexagon: &HexagonNpuSnapshot, inner_width: u16) -> Line<'_> {
     // Detect live or latched speed across active processes for the header
     let mut header_activity: Option<(String, Color)> = None;
     for p in &hexagon.active_processes {
-        if let Some(ref em) = p.engine_metrics {
-            if em.slot_state == "generating_tokens" && em.decode_tokens_per_sec > 0.0 {
+        let Some(ref em) = p.engine_metrics else {
+            continue;
+        };
+        match engine_activity(em) {
+            EngineActivity::Generating if em.decode_tokens_per_sec > 0.0 => {
                 header_activity = Some((
                     format!("Active ({:.1} tok/s)", em.decode_tokens_per_sec),
                     Color::LightGreen,
                 ));
                 break;
-            } else if em.slot_state == "processing_prompt" && em.prompt_tokens_per_sec > 0.0 {
+            }
+            EngineActivity::Prompt if em.prompt_tokens_per_sec > 0.0 => {
                 header_activity = Some((
                     format!("Active (Prefill: {:.0} T/s)", em.prompt_tokens_per_sec),
                     Color::LightYellow,
                 ));
                 break;
-            } else if em.slot_state == "idle" {
+            }
+            EngineActivity::Idle => {
                 if let (Some(tps), Some(age)) = (em.latched_decode_tps, em.seconds_since_active) {
                     if age < 5 && header_activity.is_none() {
                         header_activity =
@@ -577,6 +583,7 @@ fn npu_header_line(hexagon: &HexagonNpuSnapshot, inner_width: u16) -> Line<'_> {
                     }
                 }
             }
+            _ => {}
         }
     }
 
@@ -726,6 +733,25 @@ fn npu_thermals_line(hexagon: &HexagonNpuSnapshot) -> Line<'static> {
     ])
 }
 
+/// What an engine slot is doing, from its `slot_state` only. Each caller checks the speed or the
+/// age it shows itself, because those checks differ between the header and the workload lines.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EngineActivity {
+    Generating,
+    Prompt,
+    Idle,
+    Other,
+}
+
+fn engine_activity(em: &LlamaEngineMetrics) -> EngineActivity {
+    match em.slot_state.as_str() {
+        "generating_tokens" => EngineActivity::Generating,
+        "processing_prompt" => EngineActivity::Prompt,
+        "idle" => EngineActivity::Idle,
+        _ => EngineActivity::Other,
+    }
+}
+
 /// The NPU workload lines: one process gets a title and an offload line, two or more get one
 /// row each (at most two), and none gets the idle FastRPC and VRAM lines.
 fn npu_workload_lines(hexagon: &HexagonNpuSnapshot, inner_width: u16) -> Vec<Line<'_>> {
@@ -776,14 +802,15 @@ fn workload_title_line(p: &FastRpcProcess) -> Line<'_> {
         ));
     }
     if let Some(ref em) = p.engine_metrics {
-        if em.slot_state == "generating_tokens" {
+        let activity = engine_activity(em);
+        if activity == EngineActivity::Generating {
             title_spans.push(Span::styled(
                 format!(" ⚡ {:.1} tok/s", em.decode_tokens_per_sec),
                 Style::default()
                     .fg(Color::LightGreen)
                     .add_modifier(Modifier::BOLD),
             ));
-        } else if em.slot_state == "processing_prompt" {
+        } else if activity == EngineActivity::Prompt {
             title_spans.push(Span::styled(
                 format!(" ⚡ Prefill: {:.0} T/s", em.prompt_tokens_per_sec),
                 Style::default()
@@ -957,7 +984,8 @@ fn workload_row_speed(p: &FastRpcProcess, inner_width: u16) -> Span<'static> {
     let Some(em) = p.engine_metrics.as_ref() else {
         return idle();
     };
-    if em.slot_state == "generating_tokens" {
+    let activity = engine_activity(em);
+    if activity == EngineActivity::Generating {
         let text = if inner_width < 55 {
             format!("⚡{:.1}T/s", em.decode_tokens_per_sec)
         } else {
@@ -970,7 +998,7 @@ fn workload_row_speed(p: &FastRpcProcess, inner_width: u16) -> Span<'static> {
                 .add_modifier(Modifier::BOLD),
         );
     }
-    if em.slot_state == "processing_prompt" {
+    if activity == EngineActivity::Prompt {
         let text = if inner_width < 55 {
             format!("⚡P:{:.0}T/s", em.prompt_tokens_per_sec)
         } else {
