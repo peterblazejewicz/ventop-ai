@@ -37,6 +37,20 @@ impl Default for UiState {
     }
 }
 
+impl UiState {
+    /// The processes the table shows: all of them for an empty filter, otherwise those whose
+    /// name contains the filter, compared without case.
+    pub fn visible<'a>(
+        &self,
+        processes: &'a [ProcessInfo],
+    ) -> impl Iterator<Item = &'a ProcessInfo> + 'a {
+        let filter = self.process_filter.to_lowercase();
+        processes
+            .iter()
+            .filter(move |p| filter.is_empty() || p.name.to_lowercase().contains(&filter))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn render_ui(
     frame: &mut Frame,
@@ -1644,30 +1658,10 @@ fn render_process_table(
     });
     let header = Row::new(header_cells).height(1).bottom_margin(0);
 
-    let matching_count = processes
-        .iter()
-        .filter(|p| {
-            if ui_state.process_filter.is_empty() {
-                true
-            } else {
-                p.name
-                    .to_lowercase()
-                    .contains(&ui_state.process_filter.to_lowercase())
-            }
-        })
-        .count();
+    let matching_count = ui_state.visible(processes).count();
 
-    let rows: Vec<Row> = processes
-        .iter()
-        .filter(|p| {
-            if ui_state.process_filter.is_empty() {
-                true
-            } else {
-                p.name
-                    .to_lowercase()
-                    .contains(&ui_state.process_filter.to_lowercase())
-            }
-        })
+    let rows: Vec<Row> = ui_state
+        .visible(processes)
         .skip(ui_state.scroll_offset)
         .map(|p| {
             let is_ai = p.name.contains("llama")
@@ -2009,6 +2003,28 @@ mod tests {
             }));
         }
         assert_golden("process_table_filter", &out);
+    }
+
+    #[test]
+    fn test_ui_state_visible_filters_by_name_without_case() {
+        let processes = [
+            process(2412, "llama-server", 62.5, 6),
+            process(2577, "Llama-Bench", 12.0, 4),
+            process(3101, "Łódź-worker", 3.0, 1),
+            process(1, "systemd", 0.1, 2),
+        ];
+        let pids = |filter: &str| -> Vec<u32> {
+            let ui_state = UiState {
+                process_filter: filter.to_string(),
+                ..UiState::default()
+            };
+            ui_state.visible(&processes).map(|p| p.pid).collect()
+        };
+        assert_eq!(pids(""), [2412, 2577, 3101, 1]);
+        assert_eq!(pids("llama"), [2412, 2577]);
+        assert_eq!(pids("LLAMA"), [2412, 2577]);
+        assert_eq!(pids("ŁÓDŹ"), [3101]);
+        assert_eq!(pids("zzz"), [] as [u32; 0]);
     }
 
     fn line_text(line: &Line) -> String {

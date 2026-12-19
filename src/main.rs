@@ -317,15 +317,7 @@ fn run_tui() -> Result<()> {
                                 break;
                             }
                             KeyCode::Down | KeyCode::Char('j') => {
-                                let matching_count = top_processes
-                                    .iter()
-                                    .filter(|p| {
-                                        ui_state.process_filter.is_empty()
-                                            || p.name
-                                                .to_lowercase()
-                                                .contains(&ui_state.process_filter.to_lowercase())
-                                    })
-                                    .count();
+                                let matching_count = ui_state.visible(&top_processes).count();
                                 if ui_state.scroll_offset + 1 < matching_count {
                                     ui_state.scroll_offset += 1;
                                 }
@@ -334,15 +326,7 @@ fn run_tui() -> Result<()> {
                                 ui_state.scroll_offset = ui_state.scroll_offset.saturating_sub(1);
                             }
                             KeyCode::PageDown => {
-                                let matching_count = top_processes
-                                    .iter()
-                                    .filter(|p| {
-                                        ui_state.process_filter.is_empty()
-                                            || p.name
-                                                .to_lowercase()
-                                                .contains(&ui_state.process_filter.to_lowercase())
-                                    })
-                                    .count();
+                                let matching_count = ui_state.visible(&top_processes).count();
                                 ui_state.scroll_offset = (ui_state.scroll_offset + 10)
                                     .min(matching_count.saturating_sub(1));
                             }
@@ -352,23 +336,13 @@ fn run_tui() -> Result<()> {
                             KeyCode::Home | KeyCode::Char('g') => {
                                 ui_state.scroll_offset = 0;
                             }
-                            KeyCode::Char('c') => {
-                                ui_state.process_sort = ProcessSortMode::CpuDesc;
-                                ui_state.scroll_offset = 0;
-                                top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
-                            }
-                            KeyCode::Char('m') => {
-                                ui_state.process_sort = ProcessSortMode::MemoryDesc;
-                                ui_state.scroll_offset = 0;
-                                top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
-                            }
-                            KeyCode::Char('p') => {
-                                ui_state.process_sort = ProcessSortMode::PidAsc;
-                                ui_state.scroll_offset = 0;
-                                top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
-                            }
-                            KeyCode::Char('n') => {
-                                ui_state.process_sort = ProcessSortMode::NameAsc;
+                            KeyCode::Char(sort_key @ ('c' | 'm' | 'p' | 'n')) => {
+                                ui_state.process_sort = match sort_key {
+                                    'c' => ProcessSortMode::CpuDesc,
+                                    'm' => ProcessSortMode::MemoryDesc,
+                                    'p' => ProcessSortMode::PidAsc,
+                                    _ => ProcessSortMode::NameAsc,
+                                };
                                 ui_state.scroll_offset = 0;
                                 top_processes = get_top_processes(&sys, 40, ui_state.process_sort);
                             }
