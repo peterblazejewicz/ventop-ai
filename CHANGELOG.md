@@ -10,6 +10,9 @@ All notable changes to `ventop-ai` are documented in this file.
   the user-name cache) used `lock().unwrap()`: after a panic while one of them was held, every
   later use panicked as well, for example every following MCP request. They now recover the
   lock's data, as the other caches already did.
+- TUI: the root disk line always said `eMMC Disk`, also when `/` is on an NVMe drive or an SD
+  card. It now shows the root drive's kind (`NVMe Disk`, `eMMC Disk`, `SD Card`, or `Disk` when
+  the kind is unknown), like the lines of the other drives.
 
 ## [0.7.0] - 2026-12-17
 

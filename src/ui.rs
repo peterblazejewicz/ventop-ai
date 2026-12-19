@@ -128,15 +128,20 @@ fn extra_drives(storage: &StorageSnapshot) -> impl Iterator<Item = &DriveSnapsho
         .take(2)
 }
 
-/// One TUI line for a non-root drive: main mount and usage, NVMe temperature and a narrowed
-/// PCIe link, then read/write rates.
-fn drive_line(d: &DriveSnapshot, left_inner: usize) -> Line<'static> {
-    let label = match d.kind.as_str() {
+/// The line label for a drive kind (`storage.drives[].kind`), padded to one width.
+fn drive_kind_label(kind: &str) -> &'static str {
+    match kind {
         "nvme" => "NVMe Disk : ",
         "emmc" => "eMMC Disk : ",
         "sd" => "SD Card   : ",
         _ => "Disk      : ",
-    };
+    }
+}
+
+/// One TUI line for a non-root drive: main mount and usage, NVMe temperature and a narrowed
+/// PCIe link, then read/write rates.
+fn drive_line(d: &DriveSnapshot, left_inner: usize) -> Line<'static> {
+    let label = drive_kind_label(&d.kind);
     let gb = |b: u64| b as f64 / 1_073_741_824.0;
     let (usage, pct) = match d.mounts.first() {
         Some(m) => {
@@ -1362,7 +1367,8 @@ fn memory_lines(
     ]
 }
 
-/// The root disk line: used and total size of `/` (red from 90 %), then read and write rates.
+/// The root disk line: the root drive's kind, used and total size of `/` (red from 90 %), then
+/// read and write rates.
 /// Below 54 columns the device name is left out; below 64 the units are short and the
 /// utilization is left out.
 fn disk_usage_line(storage: &StorageSnapshot, left_inner: usize) -> Line<'static> {
@@ -1396,8 +1402,13 @@ fn disk_usage_line(storage: &StorageSnapshot, left_inner: usize) -> Line<'static
             read_mb, write_mb, storage.util_pct
         )
     };
+    let label = storage
+        .drives
+        .iter()
+        .find(|d| d.device == storage.primary_device)
+        .map_or(drive_kind_label(""), |d| drive_kind_label(&d.kind));
     Line::from(vec![
-        Span::styled("eMMC Disk : ", Style::default().fg(Color::Cyan)),
+        Span::styled(label, Style::default().fg(Color::Cyan)),
         Span::styled(usage, Style::default().fg(fs_col)),
         Span::styled(rates, Style::default().fg(Color::DarkGray)),
     ])
@@ -1958,6 +1969,44 @@ mod tests {
     #[test]
     fn test_mid_grid_emmc_root_and_nvme_data() {
         assert_golden("mid_grid_emmc_nvme", &mid_grid_text(&fixture_storage()));
+    }
+
+    /// The root filesystem on the NVMe drive; the eMMC drive is not mounted.
+    #[test]
+    fn test_mid_grid_nvme_root() {
+        const GIB: u64 = 1 << 30;
+        let mut storage = fixture_storage();
+        storage.primary_device = "nvme0n1".to_string();
+        storage.device_capacity_bytes = 465 * GIB;
+        storage.root_total_bytes = 458 * GIB;
+        storage.root_used_bytes = 37 * GIB;
+        storage.root_available_bytes = 421 * GIB;
+        storage.root_used_pct = 8.1;
+        storage.read_bytes_per_sec = 1_048_576.0;
+        storage.write_bytes_per_sec = 0.0;
+        storage.util_pct = 3.0;
+        for d in &mut storage.drives {
+            if d.kind == "nvme" {
+                d.mounts[0].mount_point = "/".to_string();
+            } else {
+                d.mounts.clear();
+            }
+        }
+        assert_golden("mid_grid_nvme_root", &mid_grid_text(&storage));
+    }
+
+    #[test]
+    fn test_root_disk_label_follows_the_root_drive_kind() {
+        let label =
+            |storage: &StorageSnapshot| disk_usage_line(storage, 90).spans[0].content.to_string();
+        let mut storage = fixture_storage();
+        assert_eq!(label(&storage), "eMMC Disk : ");
+        storage.primary_device = "nvme0n1".to_string();
+        assert_eq!(label(&storage), "NVMe Disk : ");
+        storage.drives[1].kind = "mystery".to_string();
+        assert_eq!(label(&storage), "Disk      : ");
+        storage.drives.clear();
+        assert_eq!(label(&storage), "Disk      : ");
     }
 
     #[test]
