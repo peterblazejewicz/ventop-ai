@@ -5,6 +5,7 @@ use crate::file_cache::{
     is_default_sysfs_root, read_cached_bytes_with, read_cached_file, read_cached_u64,
     resolve_sysfs_path,
 };
+use crate::tick_cache;
 use edgetop_core::prof;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -12,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::SplitWhitespace;
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Telemetry for an individual Ethernet or WLAN network interface
 #[derive(Debug, Clone, Serialize, Default)]
@@ -195,6 +196,11 @@ fn discover_net_interfaces(
     out
 }
 
+/// How long the list of discovered network interfaces is reused.
+const IFACE_DISCOVERY_TTL: Duration = Duration::from_millis(5000);
+/// How long an interface's operstate and speed are reused.
+const LINK_STATE_TTL: Duration = Duration::from_millis(2000);
+
 /// Collect Ethernet (`end0`/`eth*`/`en*`) and WLAN (`wlp*`/`wlan*`/`wl*`) telemetry
 pub fn get_network_snapshot() -> NetworkSnapshot {
     let wireless_map = read_cached_bytes_with("/proc/net/wireless", |bytes| {
@@ -209,7 +215,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
         static IFACE_CACHE: Mutex<Option<(Vec<DiscoveredIface>, Instant)>> = Mutex::new(None);
         let mut guard = IFACE_CACHE.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((ref list, ts)) = *guard {
-            if ts.elapsed().as_millis() < 5000 {
+            if tick_cache::is_fresh(ts, Instant::now(), IFACE_DISCOVERY_TTL) {
                 list.clone()
             } else {
                 let fresh = discover_net_interfaces(&wireless_map);
@@ -251,7 +257,7 @@ pub fn get_network_snapshot() -> NetworkSnapshot {
             let lmap = lguard.get_or_insert_with(HashMap::new);
             let cached = lmap
                 .get(&name)
-                .filter(|&&(_, ts)| now.duration_since(ts).as_millis() < 2000)
+                .filter(|&&(_, ts)| tick_cache::is_fresh(ts, now, LINK_STATE_TTL))
                 .map(|&(state, _)| state);
             if let Some(state) = cached {
                 state

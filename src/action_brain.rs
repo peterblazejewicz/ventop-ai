@@ -4,10 +4,11 @@
 use crate::file_cache::{
     is_default_sysfs_root, read_cached_file, read_cached_u64, resolve_sysfs_path,
 };
+use crate::tick_cache;
 use edgetop_core::prof;
 use std::fs;
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Status of a CAN interface exposed by the STM32H5
 #[derive(Debug, Clone, serde::Serialize)]
@@ -120,6 +121,9 @@ pub fn is_arduino_router_active() -> bool {
     false
 }
 
+/// How long the list of CAN interface paths is reused before it is listed again.
+const CAN_RELIST_TTL: Duration = Duration::from_secs(2);
+
 /// Inspect CAN interfaces exposed by the STM32H5 (can0, can1, can2)
 pub fn get_can_interfaces() -> Vec<CanBusStatus> {
     if is_default_sysfs_root() {
@@ -129,7 +133,7 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
         let paths = {
             let mut guard = CAN_CACHE.lock().unwrap_or_else(|e| e.into_inner());
             let refresh = match *guard {
-                Some((_, ts)) => ts.elapsed().as_secs() >= 2,
+                Some((_, ts)) => !tick_cache::is_fresh(ts, Instant::now(), CAN_RELIST_TTL),
                 None => true,
             };
             if refresh {
@@ -221,13 +225,16 @@ pub fn get_can_interfaces() -> Vec<CanBusStatus> {
     interfaces
 }
 
+/// How long a collected Action Brain snapshot is reused.
+const ACTION_BRAIN_TTL: Duration = Duration::from_millis(1000);
+
 /// Collect full telemetry snapshot of the STM32H5 Action Brain
 pub fn collect_action_brain_snapshot() -> ActionBrainSnapshot {
     if is_default_sysfs_root() {
         static CACHE: Mutex<Option<(ActionBrainSnapshot, Instant)>> = Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {
-                if ts.elapsed().as_millis() < 1000 {
+                if tick_cache::is_fresh(ts, Instant::now(), ACTION_BRAIN_TTL) {
                     return cached.clone();
                 }
             }

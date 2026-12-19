@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{is_default_sysfs_root, read_cached_u32, resolve_sysfs_path};
+use crate::tick_cache;
 use edgetop_core::prof;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -336,11 +337,14 @@ fn read_fan_channel(input_path: &str, fault_path: &str) -> Option<u32> {
     Some(rpm)
 }
 
+/// How long a power and fan reading is reused (the idle baseline is applied fresh each time).
+const POWER_FAN_TTL: Duration = Duration::from_millis(500);
+
 fn read_hardware_power_fan_default() -> HardwarePowerFan {
     static CACHE: Mutex<Option<(HardwarePowerFan, Instant)>> = Mutex::new(None);
     if let Ok(guard) = CACHE.lock() {
         if let Some((ref cached, ts)) = *guard {
-            if ts.elapsed().as_millis() < 500 {
+            if tick_cache::is_fresh(ts, Instant::now(), POWER_FAN_TTL) {
                 let mut out = cached.clone();
                 let baseline = get_idle_baseline_watts();
                 out.idle_baseline_watts = baseline;
@@ -441,7 +445,7 @@ fn vi_power_mw(mv: u32, ma: u32) -> u32 {
 }
 
 /// Fan value lifetime: a read value is reused for 3 s.
-const FAN_TTL_MS: u128 = 3000;
+const FAN_TTL: Duration = Duration::from_millis(3000);
 /// All channels of all fan devices are read at least this often.
 const FULL_FAN_RESCAN_SECS: u64 = 15;
 
@@ -462,7 +466,7 @@ fn refresh_fan_state(
     let Some(state) = fguard.as_ref() else {
         return scan_all_fan_channels_and_cache(fans, fguard, now, &mut read);
     };
-    if now.duration_since(state.ts).as_millis() < FAN_TTL_MS {
+    if tick_cache::is_fresh(state.ts, now, FAN_TTL) {
         return (state.rpm, state.device.clone());
     }
     let last_full_scan = state.last_full_scan;

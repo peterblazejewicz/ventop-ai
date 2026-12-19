@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{is_default_sysfs_root, read_cached_i32, resolve_sysfs_path};
+use crate::tick_cache;
 use edgetop_core::prof;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -124,7 +125,7 @@ pub fn get_consolidated_thermals() -> VentunoThermals {
         static CACHE: Mutex<Option<(VentunoThermals, Instant)>> = Mutex::new(None);
         if let Ok(guard) = CACHE.lock() {
             if let Some((ref cached, ts)) = *guard {
-                if crate::tick_cache::is_fresh(ts, Instant::now(), crate::tick_cache::ONE_TICK) {
+                if tick_cache::is_fresh(ts, Instant::now(), tick_cache::ONE_TICK) {
                     return cached.clone();
                 }
             }
@@ -198,7 +199,7 @@ fn read_consolidated_thermals_default() -> VentunoThermals {
         );
         let milli = if allow_slow_cache {
             if let Some((cached_milli, ts)) = entry.slow_cached {
-                if ts.elapsed() < SLOW_ZONE_TTL {
+                if tick_cache::is_fresh(ts, Instant::now(), SLOW_ZONE_TTL) {
                     Some(cached_milli)
                 } else {
                     let started = Instant::now();

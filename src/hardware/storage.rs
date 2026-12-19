@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Piotr Błażejewicz and contributors
 
 use crate::file_cache::{is_default_sysfs_root, read_cached_bytes_with, resolve_sysfs_path};
+use crate::tick_cache;
 use edgetop_core::prof;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -587,6 +588,9 @@ fn read_block_mounts() -> Vec<MountEntry> {
     .unwrap_or_default()
 }
 
+/// How long the parsed mount table is reused.
+const MOUNTS_TTL: Duration = Duration::from_millis(15_000);
+
 /// Block mounts, re-read every 15 s on the real root so a late mount (`/data` at about 18 s after
 /// boot) shows up without a restart.
 fn block_mounts() -> Vec<MountEntry> {
@@ -596,7 +600,7 @@ fn block_mounts() -> Vec<MountEntry> {
     static MOUNTS: Mutex<Option<(Vec<MountEntry>, Instant)>> = Mutex::new(None);
     let mut guard = MOUNTS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((mounts, ts)) = guard.as_ref() {
-        if ts.elapsed().as_millis() < 15_000 {
+        if tick_cache::is_fresh(*ts, Instant::now(), MOUNTS_TTL) {
             return mounts.clone();
         }
     }
@@ -604,6 +608,10 @@ fn block_mounts() -> Vec<MountEntry> {
     *guard = Some((fresh.clone(), Instant::now()));
     fresh
 }
+
+/// How long `statvfs` results are reused: for `/`, and for every other mount.
+const ROOT_STATVFS_TTL: Duration = Duration::from_millis(2000);
+const MOUNT_STATVFS_TTL: Duration = Duration::from_millis(5000);
 
 /// `statvfs` of a mount point, cached per mount point on the real root: 2 s for `/` (as before),
 /// 5 s for the other mounts (`/data`, `/boot/efi`, `/var/persist`) to keep the tick cost down.
@@ -616,8 +624,12 @@ fn cached_statvfs(mount_point: &str) -> Option<(u64, u64, u64)> {
     let mut guard = VFS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let cache = guard.get_or_insert_with(HashMap::new);
     if let Some((vals, ts)) = cache.get(mount_point) {
-        let ttl_ms = if mount_point == "/" { 2000 } else { 5000 };
-        if ts.elapsed().as_millis() < ttl_ms {
+        let ttl = if mount_point == "/" {
+            ROOT_STATVFS_TTL
+        } else {
+            MOUNT_STATVFS_TTL
+        };
+        if tick_cache::is_fresh(*ts, Instant::now(), ttl) {
             return Some(*vals);
         }
     }
